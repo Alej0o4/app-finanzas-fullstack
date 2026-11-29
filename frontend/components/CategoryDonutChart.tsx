@@ -5,7 +5,7 @@ import type { PieSectorDataItem } from 'recharts/types/polar/Pie';
 import { formatCurrency } from '@/lib/utils';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { ChevronRight, Loader2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
@@ -39,6 +39,45 @@ const CATEGORY_COLORS = [
 const getCategoryColor = (index: number) => {
   return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
 };
+
+const HOVER_GROW_PX = 8;
+const HOVER_MS = 160;
+
+/** Porción de la dona que crece suavemente (tween del radio) al pasar el mouse y se atenúa
+ *  cuando es otra la que está activa. El radio se anima en JS porque CSS no transiciona el
+ *  atributo `d` del path de forma portable. */
+function HoverSector({
+  isHovered,
+  isDimmed,
+  ...props
+}: PieSectorDataItem & { isHovered: boolean; isDimmed: boolean }) {
+  const [grow, setGrow] = useState(0);
+  const growRef = useRef(0);
+
+  useEffect(() => {
+    const from = growRef.current;
+    const to = isHovered ? HOVER_GROW_PX : 0;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min((now - start) / HOVER_MS, 1);
+      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      growRef.current = from + (to - from) * eased;
+      setGrow(growRef.current);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [isHovered]);
+
+  return (
+    <Sector
+      {...props}
+      outerRadius={(props.outerRadius ?? 110) + grow}
+      style={{ opacity: isDimmed ? 0.45 : 1, transition: 'opacity 150ms ease', outline: 'none' }}
+    />
+  );
+}
 
 interface CategoryDonutChartProps {
   data: CategoryDistributionItem[] | undefined;
@@ -267,21 +306,13 @@ export default function CategoryDonutChart({
                     onMouseLeave={() => setHoveredIndex(null)}
                     // Porción bajo el mouse: crece unos px y las demás se atenúan, para que
                     // se vea cuál se va a abrir al hacer clic.
-                    shape={(props: PieSectorDataItem & { index?: number }) => {
-                      const isHovered = hoveredIndex !== null && props.index === hoveredIndex;
-                      const isDimmed = hoveredIndex !== null && !isHovered;
-                      return (
-                        <Sector
-                          {...props}
-                          outerRadius={(props.outerRadius ?? 110) + (isHovered ? 8 : 0)}
-                          style={{
-                            opacity: isDimmed ? 0.45 : 1,
-                            transition: 'opacity 150ms ease',
-                            outline: 'none',
-                          }}
-                        />
-                      );
-                    }}
+                    shape={(props: PieSectorDataItem & { index?: number }) => (
+                      <HoverSector
+                        {...props}
+                        isHovered={hoveredIndex !== null && props.index === hoveredIndex}
+                        isDimmed={hoveredIndex !== null && props.index !== hoveredIndex}
+                      />
+                    )}
                   >
                     {visibleCategoryData.map((entry, index: number) => (
                       <Cell

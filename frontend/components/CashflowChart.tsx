@@ -15,6 +15,7 @@ import { BarChart3, Loader2 } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import type { CashflowItem } from '@/types/api';
@@ -52,6 +53,9 @@ interface CashflowChartProps {
   currency?: string;
   /** QA-040 (Fase 33): "Reintentar" vuelve a pedir solo el flujo, no toda la pantalla. */
   onRetry?: () => void;
+  /** Destino al hacer clic en la columna de un día (o mes) del gráfico. Recibe el `date_label` del
+   *  bucket. Si se omite, el gráfico no navega. */
+  bucketHref?: (dateLabel: string) => string;
 }
 
 export default function CashflowChart({
@@ -63,7 +67,9 @@ export default function CashflowChart({
   periodType,
   currency,
   onRetry,
+  bucketHref,
 }: CashflowChartProps) {
+  const router = useRouter();
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
@@ -135,9 +141,20 @@ export default function CashflowChart({
           />
         </div>
       ) : (
-        <div className="h-72 w-full">
+        <div
+          className={`h-72 w-full [&_*]:outline-none ${bucketHref ? '[&_.recharts-surface]:cursor-pointer' : ''}`}
+        >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 24, right: 10, left: -20, bottom: 0 }}>
+            <BarChart
+              data={data}
+              margin={{ top: 24, right: 10, left: -20, bottom: 0 }}
+              onClick={(state) => {
+                if (!bucketHref) return;
+                const index = Number(state?.activeIndex);
+                const label = Number.isInteger(index) ? data[index]?.date_label : undefined;
+                if (label) router.push(bucketHref(label));
+              }}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
               <XAxis
                 dataKey="date_label"

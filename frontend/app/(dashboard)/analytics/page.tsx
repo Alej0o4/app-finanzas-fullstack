@@ -186,6 +186,22 @@ function AnalyticsPageContent() {
     [period, ref, customStart, customEnd, today]
   );
 
+  // Clic en la columna de un día (o mes, en el período año) del flujo de caja: /transactions con
+  // ese día (o mes completo) y la cuenta elegida. `date_label` es `YYYY-MM-DD` o `YYYY-MM`.
+  const bucketHref = (dateLabel: string): string => {
+    const parts = dateLabel.split('-').map(Number);
+    let start = dateLabel;
+    let end = dateLabel;
+    if (parts.length === 2) {
+      const lastDay = new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate();
+      start = `${dateLabel}-01`;
+      end = `${dateLabel}-${String(lastDay).padStart(2, '0')}`;
+    }
+    const qs = new URLSearchParams({ start, end, preset: 'custom' });
+    if (accountFilter !== 'all') qs.set('account', accountFilter);
+    return `/transactions?${qs.toString()}`;
+  };
+
   // Clic en una porción de la dona: en período "mes" va al detalle de la categoría (que solo
   // entiende meses); en semana/año/personalizado va a /transactions con el mismo rango, para que
   // el período que se ve sea el mismo que el de la dona.
@@ -487,6 +503,7 @@ function AnalyticsPageContent() {
           onSeriesModeChange={setSeriesMode}
           periodType={dateRange.granularity}
           currency={effectiveCurrency}
+          bucketHref={bucketHref}
           onRetry={() => refetchTrend()}
         />
 
