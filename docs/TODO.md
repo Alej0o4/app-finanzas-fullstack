@@ -660,6 +660,12 @@ Deuda nueva de la Fase 39 (2026-10-24):
 
 ## 🟢 Modularidad — revisar cuando el código duela al modificarlo
 
+- [ ] **Tween de hover duplicado en `CategoryDonutChart` y `CashflowChart`** *(2026-11-28, ver CHANGELOG "Dona de
+  Analítica")* — `HoverSector` y `HoverBar` repiten el mismo `useEffect` con `requestAnimationFrame` (easeOutCubic,
+  160 ms). Extraer un hook `useHoverTween(isHovered, px)` si aparece un tercer gráfico interactivo; con dos copias de
+  ~15 líneas no justifica abstraer todavía. Tampoco hay tests automatizados de estos componentes (solo verificación
+  manual en navegador).
+
 - [x] **Lógica de negocio embebida en routers FastAPI — y la excepción ya existente apuntaba
   al lado equivocado (actualizado 2026-09-15) — resuelto para el código de mayor riesgo.**
   *(2026-09-18, Fase 25 §25.1, `docs/specs/fase_25_spec.md`, commit `6debfc1`)*

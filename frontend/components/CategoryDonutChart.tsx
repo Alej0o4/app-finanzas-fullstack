@@ -1,10 +1,12 @@
 'use client';
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { PieChart, Pie, Cell, Sector, ResponsiveContainer, Tooltip } from 'recharts';
+import type { PieSectorDataItem } from 'recharts/types/polar/Pie';
 import { formatCurrency } from '@/lib/utils';
 import QueryErrorState from '@/components/ui/QueryErrorState';
-import { Loader2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { ChevronRight, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import type { CategoryDistributionItem } from '@/types/api';
@@ -38,6 +40,45 @@ const getCategoryColor = (index: number) => {
   return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
 };
 
+const HOVER_GROW_PX = 8;
+const HOVER_MS = 160;
+
+/** Porción de la dona que crece suavemente (tween del radio) al pasar el mouse y se atenúa
+ *  cuando es otra la que está activa. El radio se anima en JS porque CSS no transiciona el
+ *  atributo `d` del path de forma portable. */
+function HoverSector({
+  isHovered,
+  isDimmed,
+  ...props
+}: PieSectorDataItem & { isHovered: boolean; isDimmed: boolean }) {
+  const [grow, setGrow] = useState(0);
+  const growRef = useRef(0);
+
+  useEffect(() => {
+    const from = growRef.current;
+    const to = isHovered ? HOVER_GROW_PX : 0;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min((now - start) / HOVER_MS, 1);
+      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      growRef.current = from + (to - from) * eased;
+      setGrow(growRef.current);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [isHovered]);
+
+  return (
+    <Sector
+      {...props}
+      outerRadius={(props.outerRadius ?? 110) + grow}
+      style={{ opacity: isDimmed ? 0.45 : 1, transition: 'opacity 150ms ease', outline: 'none' }}
+    />
+  );
+}
+
 interface CategoryDonutChartProps {
   data: CategoryDistributionItem[] | undefined;
   isFetching: boolean;
@@ -60,6 +101,9 @@ interface CategoryDonutChartProps {
   currency?: string;
   /** QA-040 (Fase 33): "Reintentar" vuelve a pedir solo la distribución por categoría. */
   onRetry?: () => void;
+  /** Destino al tocar una porción de la dona o el chevron de la leyenda. Si se omite, no navega.
+   *  El clic en el resto de la fila de la leyenda sigue ocultando/mostrando la categoría. */
+  categoryHref?: (categoryId: number | string) => string;
 }
 
 export default function CategoryDonutChart({
@@ -77,7 +121,10 @@ export default function CategoryDonutChart({
   totalIncomeForPeriod,
   currency,
   onRetry,
+  categoryHref,
 }: CategoryDonutChartProps) {
+  const router = useRouter();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
@@ -140,6 +187,13 @@ export default function CategoryDonutChart({
     else next.add(id);
     onHiddenCategoriesChange(next);
   };
+
+  const usesIncomeRef = referenceMode === 'income-total' && categoryType === 'expense' && !netMode;
+  const configSummary = [
+    netMode ? 'Gastos netos' : categoryType === 'expense' ? 'Gastos' : 'Ingresos',
+    netMode ? 'Neto' : 'Bruto',
+    usesIncomeRef ? '% de mi ingreso total' : '% del subtotal',
+  ].join(' · ');
 
   return (
     <div className="bg-surface/80 border-border/70 shadow-background/20 rounded-2xl border p-6 shadow-sm backdrop-blur-sm">
@@ -221,6 +275,9 @@ export default function CategoryDonutChart({
           </ChartControlsPopover>
         </div>
       </div>
+      <p className="text-text-muted -mt-2 mb-4 text-xs" data-testid="donut-config">
+        {configSummary}
+      </p>
       {isError ? (
         <div className="border-border flex h-72 items-center justify-center rounded-xl border border-dashed">
           <QueryErrorState message="No se pudieron cargar las categorías." onRetry={onRetry} />
@@ -231,7 +288,8 @@ export default function CategoryDonutChart({
         </div>
       ) : (
         <>
-          <div className="h-72 w-full">
+          {/* Sin anillo de foco: Recharts enfoca su contenedor al hacer clic en una porción. */}
+          <div className="h-72 w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none">
             {visibleCategoryData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -244,9 +302,29 @@ export default function CategoryDonutChart({
                     paddingAngle={2}
                     dataKey="value"
                     stroke="none"
+                    onMouseEnter={(_data, index: number) => setHoveredIndex(index)}
+                    onMouseLeave={() => setHoveredIndex(null)}
+                    // Porción bajo el mouse: crece unos px y las demás se atenúan, para que
+                    // se vea cuál se va a abrir al hacer clic.
+                    shape={(props: PieSectorDataItem & { index?: number }) => (
+                      <HoverSector
+                        {...props}
+                        isHovered={hoveredIndex !== null && props.index === hoveredIndex}
+                        isDimmed={hoveredIndex !== null && props.index !== hoveredIndex}
+                      />
+                    )}
                   >
-                    {visibleCategoryData.map((_entry, index: number) => (
-                      <Cell key={`cell-${index}`} fill={getCategoryColor(index)} />
+                    {visibleCategoryData.map((entry, index: number) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={getCategoryColor(index)}
+                        style={categoryHref ? { cursor: 'pointer', outline: 'none' } : undefined}
+                        onClick={
+                          categoryHref
+                            ? () => router.push(categoryHref(entry.category_id))
+                            : undefined
+                        }
+                      />
                     ))}
                   </Pie>
                   <Tooltip
@@ -309,8 +387,21 @@ export default function CategoryDonutChart({
                         )}
                       </span>
                     </div>
-                    <span className="text-text-muted shrink-0">
+                    <span className="text-text-muted flex shrink-0 items-center gap-1">
                       {formatAmount(Number(item.value))}
+                      {categoryHref && (
+                        <button
+                          type="button"
+                          aria-label={`Ver detalle de ${item.category_name}`}
+                          className="hover:text-text rounded p-0.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(categoryHref(item.category_id));
+                          }}
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      )}
                     </span>
                   </div>
                 );

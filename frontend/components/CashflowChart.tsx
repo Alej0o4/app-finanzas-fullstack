@@ -9,12 +9,14 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
+  Rectangle,
 } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
 import { BarChart3, Loader2 } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import type { CashflowItem } from '@/types/api';
@@ -39,6 +41,68 @@ const formatXAxisLabel = (label: string, period: 'day' | 'month') => {
   return label.split('-').pop() || label;
 };
 
+const HOVER_GROW_PX = 3;
+const HOVER_MS = 160;
+
+type BarShapeProps = {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fill?: string;
+  radius?: number | [number, number, number, number];
+  index?: number;
+};
+
+/** Barra que se ensancha suavemente (tween) cuando su columna está bajo el mouse y se atenúa
+ *  cuando es otra la activa. Mismo patrón que `HoverSector` en `CategoryDonutChart`. */
+function HoverBar({
+  isHovered,
+  isDimmed,
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+  fill,
+  radius,
+}: BarShapeProps & { isHovered: boolean; isDimmed: boolean }) {
+  const [grow, setGrow] = useState(0);
+  const growRef = useRef(0);
+  // Valor 0 → altura 0: no hay nada que mostrar, así que tampoco se anima (si no, el crecimiento
+  // dibujaría una barra que en el detalle no tiene movimientos).
+  const isEmpty = Math.abs(height) < 0.5;
+
+  useEffect(() => {
+    const from = growRef.current;
+    const to = isHovered && !isEmpty ? HOVER_GROW_PX : 0;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min((now - start) / HOVER_MS, 1);
+      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      growRef.current = from + (to - from) * eased;
+      setGrow(growRef.current);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [isHovered, isEmpty]);
+
+  if (isEmpty) return null;
+
+  return (
+    <Rectangle
+      x={x - grow}
+      y={y - grow}
+      width={width + grow * 2}
+      height={height + grow}
+      fill={fill}
+      radius={radius}
+      style={{ opacity: isDimmed ? 0.45 : 1, transition: 'opacity 150ms ease' }}
+    />
+  );
+}
+
 interface CashflowChartProps {
   data: CashflowItem[];
   isLoading: boolean;
@@ -52,6 +116,9 @@ interface CashflowChartProps {
   currency?: string;
   /** QA-040 (Fase 33): "Reintentar" vuelve a pedir solo el flujo, no toda la pantalla. */
   onRetry?: () => void;
+  /** Destino al hacer clic en la columna de un día (o mes) del gráfico. Recibe el `date_label` del
+   *  bucket. Si se omite, el gráfico no navega. */
+  bucketHref?: (dateLabel: string) => string;
 }
 
 export default function CashflowChart({
@@ -63,7 +130,17 @@ export default function CashflowChart({
   periodType,
   currency,
   onRetry,
+  bucketHref,
 }: CashflowChartProps) {
+  const router = useRouter();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const renderBar = (props: BarShapeProps) => (
+    <HoverBar
+      {...props}
+      isHovered={hoveredIndex !== null && props.index === hoveredIndex}
+      isDimmed={hoveredIndex !== null && props.index !== hoveredIndex}
+    />
+  );
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
@@ -135,9 +212,30 @@ export default function CashflowChart({
           />
         </div>
       ) : (
-        <div className="h-72 w-full">
+        <div
+          className={`h-72 w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none ${bucketHref ? '[&_.recharts-surface]:cursor-pointer' : ''}`}
+        >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 24, right: 10, left: -20, bottom: 0 }}>
+            <BarChart
+              data={data}
+              margin={{ top: 24, right: 10, left: -20, bottom: 0 }}
+              onMouseMove={(state) => {
+                const index = Number(state?.activeIndex);
+                setHoveredIndex(Number.isInteger(index) ? index : null);
+              }}
+              onMouseLeave={() => setHoveredIndex(null)}
+              onClick={(state) => {
+                if (!bucketHref) return;
+                const index = Number(state?.activeIndex);
+                const bucket = Number.isInteger(index) ? data[index] : undefined;
+                if (!bucket) return;
+                // Columna sin nada que mostrar en las series visibles: no hay detalle al que ir.
+                const hasData =
+                  (seriesMode !== 'expense' && Number(bucket.income) !== 0) ||
+                  (seriesMode !== 'income' && Number(bucket.expense) !== 0);
+                if (hasData) router.push(bucketHref(bucket.date_label));
+              }}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
               <XAxis
                 dataKey="date_label"
@@ -157,7 +255,7 @@ export default function CashflowChart({
                 tickFormatter={(value) => formatAmountInteger(Number(value))}
               />
               <Tooltip
-                cursor={{ fill: 'var(--color-border)', opacity: 0.35 }}
+                cursor={false}
                 contentStyle={{
                   backgroundColor: 'var(--color-surface-elevated)',
                   borderColor: 'var(--color-border)',
@@ -174,6 +272,7 @@ export default function CashflowChart({
                   fill="var(--color-success)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
+                  shape={renderBar}
                 >
                   {periodType === 'month' && (
                     <LabelList
@@ -192,6 +291,7 @@ export default function CashflowChart({
                   fill="var(--color-danger)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
+                  shape={renderBar}
                 >
                   {periodType === 'month' && (
                     <LabelList

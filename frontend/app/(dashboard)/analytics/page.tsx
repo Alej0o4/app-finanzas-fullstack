@@ -14,6 +14,7 @@ import { useQueryParamState, useQueryParamsBatch } from '@/hooks/useQueryParamSt
 import {
   type AnalyticsPeriod,
   buildDateRange,
+  categoryDetailHref,
   formatPeriodLabel,
   normalizeRef,
   shiftPeriodRef,
@@ -184,6 +185,47 @@ function AnalyticsPageContent() {
     () => buildDateRange(period, ref, customStart, customEnd, today),
     [period, ref, customStart, customEnd, today]
   );
+
+  // Clic en la columna de un día (o mes, en el período año) del flujo de caja: /transactions con
+  // ese día (o mes completo) y la cuenta elegida. `date_label` es `YYYY-MM-DD` o `YYYY-MM`.
+  const bucketHref = (dateLabel: string): string => {
+    const parts = dateLabel.split('-').map(Number);
+    let start = dateLabel;
+    let end = dateLabel;
+    if (parts.length === 2) {
+      const lastDay = new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate();
+      start = `${dateLabel}-01`;
+      end = `${dateLabel}-${String(lastDay).padStart(2, '0')}`;
+      // En un rango personalizado largo el primer y el último mes están a medias: se recorta al
+      // rango visto para que la lista coincida con el total de la columna. Las fechas ISO
+      // `YYYY-MM-DD` se comparan bien como strings.
+      const rangeStart = dateRange.start_date.slice(0, 10);
+      const rangeEnd = dateRange.end_date.slice(0, 10);
+      if (start < rangeStart) start = rangeStart;
+      if (end > rangeEnd) end = rangeEnd;
+    }
+    const qs = new URLSearchParams({ start, end, preset: 'custom' });
+    if (accountFilter !== 'all') qs.set('account', accountFilter);
+    return `/transactions?${qs.toString()}`;
+  };
+
+  // Clic en una porción de la dona: en período "mes" va al detalle de la categoría (que solo
+  // entiende meses); en semana/año/personalizado va a /transactions con el mismo rango, para que
+  // el período que se ve sea el mismo que el de la dona.
+  const categoryHref = (categoryId: number | string): string => {
+    if (period === 'month' && effectiveCurrency) {
+      const [y, m] = dateRange.start_date.split('-').map(Number);
+      return categoryDetailHref(categoryId, { year: y, month: m }, effectiveCurrency);
+    }
+    const qs = new URLSearchParams({
+      start: dateRange.start_date.slice(0, 10),
+      end: dateRange.end_date.slice(0, 10),
+      preset: 'custom',
+      category: String(categoryId),
+    });
+    if (accountFilter !== 'all') qs.set('account', accountFilter);
+    return `/transactions?${qs.toString()}`;
+  };
 
   // El rango personalizado no tiene período de calendario que navegar (User Story 39).
   const navigablePeriod = period === 'custom' ? null : period;
@@ -468,6 +510,7 @@ function AnalyticsPageContent() {
           onSeriesModeChange={setSeriesMode}
           periodType={dateRange.granularity}
           currency={effectiveCurrency}
+          bucketHref={bucketHref}
           onRetry={() => refetchTrend()}
         />
 
@@ -485,6 +528,7 @@ function AnalyticsPageContent() {
           onReferenceModeChange={setReferenceMode}
           totalIncomeForPeriod={totals.totalIncome}
           currency={effectiveCurrency}
+          categoryHref={categoryHref}
           onRetry={() => refetchCategories()}
         />
       </div>

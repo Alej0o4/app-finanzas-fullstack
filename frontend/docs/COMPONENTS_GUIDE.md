@@ -206,6 +206,10 @@ Reglas:
 Responsabilidad:
 
 - Pintar la distribución por categorías (dona de Recharts) con controles de tipo (gastos/ingresos), modo (bruto/neto), referencia (% de gastos vs % del ingreso total) y categorías ocultas.
+- Mostrar la configuración activa en una línea bajo el título (`data-testid="donut-config"`).
+- Con la prop `categoryHref(categoryId)`, tocar una porción o el chevron de la leyenda navega a ese destino (la página lo arma según el período: detalle de categoría en mes, `/transactions` filtrado en el resto). Al pasar el mouse la porción crece con un tween (`HoverSector`) y las demás se atenúan.
+- `CashflowChart` (flujo de caja) acepta `bucketHref(dateLabel)`: clic en la columna de un día (o mes, en el período año) navega a `/transactions` filtrado a ese día o mes. Al pasar el mouse, las barras de la columna se ensanchan con un tween (`HoverBar`) y las demás se atenúan; una barra con valor 0 no se anima ni se dibuja, y el Tooltip no pinta sombra de fondo (`cursor={false}`).
+- Ambos gráficos reciben el destino de navegación como **función** (`categoryHref`, `bucketHref`) y no conocen rutas: la página (`analytics/page.tsx`) decide a dónde ir según el período. Sin la prop, el gráfico no navega. Hoy solo `analytics/page.tsx` usa ambos componentes.
 
 Props principales:
 
