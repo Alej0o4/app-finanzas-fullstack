@@ -68,10 +68,13 @@ function HoverBar({
 }: BarShapeProps & { isHovered: boolean; isDimmed: boolean }) {
   const [grow, setGrow] = useState(0);
   const growRef = useRef(0);
+  // Valor 0 → altura 0: no hay nada que mostrar, así que tampoco se anima (si no, el crecimiento
+  // dibujaría una barra que en el detalle no tiene movimientos).
+  const isEmpty = Math.abs(height) < 0.5;
 
   useEffect(() => {
     const from = growRef.current;
-    const to = isHovered ? HOVER_GROW_PX : 0;
+    const to = isHovered && !isEmpty ? HOVER_GROW_PX : 0;
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
@@ -83,7 +86,9 @@ function HoverBar({
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [isHovered]);
+  }, [isHovered, isEmpty]);
+
+  if (isEmpty) return null;
 
   return (
     <Rectangle
