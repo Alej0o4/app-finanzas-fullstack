@@ -55,6 +55,13 @@ Reglas:
 - Fondo `surface` o `surface-elevated`.
 - Uso de hover suave, no abrupto.
 
+### Gráficos interactivos (Analítica)
+
+- Elemento clicable bajo el mouse: crece unos píxeles con un tween corto (~160 ms, easeOutCubic) y los demás se
+  atenúan (opacidad 0.45). El cursor pasa a mano. Implementado con `shape` de Recharts (`HoverSector`, `HoverBar`).
+- Un elemento sin valor (barra en 0) no se anima ni se dibuja: lo que crece tiene que existir en el detalle.
+- Sin anillo de foco ni sombra de fondo del Tooltip: la animación es la única señal de hover.
+
 ### Sidebar
 
 - Barra lateral fija con estado expandido/colapsado.

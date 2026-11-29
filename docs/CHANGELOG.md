@@ -11,17 +11,40 @@
 
 ## Dona de Analítica: clic al detalle y configuración visible (2026-11-28)
 
-Fase corta, solo frontend, sin spec. `CategoryDonutChart` recibe `categoryHref?`: tocar una porción de la dona (o el
-chevron de la leyenda; el resto de la fila sigue ocultando la categoría) navega. En período **mes** va a
-`/categories/[id]?month=&currency=` (`categoryDetailHref`, el detalle solo entiende meses); en semana, año o
-personalizado va a `/transactions` con el mismo rango, la categoría y la cuenta, para que el período coincida con el de
-la dona. Al pasar el mouse, la porción crece 8 px con un tween de 160 ms (`HoverSector`, `shape` de Recharts) y las demás
-se atenúan; se quitó el anillo de foco que Recharts dibujaba al hacer clic. `CashflowChart` recibe `bucketHref?`:
-clic en la columna de un día lleva a `/transactions` filtrado a ese día (y a la cuenta elegida); en el período año,
-cada columna es un mes y lleva al mes completo. Al pasar el mouse, las barras de esa columna se ensanchan con el
-mismo tween (`HoverBar`) y las demás se atenúan. `/transactions` no tiene filtro por tipo, así que ahí se ven ingresos y
-gastos del día. Además, una línea bajo el título muestra la configuración activa ("Gastos · Bruto · % del subtotal") sin abrir
-el popover.
+Fase corta, **solo frontend**: sin spec, sin `/grilling`, sin backend, esquema ni contrato de API. La decisión de
+alcance (fase corta, no completa) y la de navegación las tomó el dueño en la conversación del 2026-11-28. Rama
+`worktree-dona-clic-detalle` (`9e0a716`…`095ba07` más el commit de documentación de cierre).
+
+**Dona (`CategoryDonutChart`)**
+- Prop nueva `categoryHref?(categoryId)`. Tocar una porción navega; el chevron `›` de cada fila de la leyenda hace lo
+  mismo, y el resto de la fila **sigue ocultando/mostrando** la categoría (comportamiento previo intacto).
+- Destino según el período (lo arma `analytics/page.tsx`): en **mes** → `/categories/[id]?month=&currency=`
+  (`categoryDetailHref`; el detalle solo entiende meses); en semana, año o personalizado → `/transactions` con el mismo
+  rango, la categoría y la cuenta, para que el período visto coincida con el de la dona.
+- Una línea bajo el título muestra la configuración activa ("Gastos · Bruto · % del subtotal", `data-testid="donut-config"`)
+  sin abrir el popover de controles.
+- Al pasar el mouse la porción crece 8 px con un tween de 160 ms (`HoverSector`, `shape` de Recharts) y las demás se
+  atenúan a 0.45. Se quitó el anillo de foco que Recharts dibujaba al hacer clic.
+
+**Flujo de caja (`CashflowChart`)**
+- Prop nueva `bucketHref?(dateLabel)`. Clic en cualquier parte de la columna de un día → `/transactions` con
+  `start=end=ese día` y la cuenta elegida; en el período año cada columna es un mes y lleva al mes completo.
+- Mismo hover animado (`HoverBar`, ensancha 3 px por lado, tween 160 ms, las demás columnas a 0.45).
+- Una barra con valor 0 **no crece ni se dibuja** (si no, aparecía una barra que en el detalle no tenía movimientos).
+- Se quitó la sombra gris de fondo del Tooltip (`cursor={false}`): la animación basta.
+
+**Limitaciones conocidas**
+- `/transactions` no tiene filtro por tipo, así que el clic en un día muestra ingresos **y** gastos de ese día
+  (anotado en `docs/ROADMAP.md`).
+- Una columna con ambos valores en 0 sigue siendo clicable y abre una lista vacía.
+- Con `currency` distinta a la preferida y "Todas las cuentas", `/transactions` no filtra por moneda (no tiene ese
+  parámetro); los totales de la dona/flujo son de una sola moneda, la lista puede mezclar.
+- El tween está duplicado en `HoverSector` y `HoverBar` (anotado en `docs/TODO.md`).
+
+**Verificación:** `tsc --noEmit`, ESLint y Prettier limpios; probado a mano en Chromium contra el stack de dev (seed
+`test@test.com`): hover, clic en porción/chevron/columna en mes, semana y año, barras en 0 y radio animado medido
+cuadro a cuadro. **Sin probar:** rango personalizado, modo Neto, selector USD, filtro de cuenta en los enlaces, series
+"solo ingresos"/"solo gastos". No hay tests automatizados del frontend para estos componentes.
 
 ## PWA abre en el dashboard (2026-11-15)
 
