@@ -18,7 +18,8 @@ personalizado va a `/transactions` con el mismo rango, la categoría y la cuenta
 la dona. Al pasar el mouse, la porción crece 8 px con un tween de 160 ms (`HoverSector`, `shape` de Recharts) y las demás
 se atenúan; se quitó el anillo de foco que Recharts dibujaba al hacer clic. `CashflowChart` recibe `bucketHref?`:
 clic en la columna de un día lleva a `/transactions` filtrado a ese día (y a la cuenta elegida); en el período año,
-cada columna es un mes y lleva al mes completo. `/transactions` no tiene filtro por tipo, así que ahí se ven ingresos y
+cada columna es un mes y lleva al mes completo. Al pasar el mouse, las barras de esa columna se ensanchan con el
+mismo tween (`HoverBar`) y las demás se atenúan. `/transactions` no tiene filtro por tipo, así que ahí se ven ingresos y
 gastos del día. Además, una línea bajo el título muestra la configuración activa ("Gastos · Bruto · % del subtotal") sin abrir
 el popover.
 

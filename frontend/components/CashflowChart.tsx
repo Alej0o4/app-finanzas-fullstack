@@ -9,12 +9,13 @@ import {
   Tooltip,
   ResponsiveContainer,
   LabelList,
+  Rectangle,
 } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
 import { BarChart3, Loader2 } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
@@ -39,6 +40,63 @@ const formatXAxisLabel = (label: string, period: 'day' | 'month') => {
   }
   return label.split('-').pop() || label;
 };
+
+const HOVER_GROW_PX = 3;
+const HOVER_MS = 160;
+
+type BarShapeProps = {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fill?: string;
+  radius?: number | [number, number, number, number];
+  index?: number;
+};
+
+/** Barra que se ensancha suavemente (tween) cuando su columna está bajo el mouse y se atenúa
+ *  cuando es otra la activa. Mismo patrón que `HoverSector` en `CategoryDonutChart`. */
+function HoverBar({
+  isHovered,
+  isDimmed,
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+  fill,
+  radius,
+}: BarShapeProps & { isHovered: boolean; isDimmed: boolean }) {
+  const [grow, setGrow] = useState(0);
+  const growRef = useRef(0);
+
+  useEffect(() => {
+    const from = growRef.current;
+    const to = isHovered ? HOVER_GROW_PX : 0;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min((now - start) / HOVER_MS, 1);
+      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+      growRef.current = from + (to - from) * eased;
+      setGrow(growRef.current);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [isHovered]);
+
+  return (
+    <Rectangle
+      x={x - grow}
+      y={y - grow}
+      width={width + grow * 2}
+      height={height + grow}
+      fill={fill}
+      radius={radius}
+      style={{ opacity: isDimmed ? 0.45 : 1, transition: 'opacity 150ms ease' }}
+    />
+  );
+}
 
 interface CashflowChartProps {
   data: CashflowItem[];
@@ -70,6 +128,14 @@ export default function CashflowChart({
   bucketHref,
 }: CashflowChartProps) {
   const router = useRouter();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const renderBar = (props: BarShapeProps) => (
+    <HoverBar
+      {...props}
+      isHovered={hoveredIndex !== null && props.index === hoveredIndex}
+      isDimmed={hoveredIndex !== null && props.index !== hoveredIndex}
+    />
+  );
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
@@ -148,6 +214,11 @@ export default function CashflowChart({
             <BarChart
               data={data}
               margin={{ top: 24, right: 10, left: -20, bottom: 0 }}
+              onMouseMove={(state) => {
+                const index = Number(state?.activeIndex);
+                setHoveredIndex(Number.isInteger(index) ? index : null);
+              }}
+              onMouseLeave={() => setHoveredIndex(null)}
               onClick={(state) => {
                 if (!bucketHref) return;
                 const index = Number(state?.activeIndex);
@@ -191,6 +262,7 @@ export default function CashflowChart({
                   fill="var(--color-success)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
+                  shape={renderBar}
                 >
                   {periodType === 'month' && (
                     <LabelList
@@ -209,6 +281,7 @@ export default function CashflowChart({
                   fill="var(--color-danger)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
+                  shape={renderBar}
                 >
                   {periodType === 'month' && (
                     <LabelList
