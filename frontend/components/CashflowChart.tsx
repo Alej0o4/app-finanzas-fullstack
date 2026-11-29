@@ -250,7 +250,7 @@ export default function CashflowChart({
                 tickFormatter={(value) => formatAmountInteger(Number(value))}
               />
               <Tooltip
-                cursor={{ fill: 'var(--color-border)', opacity: 0.35 }}
+                cursor={false}
                 contentStyle={{
                   backgroundColor: 'var(--color-surface-elevated)',
                   borderColor: 'var(--color-border)',
