@@ -15,7 +15,8 @@ Fase corta, solo frontend, sin spec. `CategoryDonutChart` recibe `categoryHref?`
 chevron de la leyenda; el resto de la fila sigue ocultando la categoría) navega. En período **mes** va a
 `/categories/[id]?month=&currency=` (`categoryDetailHref`, el detalle solo entiende meses); en semana, año o
 personalizado va a `/transactions` con el mismo rango, la categoría y la cuenta, para que el período coincida con el de
-la dona. Además, una línea bajo el título muestra la configuración activa ("Gastos · Bruto · % del subtotal") sin abrir
+la dona. Al pasar el mouse, la porción crece 8 px y las demás se atenúan (`shape` de Recharts con `Sector`); se
+quitó el anillo de foco que Recharts dibujaba al hacer clic. Además, una línea bajo el título muestra la configuración activa ("Gastos · Bruto · % del subtotal") sin abrir
 el popover.
 
 ## PWA abre en el dashboard (2026-11-15)

@@ -1,10 +1,11 @@
 'use client';
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { PieChart, Pie, Cell, Sector, ResponsiveContainer, Tooltip } from 'recharts';
+import type { PieSectorDataItem } from 'recharts/types/polar/Pie';
 import { formatCurrency } from '@/lib/utils';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { ChevronRight, Loader2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
@@ -84,6 +85,7 @@ export default function CategoryDonutChart({
   categoryHref,
 }: CategoryDonutChartProps) {
   const router = useRouter();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
@@ -247,7 +249,8 @@ export default function CategoryDonutChart({
         </div>
       ) : (
         <>
-          <div className="h-72 w-full">
+          {/* Sin anillo de foco: Recharts enfoca su contenedor al hacer clic en una porción. */}
+          <div className="h-72 w-full [&_*]:outline-none">
             {visibleCategoryData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -260,6 +263,25 @@ export default function CategoryDonutChart({
                     paddingAngle={2}
                     dataKey="value"
                     stroke="none"
+                    onMouseEnter={(_data, index: number) => setHoveredIndex(index)}
+                    onMouseLeave={() => setHoveredIndex(null)}
+                    // Porción bajo el mouse: crece unos px y las demás se atenúan, para que
+                    // se vea cuál se va a abrir al hacer clic.
+                    shape={(props: PieSectorDataItem & { index?: number }) => {
+                      const isHovered = hoveredIndex !== null && props.index === hoveredIndex;
+                      const isDimmed = hoveredIndex !== null && !isHovered;
+                      return (
+                        <Sector
+                          {...props}
+                          outerRadius={(props.outerRadius ?? 110) + (isHovered ? 8 : 0)}
+                          style={{
+                            opacity: isDimmed ? 0.45 : 1,
+                            transition: 'opacity 150ms ease',
+                            outline: 'none',
+                          }}
+                        />
+                      );
+                    }}
                   >
                     {visibleCategoryData.map((entry, index: number) => (
                       <Cell
