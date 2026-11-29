@@ -196,6 +196,13 @@ function AnalyticsPageContent() {
       const lastDay = new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate();
       start = `${dateLabel}-01`;
       end = `${dateLabel}-${String(lastDay).padStart(2, '0')}`;
+      // En un rango personalizado largo el primer y el último mes están a medias: se recorta al
+      // rango visto para que la lista coincida con el total de la columna. Las fechas ISO
+      // `YYYY-MM-DD` se comparan bien como strings.
+      const rangeStart = dateRange.start_date.slice(0, 10);
+      const rangeEnd = dateRange.end_date.slice(0, 10);
+      if (start < rangeStart) start = rangeStart;
+      if (end > rangeEnd) end = rangeEnd;
     }
     const qs = new URLSearchParams({ start, end, preset: 'custom' });
     if (accountFilter !== 'all') qs.set('account', accountFilter);

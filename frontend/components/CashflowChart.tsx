@@ -213,7 +213,7 @@ export default function CashflowChart({
         </div>
       ) : (
         <div
-          className={`h-72 w-full [&_*]:outline-none ${bucketHref ? '[&_.recharts-surface]:cursor-pointer' : ''}`}
+          className={`h-72 w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none ${bucketHref ? '[&_.recharts-surface]:cursor-pointer' : ''}`}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -227,8 +227,13 @@ export default function CashflowChart({
               onClick={(state) => {
                 if (!bucketHref) return;
                 const index = Number(state?.activeIndex);
-                const label = Number.isInteger(index) ? data[index]?.date_label : undefined;
-                if (label) router.push(bucketHref(label));
+                const bucket = Number.isInteger(index) ? data[index] : undefined;
+                if (!bucket) return;
+                // Columna sin nada que mostrar en las series visibles: no hay detalle al que ir.
+                const hasData =
+                  (seriesMode !== 'expense' && Number(bucket.income) !== 0) ||
+                  (seriesMode !== 'income' && Number(bucket.expense) !== 0);
+                if (hasData) router.push(bucketHref(bucket.date_label));
               }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />

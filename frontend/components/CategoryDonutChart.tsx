@@ -289,7 +289,7 @@ export default function CategoryDonutChart({
       ) : (
         <>
           {/* Sin anillo de foco: Recharts enfoca su contenedor al hacer clic en una porción. */}
-          <div className="h-72 w-full [&_*]:outline-none">
+          <div className="h-72 w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none">
             {visibleCategoryData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>

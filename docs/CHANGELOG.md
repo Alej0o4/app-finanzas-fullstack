@@ -13,7 +13,7 @@
 
 Fase corta, **solo frontend**: sin spec, sin `/grilling`, sin backend, esquema ni contrato de API. La decisión de
 alcance (fase corta, no completa) y la de navegación las tomó el dueño en la conversación del 2026-11-28. Rama
-`worktree-dona-clic-detalle` (`9e0a716`…`095ba07` más el commit de documentación de cierre).
+`worktree-dona-clic-detalle`, PR #31 (`9e0a716`…`095ba07`, documentación de cierre y correcciones del `/code-review`).
 
 **Dona (`CategoryDonutChart`)**
 - Prop nueva `categoryHref?(categoryId)`. Tocar una porción navega; el chevron `›` de cada fila de la leyenda hace lo
@@ -36,9 +36,21 @@ alcance (fase corta, no completa) y la de navegación las tomó el dueño en la 
 **Limitaciones conocidas**
 - `/transactions` no tiene filtro por tipo, así que el clic en un día muestra ingresos **y** gastos de ese día
   (anotado en `docs/ROADMAP.md`).
-- Una columna con ambos valores en 0 sigue siendo clicable y abre una lista vacía.
 - Con `currency` distinta a la preferida y "Todas las cuentas", `/transactions` no filtra por moneda (no tiene ese
-  parámetro); los totales de la dona/flujo son de una sola moneda, la lista puede mezclar.
+  parámetro); los totales de la dona/flujo son de una sola moneda, la lista puede mezclar (anotado en
+  `docs/ROADMAP.md`).
+- En período mes, si se hace clic en la dona antes de que la moneda efectiva esté resuelta, el destino cae a
+  `/transactions` en vez del detalle de la categoría.
+- El chevron de la leyenda es lo único enfocable con Tab; ocultar/mostrar una categoría sigue siendo solo con mouse
+  (el `onClick` de la fila ya era así antes de este cambio).
+
+**Correcciones tras `/code-review` (2026-11-28)**
+- En un rango personalizado de más de 60 días las columnas son meses; `bucketHref` abría el mes calendario completo
+  aunque el rango cubriera solo una parte (p. ej. 20-ene…15-abr, columna de enero → abría 1…31-ene). Ahora recorta
+  `start`/`end` al rango visto, así la lista coincide con el total de la columna.
+- Un clic en una columna sin datos en las series visibles ya no navega (antes abría una lista vacía).
+- La regla de foco pasó de `[&_*]:outline-none` (todos los descendientes) a solo `.recharts-surface` y
+  `.recharts-wrapper`, para no quitar el indicador de foco de otros controles.
 - El tween está duplicado en `HoverSector` y `HoverBar` (anotado en `docs/TODO.md`).
 
 **Verificación:** `tsc --noEmit`, ESLint y Prettier limpios; probado a mano en Chromium contra el stack de dev (seed
