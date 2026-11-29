@@ -3,8 +3,9 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { formatCurrency } from '@/lib/utils';
 import QueryErrorState from '@/components/ui/QueryErrorState';
-import { Loader2 } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import type { CategoryDistributionItem } from '@/types/api';
@@ -60,6 +61,9 @@ interface CategoryDonutChartProps {
   currency?: string;
   /** QA-040 (Fase 33): "Reintentar" vuelve a pedir solo la distribución por categoría. */
   onRetry?: () => void;
+  /** Destino al tocar una porción de la dona o el chevron de la leyenda. Si se omite, no navega.
+   *  El clic en el resto de la fila de la leyenda sigue ocultando/mostrando la categoría. */
+  categoryHref?: (categoryId: number | string) => string;
 }
 
 export default function CategoryDonutChart({
@@ -77,7 +81,9 @@ export default function CategoryDonutChart({
   totalIncomeForPeriod,
   currency,
   onRetry,
+  categoryHref,
 }: CategoryDonutChartProps) {
+  const router = useRouter();
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
@@ -140,6 +146,13 @@ export default function CategoryDonutChart({
     else next.add(id);
     onHiddenCategoriesChange(next);
   };
+
+  const usesIncomeRef = referenceMode === 'income-total' && categoryType === 'expense' && !netMode;
+  const configSummary = [
+    netMode ? 'Gastos netos' : categoryType === 'expense' ? 'Gastos' : 'Ingresos',
+    netMode ? 'Neto' : 'Bruto',
+    usesIncomeRef ? '% de mi ingreso total' : '% del subtotal',
+  ].join(' · ');
 
   return (
     <div className="bg-surface/80 border-border/70 shadow-background/20 rounded-2xl border p-6 shadow-sm backdrop-blur-sm">
@@ -221,6 +234,9 @@ export default function CategoryDonutChart({
           </ChartControlsPopover>
         </div>
       </div>
+      <p className="text-text-muted -mt-2 mb-4 text-xs" data-testid="donut-config">
+        {configSummary}
+      </p>
       {isError ? (
         <div className="border-border flex h-72 items-center justify-center rounded-xl border border-dashed">
           <QueryErrorState message="No se pudieron cargar las categorías." onRetry={onRetry} />
@@ -245,8 +261,17 @@ export default function CategoryDonutChart({
                     dataKey="value"
                     stroke="none"
                   >
-                    {visibleCategoryData.map((_entry, index: number) => (
-                      <Cell key={`cell-${index}`} fill={getCategoryColor(index)} />
+                    {visibleCategoryData.map((entry, index: number) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={getCategoryColor(index)}
+                        style={categoryHref ? { cursor: 'pointer', outline: 'none' } : undefined}
+                        onClick={
+                          categoryHref
+                            ? () => router.push(categoryHref(entry.category_id))
+                            : undefined
+                        }
+                      />
                     ))}
                   </Pie>
                   <Tooltip
@@ -309,8 +334,21 @@ export default function CategoryDonutChart({
                         )}
                       </span>
                     </div>
-                    <span className="text-text-muted shrink-0">
+                    <span className="text-text-muted flex shrink-0 items-center gap-1">
                       {formatAmount(Number(item.value))}
+                      {categoryHref && (
+                        <button
+                          type="button"
+                          aria-label={`Ver detalle de ${item.category_name}`}
+                          className="hover:text-text rounded p-0.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(categoryHref(item.category_id));
+                          }}
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      )}
                     </span>
                   </div>
                 );

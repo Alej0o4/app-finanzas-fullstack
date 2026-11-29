@@ -9,6 +9,15 @@
 
 ---
 
+## Dona de Analítica: clic al detalle y configuración visible (2026-11-28)
+
+Fase corta, solo frontend, sin spec. `CategoryDonutChart` recibe `categoryHref?`: tocar una porción de la dona (o el
+chevron de la leyenda; el resto de la fila sigue ocultando la categoría) navega. En período **mes** va a
+`/categories/[id]?month=&currency=` (`categoryDetailHref`, el detalle solo entiende meses); en semana, año o
+personalizado va a `/transactions` con el mismo rango, la categoría y la cuenta, para que el período coincida con el de
+la dona. Además, una línea bajo el título muestra la configuración activa ("Gastos · Bruto · % del subtotal") sin abrir
+el popover.
+
 ## PWA abre en el dashboard (2026-11-15)
 
 Ajuste sin fase ni spec. `frontend/public/manifest.json`: `start_url` pasó de `/capture` a `/`. Abrir la PWA

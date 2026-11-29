@@ -14,6 +14,7 @@ import { useQueryParamState, useQueryParamsBatch } from '@/hooks/useQueryParamSt
 import {
   type AnalyticsPeriod,
   buildDateRange,
+  categoryDetailHref,
   formatPeriodLabel,
   normalizeRef,
   shiftPeriodRef,
@@ -184,6 +185,24 @@ function AnalyticsPageContent() {
     () => buildDateRange(period, ref, customStart, customEnd, today),
     [period, ref, customStart, customEnd, today]
   );
+
+  // Clic en una porción de la dona: en período "mes" va al detalle de la categoría (que solo
+  // entiende meses); en semana/año/personalizado va a /transactions con el mismo rango, para que
+  // el período que se ve sea el mismo que el de la dona.
+  const categoryHref = (categoryId: number | string): string => {
+    if (period === 'month' && effectiveCurrency) {
+      const [y, m] = dateRange.start_date.split('-').map(Number);
+      return categoryDetailHref(categoryId, { year: y, month: m }, effectiveCurrency);
+    }
+    const qs = new URLSearchParams({
+      start: dateRange.start_date.slice(0, 10),
+      end: dateRange.end_date.slice(0, 10),
+      preset: 'custom',
+      category: String(categoryId),
+    });
+    if (accountFilter !== 'all') qs.set('account', accountFilter);
+    return `/transactions?${qs.toString()}`;
+  };
 
   // El rango personalizado no tiene período de calendario que navegar (User Story 39).
   const navigablePeriod = period === 'custom' ? null : period;
@@ -485,6 +504,7 @@ function AnalyticsPageContent() {
           onReferenceModeChange={setReferenceMode}
           totalIncomeForPeriod={totals.totalIncome}
           currency={effectiveCurrency}
+          categoryHref={categoryHref}
           onRetry={() => refetchCategories()}
         />
       </div>

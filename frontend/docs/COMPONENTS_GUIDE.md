@@ -206,6 +206,8 @@ Reglas:
 Responsabilidad:
 
 - Pintar la distribución por categorías (dona de Recharts) con controles de tipo (gastos/ingresos), modo (bruto/neto), referencia (% de gastos vs % del ingreso total) y categorías ocultas.
+- Mostrar la configuración activa en una línea bajo el título (`data-testid="donut-config"`).
+- Con la prop `categoryHref(categoryId)`, tocar una porción o el chevron de la leyenda navega a ese destino (la página lo arma según el período: detalle de categoría en mes, `/transactions` filtrado en el resto).
 
 Props principales:
 
