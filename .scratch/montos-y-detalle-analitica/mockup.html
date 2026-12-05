@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oikos Mockups Analítica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --background:#0b1220;--surface:#111b2e;--elevated:#162338;--border:#24314a;
+  --primary:#7dd3fc;--success:#34d399;--warning:#f59e0b;--danger:#fb7185;--info:#60a5fa;
+  --text:#eef4ff;--muted:#9aa7bd;--soft:#c7d2e5;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --background:#f8fafc;--surface:#fff;--elevated:#f1f5f9;--border:#e2e8f0;
+    --primary:#0284c7;--success:#16a34a;--warning:#d97706;--danger:#dc2626;--info:#2563eb;
+    --text:#0f172a;--muted:#5f6f87;--soft:#334155;
+  }
+}
+:root[data-theme="light"]{
+  --background:#f8fafc;--surface:#fff;--elevated:#f1f5f9;--border:#e2e8f0;
+  --primary:#0284c7;--success:#16a34a;--warning:#d97706;--danger:#dc2626;--info:#2563eb;
+  --text:#0f172a;--muted:#5f6f87;--soft:#334155;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text);font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:32px 0 4px}
+p.lead{color:var(--muted);margin:0 0 16px;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tab{border:1px solid var(--border);background:var(--surface);color:var(--muted);padding:7px 14px;border-radius:10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.tab:hover{color:var(--text)}
+.tab[aria-pressed="true"]{background:var(--primary);color:#06202e;border-color:var(--primary)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+label.f{display:block;font-size:12px;font-weight:600;color:var(--soft);margin-bottom:6px}
+.field{display:flex;align-items:center;gap:8px;background:var(--elevated);border:1px solid var(--border);border-radius:12px;padding:0 12px;height:48px}
+.field:focus-within{border-color:var(--primary)}
+.field .pre{color:var(--muted);font-size:13px;font-weight:600}
+.field input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:2px 7px;margin-bottom:8px}
+.tag.bad{background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger)}
+.tag.good{background:color-mix(in srgb,var(--success) 18%,transparent);color:var(--success)}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* stage = lienzo con la pantalla de Analítica simulada */
+.stagebox{display:flex;justify-content:center}
+.stage{position:relative;overflow:hidden;background:var(--background);border:1px solid var(--border);border-radius:16px;width:100%;height:600px;transition:width .25s}
+.stage.phone{width:390px;max-width:100%;height:640px}
+.page{padding:18px;height:100%;overflow:hidden}
+.page .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.page .top b{font-size:16px}
+.chip{font-size:12px;border:1px solid var(--border);background:var(--surface);color:var(--soft);padding:4px 10px;border-radius:999px}
+.donutrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.stage.phone .donutrow{flex-direction:column;align-items:stretch}
+.donut{width:190px;height:190px;flex:none;margin:0 auto}
+.donut circle{fill:none;stroke-width:26;cursor:pointer;transition:opacity .16s, stroke-width .16s}
+.donut.has-sel circle{opacity:.45}
+.donut.has-sel circle.sel,.donut circle:hover{opacity:1;stroke-width:31}
+.legend{flex:1;min-width:0;display:grid;gap:6px}
+.lg{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:9px 12px;cursor:pointer;font:inherit;color:var(--text);text-align:left;width:100%;transition:background .15s}
+.lg:hover,.lg.sel{background:var(--elevated)}
+.lg .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.lg .n{flex:1;font-size:13px;font-weight:600}
+.lg .v{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:10px;height:90px;margin-top:16px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.bars i{flex:1;background:var(--primary);border-radius:6px 6px 0 0;opacity:.8;cursor:pointer;transition:height .16s}
+.bars i:hover{opacity:1}
+
+/* overlay */
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--background) 80%,transparent);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+.scrim.on{opacity:1;pointer-events:auto}
+.scrim.light{background:color-mix(in srgb,var(--background) 35%,transparent);backdrop-filter:none}
+.panel{position:absolute;background:var(--surface);border:1px solid var(--border);box-shadow:0 20px 50px rgba(0,0,0,.45);z-index:6;display:flex;flex-direction:column;transition:transform .25s ease,opacity .2s;overflow:hidden}
+.panel.modal{left:50%;top:50%;width:min(92%,480px);max-height:86%;border-radius:20px;transform:translate(-50%,-46%);opacity:0;pointer-events:none}
+.panel.modal.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+.panel.drawer{top:0;right:0;bottom:0;width:min(100%,400px);border-radius:20px 0 0 20px;transform:translateX(105%)}
+.panel.drawer.on{transform:none}
+.panel.sheet{left:0;right:0;bottom:0;max-height:82%;border-radius:22px 22px 0 0;transform:translateY(105%)}
+.panel.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:4px;background:var(--border);margin:8px auto 0;flex:none}
+.ph{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px}
+.ph .dot{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:none}
+.ph h3{margin:0;font-size:17px}
+.ph .sub{font-size:12px;color:var(--muted)}
+.ph .x{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;border-radius:8px;padding:6px;font-size:18px;line-height:1}
+.ph .x:hover{background:var(--elevated);color:var(--text)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 18px 12px}
+.kpi{background:var(--elevated);border-radius:12px;padding:8px 10px}
+.kpi small{display:block;color:var(--muted);font-size:11px}
+.kpi b{font-size:14px;font-variant-numeric:tabular-nums}
+.list{overflow:auto;padding:0 18px;flex:1;min-height:0}
+.tx{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border);font-size:13px}
+.tx .d{color:var(--muted);font-size:11px}
+.tx .a{font-weight:700;font-variant-numeric:tabular-nums;color:var(--danger);white-space:nowrap}
+.pf{padding:12px 18px 16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--surface)}
+.pf a{color:var(--primary);font-size:13px;font-weight:700;text-decoration:none}
+.pf a:hover{text-decoration:underline}
+.pf .url{font-size:11px;color:var(--muted);font-family:ui-monospace,monospace}
+.pros{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+@media(max-width:640px){.pros{grid-template-columns:1fr}}
+.pros ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--soft)}
+.pros .pl{color:var(--success);font-weight:700;font-size:12px}
+.pros .mi{color:var(--warning);font-weight:700;font-size:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mockups para decidir</h1>
+  <p class="lead">Datos inventados, con los colores y bordes reales de Oikos. Nada de esto está implementado.</p>
+
+  <h2>1 · Campo de monto</h2>
+  <p class="lead">Escribe en el campo «Después»: el punto o la coma cuentan como decimal, y los miles se ponen solos.</p>
+  <div class="grid2">
+    <div class="card">
+      <span class="tag bad">Hoy</span>
+      <label class="f">Monto</label>
+      <div class="field"><input type="number" value="15000000" aria-label="Monto actual"></div>
+      <div class="hint">¿Son quince millones o ciento cincuenta millones?</div>
+    </div>
+    <div class="card">
+      <span class="tag good">Después (Q1–Q5)</span>
+      <label class="f" for="amt">Monto</label>
+      <div class="field"><span class="pre">COP</span><input id="amt" inputmode="decimal" autocomplete="off" value="15.000.000"></div>
+      <div class="hint" id="amtHint">Valor que viaja al backend: <b>15000000</b></div>
+    </div>
+  </div>
+
+  <h2>2 · Detalle al tocar la dona o una barra</h2>
+  <p class="lead">Toca una rebanada, una categoría de la lista o una barra. Cambia el formato para compararlos.</p>
+  <div class="tabs" role="group" aria-label="Formato">
+    <button class="tab" data-v="modal" aria-pressed="false">Modal centrado</button>
+    <button class="tab" data-v="drawer" aria-pressed="true">Drawer lateral (escritorio)</button>
+    <button class="tab" data-v="sheet" aria-pressed="false">Bottom sheet (móvil)</button>
+  </div>
+
+  <div class="stagebox">
+  <div class="stage" id="stage">
+    <div class="page">
+      <div class="top"><b>Analítica</b><span class="chip">‹ Diciembre 2026 ›</span></div>
+      <div class="donutrow">
+        <svg class="donut" id="donut" viewBox="0 0 120 120" role="img" aria-label="Gastos por categoría"></svg>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="bars" id="bars" aria-label="Flujo de caja"></div>
+    </div>
+    <div class="scrim" id="scrim"></div>
+    <div class="panel drawer" id="panel" role="dialog" aria-modal="true" aria-labelledby="pt">
+      <div class="grab hidden" id="grab"></div>
+      <div class="ph">
+        <span class="dot" id="pdot"></span>
+        <div><h3 id="pt">Comida</h3><div class="sub" id="psub"></div></div>
+        <button class="x" id="close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="list" id="list"></div>
+      <div class="pf"><a href="#" id="full" onclick="return false">Ver en Transacciones →</a><span class="url" id="url"></span></div>
+    </div>
+  </div>
+  </div>
+
+  <div class="pros" id="pros"></div>
+</div>
+
+<script>
+(function(){
+  // ---------- campo de monto ----------
+  var amt=document.getElementById('amt'), hint=document.getElementById('amtHint');
+  function fmt(raw){
+    var s=raw.replace(/[^\d.,]/g,''), i=s.search(/[.,]/), ip, dp=null;
+    if(i>=0){ip=s.slice(0,i);dp=s.slice(i+1).replace(/[.,]/g,'').slice(0,2)}else ip=s;
+    ip=ip.replace(/^0+(?=\d)/,'');
+    var out=ip.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+    if(dp!==null) out+=','+dp;
+    return {text:out,value:ip+(dp?'.'+dp:'')};
+  }
+  amt.addEventListener('input',function(){
+    var r=fmt(amt.value); amt.value=r.text;
+    hint.innerHTML='Valor que viaja al backend: <b>'+(r.value||'—')+'</b>';
+  });
+
+  // ---------- detalle ----------
+  var cats=[
+    {n:'Comida',v:820000,c:'#34d399',tx:[['03 dic','Éxito','182.400'],['05 dic','Rappi','48.900'],['08 dic','Mercado semanal','236.000'],['11 dic','Restaurante','94.500'],['14 dic','Éxito','171.200'],['18 dic','Café','12.800'],['21 dic','Panadería','74.200']]},
+    {n:'Transporte',v:410000,c:'#60a5fa',tx:[['02 dic','Gasolina','120.000'],['09 dic','Uber','32.500'],['16 dic','Gasolina','120.000'],['22 dic','Parqueadero','28.000'],['26 dic','Peajes','109.500']]},
+    {n:'Hogar',v:560000,c:'#f59e0b',tx:[['01 dic','Arriendo (parte)','400.000'],['10 dic','Internet','90.000'],['19 dic','Reparación','70.000']]},
+    {n:'Ocio',v:230000,c:'#fb7185',tx:[['06 dic','Cine','46.000'],['13 dic','Streaming','38.000'],['20 dic','Salida','146.000']]},
+    {n:'Salud',v:150000,c:'#7dd3fc',tx:[['12 dic','Farmacia','82.000'],['23 dic','Consulta','68.000']]}
+  ];
+  var total=cats.reduce(function(a,c){return a+c.v},0);
+  var cop=function(n){return '$ '+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.')};
+  var donut=document.getElementById('donut'), legend=document.getElementById('legend');
+  var R=46, C=2*Math.PI*R, off=0;
+  cats.forEach(function(k,i){
+    var len=C*k.v/total;
+    var el=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    el.setAttribute('cx',60);el.setAttribute('cy',60);el.setAttribute('r',R);
+    el.setAttribute('stroke',k.c);
+    el.setAttribute('stroke-dasharray',(len-1.5)+' '+(C-len+1.5));
+    el.setAttribute('stroke-dashoffset',-off);
+    el.setAttribute('transform','rotate(-90 60 60)');
+    el.dataset.i=i; el.tabIndex=0; el.setAttribute('role','button'); el.setAttribute('aria-label',k.n);
+    donut.appendChild(el); off+=len;
+    var b=document.createElement('button'); b.className='lg'; b.dataset.i=i;
+    b.innerHTML='<span class="dot" style="background:'+k.c+'"></span><span class="n">'+k.n+'</span><span class="v">'+cop(k.v)+' · '+Math.round(k.v/total*100)+'%</span>';
+    legend.appendChild(b);
+  });
+  var bars=document.getElementById('bars'), days=['L','M','X','J','V','S','D'], hs=[40,66,30,78,52,88,24];
+  hs.forEach(function(h,i){var b=document.createElement('i');b.style.height=h+'%';b.title=days[i];b.dataset.b=i;bars.appendChild(b)});
+
+  var stage=document.getElementById('stage'), panel=document.getElementById('panel'), scrim=document.getElementById('scrim'),
+      grab=document.getElementById('grab'), variant='drawer', current=null;
+  var prosData={
+    modal:{p:['Foco total en una sola cosa, patrón que la app ya usa (ModalShell)','Funciona igual en móvil y escritorio'],m:['Tapa la dona: no puedes comparar categorías sin cerrar','Lista larga = scroll dentro de un modal, incómodo en móvil']},
+    drawer:{p:['La dona queda visible: cambias de categoría con un clic','Hay espacio para KPIs y una lista más larga'],m:['En pantallas angostas no cabe: ahí se convierte en sheet','Es un componente nuevo (ModalShell hoy es solo centrado)']},
+    sheet:{p:['Natural en móvil: se arrastra o se cierra tocando fuera','Deja ver un borde de la pantalla, no se siente como "otra página"'],m:['En escritorio se vería raro, por eso va de a pares con el drawer','Requiere cuidar el gesto de arrastre y el scroll interno']}
+  };
+  function renderPros(){
+    var d=prosData[variant];
+    document.getElementById('pros').innerHTML=
+      '<div class="card"><span class="pl">A FAVOR</span><ul>'+d.p.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div>'+
+      '<div class="card"><span class="mi">EN CONTRA</span><ul>'+d.m.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></div>';
+  }
+  function setVariant(v){
+    variant=v; close();
+    stage.classList.toggle('phone',v==='sheet');
+    panel.className='panel '+v;
+    grab.classList.toggle('hidden',v!=='sheet');
+    scrim.classList.toggle('light',v==='drawer');
+    document.querySelectorAll('.tab').forEach(function(t){t.setAttribute('aria-pressed',t.dataset.v===v)});
+    renderPros();
+  }
+  function open(i,bucket){
+    var tx, title, color, sub, kp, url;
+    if(bucket!==undefined){
+      title='Semana del '+(7+bucket*0)+' al 13 dic'; color='var(--primary)'; sub='Todas las categorías · día '+days[bucket];
+      tx=[['0'+(bucket+1)+' dic','Éxito','182.400'],['0'+(bucket+1)+' dic','Uber','32.500'],['0'+(bucket+1)+' dic','Café','12.800']];
+      kp=[['Gasto','$ 227.700'],['Ingreso','$ 0'],['Neto','−$ 227.700']];
+      url='?detalle=bucket:2026-12-0'+(bucket+1);
+    } else {
+      var k=cats[i]; current=i;
+      title=k.n; color=k.c; sub=Math.round(k.v/total*100)+'% del gasto de diciembre';
+      tx=k.tx; kp=[['Total',cop(k.v)],['Movimientos',String(k.tx.length)],['Promedio',cop(k.v/k.tx.length)]];
+      url='?detalle=cat:'+(i+10);
+    }
+    document.getElementById('pt').textContent=title;
+    document.getElementById('pdot').style.background=color;
+    document.getElementById('psub').textContent=sub;
+    document.getElementById('kpis').innerHTML=kp.map(function(x){return '<div class="kpi"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join('');
+    document.getElementById('list').innerHTML=tx.map(function(t){return '<div class="tx"><div><div>'+t[1]+'</div><div class="d">'+t[0]+'</div></div><div class="a">−$ '+t[2]+'</div></div>'}).join('');
+    document.getElementById('url').textContent=url;
+    panel.classList.add('on'); scrim.classList.add('on');
+    donut.classList.toggle('has-sel',bucket===undefined);
+    [].forEach.call(donut.children,function(c,j){c.classList.toggle('sel',bucket===undefined&&j===i)});
+    [].forEach.call(legend.children,function(c,j){c.classList.toggle('sel',bucket===undefined&&j===i)});
+  }
+  function close(){
+    panel.classList.remove('on'); scrim.classList.remove('on'); donut.classList.remove('has-sel');
+    [].forEach.call(donut.children,function(c){c.classList.remove('sel')});
+    [].forEach.call(legend.children,function(c){c.classList.remove('sel')});
+  }
+  donut.addEventListener('click',function(e){var t=e.target.closest('circle');if(t)open(+t.dataset.i)});
+  donut.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.dataset.i){e.preventDefault();open(+e.target.dataset.i)}});
+  legend.addEventListener('click',function(e){var t=e.target.closest('.lg');if(t)open(+t.dataset.i)});
+  bars.addEventListener('click',function(e){var t=e.target.closest('i');if(t)open(undefined,+t.dataset.b)});
+  scrim.addEventListener('click',close);
+  document.getElementById('close').addEventListener('click',close);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){setVariant(t.dataset.v)})});
+  setVariant('drawer');
+})();
+</script>
+</body>
+</html>

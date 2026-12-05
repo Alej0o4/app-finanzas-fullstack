@@ -300,6 +300,14 @@ dicen "Fase 35 (recurrentes)" son históricos y no se reescriben.
       `DeprecationWarning`, `passlib`/`crypt`), `pnpm.onlyBuiltDependencies` y borrar el modo
       SQLite opt-in del conftest si nunca se usa (Fase 32, Q2).
 
+- [ ] **Montos legibles + panel de detalle en Analítica** *(`/grilling` cerrado 2026-12-05, spec pendiente)* —
+      dos fases independientes surgidas del uso diario: (A) `AmountInput` con separador de miles en
+      todos los campos de monto; (B) reemplazar la navegación de Analítica (dona y flujo de caja →
+      `categories/[id]` o `/transactions`) por un panel de solo lectura (drawer en escritorio, sheet
+      en móvil) con estado en la URL y un «promedio mensual» calculado en el backend. Decisiones,
+      hechos del código, mockup y puntos abiertos (numeración de fase: choca con 41/42 tentativas)
+      en `.scratch/montos-y-detalle-analitica/grilling.md`. Siguiente paso: `/to-spec`.
+
 Ver también `docs/TODO.md` para deuda técnica y bugs confirmados no ligados a una fase específica.
 
 ---
