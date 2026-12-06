@@ -182,3 +182,16 @@ cambio de transferencia sí migra y la tasa E.A./meses no (D41-10), numeración 
    D41-12, numeración. Depende de: 3
 9. [verif] `/run-tests` (+ `pnpm build`) y recorrido manual de los 19 campos en el stack de dev — todas
    las decisiones. Depende de: 4, 5, 6, 7, 8
+
+## Desviaciones registradas al cerrar (2026-12-05)
+
+- **Quitado `max={balance}`** del campo «Retirar» de `FundMovementModal` (D41-7: sin `max`). El tope sigue en
+  `handleSubmit`, que ya comparaba `Number(amount) > balance` con su mensaje.
+- **Tasa de cambio de transferencia**: antes `step="any"` (decimales libres); ahora, como todo `AmountInput`, máximo 2
+  decimales. Suficiente para COP por 1 USD/EUR; si hiciera falta una tasa inversa (p. ej. 0,00025) habría que dar al
+  componente un tope de decimales configurable.
+- **Etiqueta y prefijo repiten la moneda** («Monto (COP)» y el prefijo `COP`): no se tocaron los textos de las etiquetas.
+- **Pegado sobre una selección** que cambia la longitud en ≤1 carácter se trata como tecleo, no pasa por
+  `interpretPasted`: `1.500` pegado sobre 4 caracteres seleccionados queda como decimal. Borde aceptado.
+- **Lockfile**: `pnpm-lock.yaml` se regeneró desde el de `main` con pnpm 10 y `minimumReleaseAge` para que agregar vitest
+  no reescriba el formato ni resuelva `tinyexec@1.5.0` (publicada el mismo día).

@@ -9,6 +9,21 @@
 
 ---
 
+## Fase 41: `AmountInput`, montos legibles al escribir (2026-12-05)
+
+Solo frontend, sin backend ni contratos. Spec `docs/specs/fase_41_spec.md`; decisiones D-A1 a D-A6 del `/grilling` del
+dueño y D41-8 (vitest) / numeración 41-42 confirmadas por él. Los 19 campos de dinero (transacciones, sobres, CDT,
+recurrentes, transferencias —incluida la tasa de cambio—, presupuestos, cuentas, ingreso mensual) usan un único
+`components/ui/AmountInput.tsx`: miles es-CO mientras se escribe (`15.000.000`), coma o punto como decimal, prefijo de
+moneda y valor limpio hacia el formulario (`validateAmountText` no cambió). La lógica es pura (`lib/amountFormat.ts`).
+- **Vitest** entra solo para funciones puras de `lib/` (`pnpm test`, 22 tests); no hay tests de componentes.
+- **Desviaciones registradas:** se quitó el `max` HTML de «Retirar» de un sobre (la validación ya comparaba contra el
+  saldo); la tasa de transferencia queda topada a 2 decimales como cualquier monto; la numeración corrió «Págate primero»
+  a la 43 y el «Cierre de mes» a la 44 (la 42 es el panel de detalle de Analítica).
+- **Pendiente:** recorrido manual en navegador (cursor, teclado móvil, foco al error, prefijo) — paso 9 de la spec.
+
+---
+
 ## Dona de Analítica: clic al detalle y configuración visible (2026-11-28)
 
 Fase corta, **solo frontend**: sin spec, sin `/grilling`, sin backend, esquema ni contrato de API. La decisión de
