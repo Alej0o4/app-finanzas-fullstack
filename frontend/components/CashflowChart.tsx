@@ -16,7 +16,6 @@ import { BarChart3, Loader2 } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import type { CashflowItem } from '@/types/api';
@@ -116,9 +115,10 @@ interface CashflowChartProps {
   currency?: string;
   /** QA-040 (Fase 33): "Reintentar" vuelve a pedir solo el flujo, no toda la pantalla. */
   onRetry?: () => void;
-  /** Destino al hacer clic en la columna de un día (o mes) del gráfico. Recibe el `date_label` del
-   *  bucket. Si se omite, el gráfico no navega. */
-  bucketHref?: (dateLabel: string) => string;
+  /** Se llama al hacer clic en la columna de un día (o mes) con datos en las series visibles, con
+   *  el `date_label` del bucket (`YYYY-MM-DD` o `YYYY-MM`). Fase 42: antes `bucketHref` +
+   *  `router.push`. Si se omite, el gráfico no es clicable. Las columnas en 0 nunca disparan. */
+  onBucketSelect?: (dateLabel: string) => void;
 }
 
 export default function CashflowChart({
@@ -130,9 +130,8 @@ export default function CashflowChart({
   periodType,
   currency,
   onRetry,
-  bucketHref,
+  onBucketSelect,
 }: CashflowChartProps) {
-  const router = useRouter();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const renderBar = (props: BarShapeProps) => (
     <HoverBar
@@ -213,7 +212,7 @@ export default function CashflowChart({
         </div>
       ) : (
         <div
-          className={`h-72 w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none ${bucketHref ? '[&_.recharts-surface]:cursor-pointer' : ''}`}
+          className={`h-72 w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none ${onBucketSelect ? '[&_.recharts-surface]:cursor-pointer' : ''}`}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -225,7 +224,7 @@ export default function CashflowChart({
               }}
               onMouseLeave={() => setHoveredIndex(null)}
               onClick={(state) => {
-                if (!bucketHref) return;
+                if (!onBucketSelect) return;
                 const index = Number(state?.activeIndex);
                 const bucket = Number.isInteger(index) ? data[index] : undefined;
                 if (!bucket) return;
@@ -233,7 +232,7 @@ export default function CashflowChart({
                 const hasData =
                   (seriesMode !== 'expense' && Number(bucket.income) !== 0) ||
                   (seriesMode !== 'income' && Number(bucket.expense) !== 0);
-                if (hasData) router.push(bucketHref(bucket.date_label));
+                if (hasData) onBucketSelect(bucket.date_label);
               }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />

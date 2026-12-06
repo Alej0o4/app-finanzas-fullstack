@@ -422,6 +422,17 @@ export interface CashflowItem {
   date_label: string;
   expense: number;
   income: number;
+  /** Fase 42 (D42-2): `income − expense` de la barra, calculado por el backend (decimal como
+   *  string). El panel de detalle lo muestra tal cual; el frontend no resta. */
+  net: number | string;
+}
+
+/** Respuesta de GET /dashboard/category-monthly-average (Fase 42, D42-1). `average` es `null` sin
+ *  historia previa; `months` es la cantidad de meses (hasta 6) sobre la que se promedió. */
+export interface CategoryMonthlyAverage {
+  category_id: number;
+  average: string | null;
+  months: number;
 }
 
 /** Nueva forma de respuesta de GET /dashboard/cashflow-series a partir de Fase 30 (B1).

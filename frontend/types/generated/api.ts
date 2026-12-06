@@ -526,6 +526,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/dashboard/category-monthly-average': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Obtener Promedio Mensual Categoria
+     * @description Fase 42 (D42-1): promedio mensual de una categoría en los hasta 6 meses calendario
+     *     completos anteriores al mes que contiene `period_start` (ese mes no entra).
+     */
+    get: operations['obtener_promedio_mensual_categoria_api_v1_dashboard_category_monthly_average_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/funds/': {
     parameters: {
       query?: never;
@@ -1295,6 +1316,8 @@ export interface components {
     BudgetProgress: {
       /** Budget Id */
       budget_id: number;
+      /** Category Id */
+      category_id: number;
       /** Category Name */
       category_name: string;
       /** Category Icon */
@@ -1402,6 +1425,8 @@ export interface components {
       income: string;
       /** Expense */
       expense: string;
+      /** Net */
+      net: string;
     };
     /**
      * CashflowSeries
@@ -1445,6 +1470,18 @@ export interface components {
       category_icon?: string | null;
       /** Total */
       total: string;
+    };
+    /**
+     * CategoryMonthlyAverage
+     * @description Respuesta de GET /dashboard/category-monthly-average (Fase 42, D42-1).
+     */
+    CategoryMonthlyAverage: {
+      /** Category Id */
+      category_id: number;
+      /** Average */
+      average: string | null;
+      /** Months */
+      months: number;
     };
     /** CategoryResponse */
     CategoryResponse: {
@@ -2633,6 +2670,10 @@ export interface operations {
         limit?: number;
         account_id?: number | null;
         category_id?: number | null;
+        /** @description Solo transacciones en esta moneda */
+        currency?: string | null;
+        /** @description Solo transacciones de este tipo */
+        type?: string | null;
         /** @description Día `YYYY-MM-DD` (interpretado en la zona horaria del usuario; `end_date` incluye todo ese día) o datetime ISO 8601 completo (instante; `end_date` inclusivo). */
         start_date?: string | null;
         /** @description Día `YYYY-MM-DD` (interpretado en la zona horaria del usuario; `end_date` incluye todo ese día) o datetime ISO 8601 completo (instante; `end_date` inclusivo). */
@@ -3637,6 +3678,47 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CategoryDistributionData'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  obtener_promedio_mensual_categoria_api_v1_dashboard_category_monthly_average_get: {
+    parameters: {
+      query: {
+        category_id: number;
+        /** @description Día `YYYY-MM-DD` (zona del usuario) del inicio del período visto */
+        period_start: string;
+        /** @description Filtrar por tipo de transacción */
+        type?: string;
+        /** @description Si es True, mide gasto neto (expense - income), como category-distribution */
+        neto?: boolean;
+        /** @description Moneda a filtrar; por defecto la preferida del usuario */
+        currency?: string | null;
+        /** @description Filtra a las transacciones de una sola cuenta */
+        account_id?: number | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CategoryMonthlyAverage'];
         };
       };
       /** @description Validation Error */

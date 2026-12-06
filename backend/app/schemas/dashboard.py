@@ -74,6 +74,7 @@ class CashflowData(BaseModel):
     date_label: str
     income: Decimal
     expense: Decimal
+    net: Decimal  # Fase 42 (D42-2): income - expense del bucket, calculado en el backend
 
     class Config:
         from_attributes = True
@@ -87,6 +88,14 @@ class CategoryDistributionData(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class CategoryMonthlyAverage(BaseModel):
+    """Respuesta de GET /dashboard/category-monthly-average (Fase 42, D42-1)."""
+
+    category_id: int
+    average: Decimal | None  # None si no hay movimientos previos al mes visto
+    months: int  # meses calendario completos usados como divisor (0..6)
 
 
 # --- CASH FLOW SERIES (Fase 30 B1) ---

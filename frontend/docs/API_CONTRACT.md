@@ -256,7 +256,16 @@ en el frontend dice: "Se borra el de este mes. Si venía de meses anteriores, el
   `currency` (opcional, default `preferred_currency`), `account_id` (opcional). Un rango sin
   transacciones responde `buckets: []` y totales en `"0.00"`. El gráfico de barras consume
   `data.buckets`; los KPIs y la dona usan `data.total_income`, `data.total_expense`,
-  `data.net` directamente.
+  `data.net` directamente. **Fase 42:** cada bucket gana `net: string` (`income - expense`,
+  calculado en el backend; aditivo) para el panel de detalle de una barra.
+- `GET /api/v1/dashboard/category-monthly-average` — **Nuevo Fase 42 (D42-1)**: promedio mensual de
+  una categoría en los hasta 6 meses calendario completos anteriores al mes de `period_start`.
+  Parámetros: `category_id` (requerido; `404` si no es del usuario ni del sistema), `period_start`
+  (`YYYY-MM-DD` en la zona del usuario; `422` si es inválido), `type` (`income|expense`, default
+  `expense`), `neto` (bool), `currency` (opcional) y `account_id` (opcional, `404` si es ajena), con la
+  misma semántica que `category-distribution`. Respuesta `{ category_id: number, average: string | null,
+months: number }`: `average` es `null` (y `months` 0) cuando no hay movimientos antes del mes visto —
+  mostrar «—», no 0; `months` es el divisor usado (1 a 6, o 0). Se pide bajo demanda al abrir el panel.
 - `GET /api/v1/dashboard/category-distribution` — mismo parámetro opcional `currency` que
   cashflow-series; soporta además `neto=true` para calcular gasto neto por categoría. Desde
   Fase 17 §17.1.3 acepta `account_id: int` (Decisión 17.1.3) para restringir el desglose a
