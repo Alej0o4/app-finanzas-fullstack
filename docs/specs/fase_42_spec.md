@@ -90,7 +90,7 @@ Transacciones con el filtro puesto.
   zona del usuario, inicio del período visto), `currency`, `account_id` opcional (404 si es ajena),
   `type` (`income|expense`) y `neto`, con la misma semántica que en `category-distribution` (para que el
   promedio sea de la misma medida que la rebanada). Respuesta: `{ category_id, average: Decimal | null,
-months: int }`. Regla: ventana de hasta **6 meses calendario completos** anteriores al mes que contiene
+  months: int }`. Regla: ventana de hasta **6 meses calendario completos** anteriores al mes que contiene
   `period_start` (sin incluirlo ni a ese mes), misma moneda y cuenta; los meses sin gasto cuentan 0; si el
   primer movimiento de la categoría (mismos filtros) es posterior al inicio de la ventana, `months` es la
   cantidad de meses calendario desde el mes de ese primer movimiento (inclusive) hasta el fin de la
@@ -130,10 +130,10 @@ months: int }`. Regla: ventana de hasta **6 meses calendario completos** anterio
   duplicadas; si llegó por URL (recarga o enlace), `router.replace` quitando el param. «Atrás» del
   navegador cierra en un paso en ambos casos.
 - **D42-7 · Contenido** (D-B4, D-B6, D-B9, D-B10). Encabezado: color/nombre y % del período (el que ya
-  calcula la dona; para barra, la etiqueta del día/mes). Tres cifras: categoría → _Total · Movimientos ·
-  Prom. mensual (6 m)_ (+ barra de presupuesto si la categoría tiene presupuesto en el mes: sale de la fila de la
+  calcula la dona; para barra, la etiqueta del día/mes). Tres cifras: categoría → *Total · Movimientos ·
+  Prom. mensual (6 m)* (+ barra de presupuesto si la categoría tiene presupuesto en el mes: sale de la fila de la
   categoría en `GET /dashboard/budgets-progress?year&month` ya existente, misma key `budgets.progress(month)`;
-  solo cuando el período es un mes, en los demás sin barra); barra → _Gasto · Ingreso · Neto_. «Total» es el **valor de la rebanada** del endpoint
+  solo cuando el período es un mes, en los demás sin barra); barra → *Gasto · Ingreso · Neto*. «Total» es el **valor de la rebanada** del endpoint
   `category-distribution` ya cargado en la página (no se vuelve a sumar); «Movimientos» es `total` de la
   lista paginada de `GET /transactions`. Lista: `GET /transactions` con `category_id` (o sin categoría para
   barra), rango (día o mes, recortado al rango visto como hoy en `bucketHref`), `currency` y `account_id`
@@ -213,7 +213,7 @@ A confirmar en `/analyze-spec`: D42-1 (endpoint aparte), D42-2 (`net` aditivo), 
 1. [backend] Endpoint `GET /dashboard/category-monthly-average` + schema + ventana de 6 meses en
    `app/api/dashboard.py` (o servicio) con `periods.py` — D42-1. Depende de: —
 2. [backend] Campo `net` en `CashflowData` y en el cálculo de `cashflow-series` — D42-2.
-   Depende de: 1 (mismo archivo `dashboard.py` y mismo módulo de schemas que el paso 1; no es `[P]`)
+   Depende de: 1  (mismo archivo `dashboard.py` y mismo módulo de schemas que el paso 1; no es `[P]`)
 3. [backend] Tests de 1 y 2 (pytest sobre Postgres) — D42-1, D42-2, D42-12. Depende de: 1, 2
 4. [docs] `BUSINESS_RULES.md`, `backend/docs/API_REFERENCE.md` y `frontend/docs/API_CONTRACT.md`
    (endpoint nuevo + `net`); regenerar tipos con `pnpm gen:types` contra el backend de dev (`:8001`) —
