@@ -4,6 +4,7 @@ import {
   isDetalleStale,
   parseDetalleParam,
   serializeDetalleParam,
+  transactionsHref,
   validateDetalleParam,
 } from './analyticsDetail';
 
@@ -110,6 +111,25 @@ describe('clipBucketRange', () => {
   it('tolera extremos con hora (toma solo el día)', () => {
     expect(clipBucketRange('2026-01', '2026-01-15T00:00:00', '2026-06-30T00:00:00').start).toBe(
       '2026-01-15'
+    );
+  });
+});
+
+describe('transactionsHref', () => {
+  it('arma el filtro de categoría con rango y cuenta', () => {
+    expect(
+      transactionsHref({
+        start: '2026-12-01',
+        end: '2026-12-31',
+        categoryId: 4,
+        accountFilter: '9',
+      })
+    ).toBe('/transactions?start=2026-12-01&end=2026-12-31&preset=custom&category=4&account=9');
+  });
+
+  it('omite categoría y cuenta cuando no aplican', () => {
+    expect(transactionsHref({ start: '2026-12-05', end: '2026-12-05', accountFilter: 'all' })).toBe(
+      '/transactions?start=2026-12-05&end=2026-12-05&preset=custom'
     );
   });
 });

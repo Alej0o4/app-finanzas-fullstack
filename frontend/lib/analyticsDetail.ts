@@ -111,3 +111,20 @@ export function isDetalleStale(target: DetalleTarget, ctx: StaleContext): boolea
   // Comparar contra cero no es aritmética de dinero: solo decide si la barra se puede abrir.
   return !bucket || (Number(bucket.income) === 0 && Number(bucket.expense) === 0);
 }
+
+/**
+ * Enlace del pie del panel, «Ver en Transacciones →»: `/transactions` con el rango, la cuenta y,
+ * si hay, la categoría ya puestos. `preset=custom` explícito: sin él `/transactions` cae en el
+ * preset «Todo el histórico» con un rango activo (mismo motivo que `monthTransactionsHref`).
+ */
+export function transactionsHref(filters: {
+  start: string;
+  end: string;
+  categoryId?: number;
+  accountFilter: string;
+}): string {
+  const qs = new URLSearchParams({ start: filters.start, end: filters.end, preset: 'custom' });
+  if (filters.categoryId !== undefined) qs.set('category', String(filters.categoryId));
+  if (filters.accountFilter !== 'all') qs.set('account', filters.accountFilter);
+  return `/transactions?${qs.toString()}`;
+}

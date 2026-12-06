@@ -83,10 +83,11 @@ export default function DetailPanel({
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panelRef.current?.focus({ preventScroll: true });
     return () => {
-      const target =
-        opener && opener !== document.body && opener.isConnected
-          ? opener
-          : fallbackFocusRef?.current;
+      // Se lee el ref al cerrar a propósito: el fallback es el contenedor del gráfico, que puede
+      // haberse remontado mientras el panel estaba abierto.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      const fallback = fallbackFocusRef?.current;
+      const target = opener && opener !== document.body && opener.isConnected ? opener : fallback;
       target?.focus({ preventScroll: true });
     };
   }, [isOpen, isSheet, fallbackFocusRef]);
