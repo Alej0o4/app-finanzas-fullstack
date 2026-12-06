@@ -187,11 +187,11 @@ cambio de transferencia sí migra y la tasa E.A./meses no (D41-10), numeración 
 
 - **Quitado `max={balance}`** del campo «Retirar» de `FundMovementModal` (D41-7: sin `max`). El tope sigue en
   `handleSubmit`, que ya comparaba `Number(amount) > balance` con su mensaje.
-- **Tasa de cambio de transferencia**: antes `step="any"` (decimales libres); ahora, como todo `AmountInput`, máximo 2
-  decimales. Suficiente para COP por 1 USD/EUR; si hiciera falta una tasa inversa (p. ej. 0,00025) habría que dar al
-  componente un tope de decimales configurable.
+- **Tasa de cambio de transferencia**: antes `step="any"`; ahora `AmountInput` tiene la prop `maxDecimals` (por defecto 2) y
+  la tasa usa 6, igual que su validación y el backend (`decimal_places=6`). Sin prefijo de moneda (la etiqueta ya la dice).
 - **Etiqueta y prefijo repiten la moneda** («Monto (COP)» y el prefijo `COP`): no se tocaron los textos de las etiquetas.
-- **Pegado sobre una selección** que cambia la longitud en ≤1 carácter se trata como tecleo, no pasa por
-  `interpretPasted`: `1.500` pegado sobre 4 caracteres seleccionados queda como decimal. Borde aceptado.
+- **Pegado y tecleo sobre una selección** (hallazgo del `/code-review`): el pegado ya no se detecta por la diferencia de
+  longitud; `AmountInput` tiene `onPaste` y `applyAmountPaste` usa la selección real, y un `.` tecleado sobre una selección
+  cuenta como decimal.
 - **Lockfile**: `pnpm-lock.yaml` se regeneró desde el de `main` con pnpm 10 y `minimumReleaseAge` para que agregar vitest
   no reescriba el formato ni resuelva `tinyexec@1.5.0` (publicada el mismo día).

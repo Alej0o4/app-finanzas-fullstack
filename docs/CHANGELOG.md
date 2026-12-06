@@ -18,8 +18,9 @@ recurrentes, transferencias —incluida la tasa de cambio—, presupuestos, cuen
 moneda y valor limpio hacia el formulario (`validateAmountText` no cambió). La lógica es pura (`lib/amountFormat.ts`).
 - **Vitest** entra solo para funciones puras de `lib/` (`pnpm test`, 22 tests); no hay tests de componentes.
 - **Desviaciones registradas:** se quitó el `max` HTML de «Retirar» de un sobre (la validación ya comparaba contra el
-  saldo); la tasa de transferencia queda topada a 2 decimales como cualquier monto; la numeración corrió «Págate primero»
+  saldo); `AmountInput` ganó `maxDecimals` (la tasa de transferencia usa 6); la numeración corrió «Págate primero»
   a la 43 y el «Cierre de mes» a la 44 (la 42 es el panel de detalle de Analítica).
+- El `/code-review` encontró y se corrigió el pegado/tecleo sobre una selección.
 - **Pendiente:** recorrido manual en navegador (cursor, teclado móvil, foco al error, prefijo) — paso 9 de la spec.
 
 ---
