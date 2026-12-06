@@ -367,17 +367,17 @@ function AnalyticsPageContent() {
   // recuerda que el panel se abrió en esta sesión); cambiar de categoría con el panel abierto la
   // reemplaza (D42-6). Se usan `pushState`/`replaceState` nativos, que Next integra con
   // `useSearchParams`, porque `router.push` no permite escribir el marcador en la entrada.
+  // OJO: el estado que se pasa NO puede llevar las marcas internas de Next (`__NA`, `_N`). Con ellas,
+  // el `pushState` parchado de Next da la navegación por ya manejada y no sincroniza
+  // `useSearchParams`: la URL cambia pero el panel no abre. Sin ellas, Next copia las suyas solo.
   const selectDetalle = (next: DetalleTarget) => {
     const value = serializeDetalleParam(next);
     if (value === detalleRaw) return;
     if (detalleTarget) {
-      window.history.replaceState(window.history.state, '', detalleUrl(value));
+      const marker = (window.history.state as { oikosDetalle?: string } | null)?.oikosDetalle;
+      window.history.replaceState({ oikosDetalle: marker }, '', detalleUrl(value));
     } else {
-      window.history.pushState(
-        { ...window.history.state, oikosDetalle: detalleSession },
-        '',
-        detalleUrl(value)
-      );
+      window.history.pushState({ oikosDetalle: detalleSession }, '', detalleUrl(value));
     }
   };
 

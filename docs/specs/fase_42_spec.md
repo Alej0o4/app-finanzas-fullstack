@@ -244,3 +244,9 @@ A confirmar en `/analyze-spec`: D42-1 (endpoint aparte), D42-2 (`net` aditivo), 
 - **Barra de presupuesto oculta con filtro de cuenta.** `budgets-progress` es global y el Total de la rebanada está filtrado por cuenta; se contradirían, así que la barra solo aparece con período «mes» y «Todas las cuentas».
 - **Modo neto:** la lista no lleva `type` y mezcla ingresos y gastos; el panel lo avisa con una línea sobre la lista. Las cifras no cambian.
 - **Casos límite sin resolver:** el promedio mensual no tiene «Reintentar» propio (si falla muestra «—»; solo la lista reintenta), y pasar de una categoría a una barra remonta `DetailPanel` (parpadeo de foco).
+- **Corrección posterior al merge (2026-12-06):** la primera versión pasaba `{ ...window.history.state, oikosDetalle }` a
+  `history.pushState`. Con las marcas internas de Next (`__NA`) el `pushState` parchado de Next no sincroniza
+  `useSearchParams`: la URL cambiaba pero el panel **no abría** (solo abría al recargar). Ahora el estado lleva solo
+  `{ oikosDetalle }` y Next agrega las suyas. Verificado en navegador (Chrome for Testing): abrir, cambiar de categoría
+  (1 sola entrada de historial), «atrás», ✕ en sesión y tras recargar, Esc, barra del flujo, recarga con `?detalle=`,
+  cambio de período y vista móvil.
