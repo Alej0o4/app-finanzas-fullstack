@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clipBucketRange,
+  detalleCloseAction,
   isDetalleStale,
   parseDetalleParam,
   serializeDetalleParam,
@@ -112,6 +113,23 @@ describe('clipBucketRange', () => {
     expect(clipBucketRange('2026-01', '2026-01-15T00:00:00', '2026-06-30T00:00:00').start).toBe(
       '2026-01-15'
     );
+  });
+});
+
+describe('detalleCloseAction', () => {
+  it('back solo con el marcador de este montaje', () => {
+    expect(detalleCloseAction({ oikosDetalle: 'abc' }, 'abc')).toBe('back');
+  });
+
+  it('replace con el marcador de otro montaje (recarga o volver a la página)', () => {
+    expect(detalleCloseAction({ oikosDetalle: 'otro' }, 'abc')).toBe('replace');
+    expect(detalleCloseAction({ oikosDetalle: true }, 'abc')).toBe('replace');
+  });
+
+  it('replace sin marcador o sin history.state', () => {
+    expect(detalleCloseAction({}, 'abc')).toBe('replace');
+    expect(detalleCloseAction(null, 'abc')).toBe('replace');
+    expect(detalleCloseAction(undefined, 'abc')).toBe('replace');
   });
 });
 

@@ -31,6 +31,7 @@ import AnalyticsDetailPanel, {
   type DetailCategorySlice,
 } from '@/components/analytics/AnalyticsDetailPanel';
 import {
+  detalleCloseAction,
   isDetalleStale,
   parseDetalleParam,
   serializeDetalleParam,
@@ -121,12 +122,8 @@ function AnalyticsPageContent() {
   const setAccountParams = useQueryParamsBatch();
   const [currencyParam] = useQueryParamState('currency', '', validateCurrency);
   const [seriesMode, setSeriesMode] = useQueryParamState('series', 'both', validateSeriesMode);
-  const [categoryType, setCategoryType] = useQueryParamState(
-    'type',
-    'expense',
-    validateCategoryType
-  );
-  const [netoRaw, setNetMode] = useQueryParamState('neto', 'false', validateNeto);
+  const [categoryType] = useQueryParamState('type', 'expense', validateCategoryType);
+  const [netoRaw] = useQueryParamState('neto', 'false', validateNeto);
   const [referenceMode, setReferenceMode] = useQueryParamState(
     'reference',
     'expense-total',
@@ -140,6 +137,8 @@ function AnalyticsPageContent() {
   const searchParams = useSearchParams();
   // Contenedores de los gráficos: a ellos vuelve el foco al cerrar el panel si el elemento que lo
   // abrió ya no existe (D42-4).
+  // Id de este montaje: el marcador de historial solo vale si lo lleva (ver closeDetalle).
+  const [detalleSession] = useState(() => Math.random().toString(36).slice(2));
   const donutBoxRef = useRef<HTMLDivElement>(null);
   const cashflowBoxRef = useRef<HTMLDivElement>(null);
   // Fase de correcciones post-onboarding: antes analítica no tenía forma de elegir cuenta y
@@ -375,17 +374,18 @@ function AnalyticsPageContent() {
       window.history.replaceState(window.history.state, '', detalleUrl(value));
     } else {
       window.history.pushState(
-        { ...window.history.state, oikosDetalle: true },
+        { ...window.history.state, oikosDetalle: detalleSession },
         '',
         detalleUrl(value)
       );
     }
   };
 
-  // Cerrar: si se abrió dentro de esta sesión, `back()` quita la entrada que se apiló (sin dejar
-  // duplicados); si se llegó por URL (recarga o enlace), no hay a dónde volver y se reemplaza.
+  // Cerrar: si se abrió dentro de este montaje, `back()` quita la entrada que se apiló (sin dejar
+  // duplicados); tras una recarga, un remontaje o si se llegó por URL el marcador no coincide y se
+  // reemplaza (un `back()` ahí sacaría al usuario de Analítica).
   const closeDetalle = () => {
-    if (window.history.state?.oikosDetalle) router.back();
+    if (detalleCloseAction(window.history.state, detalleSession) === 'back') router.back();
     else router.replace(detalleUrl(null), { scroll: false });
   };
 
@@ -611,9 +611,13 @@ function AnalyticsPageContent() {
             isFetching={fetchingCategories}
             isError={categoryError}
             categoryType={categoryType}
-            onCategoryTypeChange={setCategoryType}
+            onCategoryTypeChange={(type) =>
+              setAccountParams({ type: type === 'expense' ? null : type, detalle: null })
+            }
             netMode={netMode}
-            onNetModeChange={(net) => setNetMode(String(net))}
+            onNetModeChange={(net) =>
+              setAccountParams({ neto: net ? 'true' : null, detalle: null })
+            }
             hiddenCategories={hiddenCategories}
             onHiddenCategoriesChange={setHiddenCategories}
             referenceMode={referenceMode}

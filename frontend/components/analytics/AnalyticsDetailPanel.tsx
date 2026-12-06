@@ -151,20 +151,23 @@ function CategoryDetail({
   });
 
   // Presupuesto: solo con un mes como período y si la categoría tiene uno (D42-7).
+  // Con filtro de cuenta se oculta: `budgets-progress` es global y el Total de la rebanada sí está
+  // filtrado por cuenta, así que se contradirían. Key y params (`year`, `month`) son los del
+  // dashboard para ese mes (salvo el mes en curso, que allí va sin segmento: entrada propia).
+  const showBudget = period === 'month' && accountFilter === 'all';
   const budgetMonth = rangeStart.slice(0, 7);
   const budgets = useQuery({
     queryKey: queryKeys.budgets.progress(budgetMonth),
-    enabled: period === 'month',
+    enabled: showBudget,
     queryFn: async () => {
       const [year, month] = budgetMonth.split('-').map(Number);
       const res = await api.get('dashboard/budgets-progress', { params: { year, month } });
       return res.data as BudgetProgress[];
     },
   });
-  const budget =
-    period === 'month'
-      ? budgets.data?.find((b) => b.category_id === categoryId && b.currency === currency)
-      : undefined;
+  const budget = showBudget
+    ? budgets.data?.find((b) => b.category_id === categoryId && b.currency === currency)
+    : undefined;
 
   const fmt = (amount: number) => formatCurrency(amount, currency);
   const total = list.data?.pages[0]?.total;
@@ -237,6 +240,9 @@ function CategoryDetail({
         </Link>
       }
     >
+      {netMode && (
+        <p className="text-text-muted pb-1 text-xs">Incluye ingresos y gastos (modo neto)</p>
+      )}
       <DetailTransactionList
         data={list.data}
         isPending={list.isPending}

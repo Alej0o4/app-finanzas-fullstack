@@ -113,6 +113,17 @@ export function isDetalleStale(target: DetalleTarget, ctx: StaleContext): boolea
 }
 
 /**
+ * Cómo cerrar el panel (D42-6): `'back'` solo si la entrada de historial actual la apiló ESTE montaje
+ * de la página (el marcador `oikosDetalle` lleva el id de sesión del montaje). El marcador sobrevive
+ * a una recarga y a navegar fuera y volver; con otro id, sin marcador o sin `history.state` hay que
+ * reemplazar la URL, porque `back()` sacaría al usuario de Analítica.
+ */
+export function detalleCloseAction(state: unknown, sessionId: string): 'back' | 'replace' {
+  if (typeof state !== 'object' || state === null) return 'replace';
+  return (state as { oikosDetalle?: unknown }).oikosDetalle === sessionId ? 'back' : 'replace';
+}
+
+/**
  * Enlace del pie del panel, «Ver en Transacciones →»: `/transactions` con el rango, la cuenta y,
  * si hay, la categoría ya puestos. `preset=custom` explícito: sin él `/transactions` cae en el
  * preset «Todo el histórico» con un rango activo (mismo motivo que `monthTransactionsHref`).
