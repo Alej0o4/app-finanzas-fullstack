@@ -125,6 +125,32 @@ export const queryKeys = {
       accountId?: string,
       currency?: string
     ) => ['analytics-categories', start, end, type, neto, accountId, currency] as const,
+    /** Fase 42 (D42-1): promedio mensual (6 m) de UNA categoría para el panel de detalle. Cuelga
+     *  del prefijo `analytics-categories` a propósito: las mutaciones de transacciones ya lo
+     *  invalidan por prefijo, así que el promedio se refresca sin tocar ningún call site. */
+    categoryMonthlyAverage: (
+      categoryId: number,
+      periodStart: string,
+      type: string,
+      neto: boolean,
+      accountId?: string,
+      currency?: string
+    ) =>
+      [
+        'analytics-categories',
+        'monthly-average',
+        categoryId,
+        periodStart,
+        type,
+        neto,
+        accountId,
+        currency,
+      ] as const,
+    /** Fase 42 (D42-7): lista paginada de movimientos del panel (categoría o barra). Cuelga del
+     *  prefijo `transactions`, que toda mutación de transacciones ya invalida. `filters` lleva
+     *  rango, moneda, cuenta, categoría y tipo, pero no `skip` (la paginación es de la query). */
+    detailTransactions: (filters: Record<string, unknown>) =>
+      ['transactions', 'analytics-detail', filters] as const,
   },
   notifications: {
     /** Lista paginada de la bandeja in-app (GET /notifications, Fase 13 §13.5). */
