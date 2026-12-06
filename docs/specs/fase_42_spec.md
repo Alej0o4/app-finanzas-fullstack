@@ -235,3 +235,18 @@ A confirmar en `/analyze-spec`: D42-1 (endpoint aparte), D42-2 (`net` aditivo), 
     aplica — D42-3. Depende de: 10
 12. [verif] `/run-tests`, `pnpm build` y recorrido manual completo (lista de Testing Decisions) en el
     stack de dev — todas las decisiones. Depende de: 3, 10, 11
+
+## Desviaciones registradas al cerrar (2026-12-05)
+
+- **`history.pushState`/`replaceState` nativo con marcador.** Abrir desde cerrado usa `window.history.pushState` y cambiar de categoría `replaceState`, en vez de `router.push`/`router.replace` (D42-6): `router.push` no deja escribir un marcador en el estado de la entrada, y Next integra el API nativo con `useSearchParams`. El marcador (`oikosDetalle`) lleva un id aleatorio por montaje de la página; `detalleCloseAction` decide `back()` solo si coincide. Tras una recarga o al volver a la página el id no coincide y se cierra con `router.replace`, para que `back()` no saque al usuario de Analítica.
+- **El drawer empuja el contenido.** Con el drawer abierto la página añade `md:pr-[25rem]` para que la dona siga visible y clicable (D42-4); entre 768 y ~1000 px los gráficos quedan estrechos.
+- **Cierre al cambiar `type` o `neto`** de la dona (se suma a D42-8): esos handlers incluyen `detalle: null` en la misma actualización de URL. `reference` y el modo de serie no cierran el panel.
+- **Barra de presupuesto oculta con filtro de cuenta.** `budgets-progress` es global y el Total de la rebanada está filtrado por cuenta; se contradirían, así que la barra solo aparece con período «mes» y «Todas las cuentas».
+- **Modo neto:** la lista no lleva `type` y mezcla ingresos y gastos; el panel lo avisa con una línea sobre la lista. Las cifras no cambian.
+- **Casos límite sin resolver:** el promedio mensual no tiene «Reintentar» propio (si falla muestra «—»; solo la lista reintenta), y pasar de una categoría a una barra remonta `DetailPanel` (parpadeo de foco).
+- **Corrección posterior al merge (2026-12-06):** la primera versión pasaba `{ ...window.history.state, oikosDetalle }` a
+  `history.pushState`. Con las marcas internas de Next (`__NA`) el `pushState` parchado de Next no sincroniza
+  `useSearchParams`: la URL cambiaba pero el panel **no abría** (solo abría al recargar). Ahora el estado lleva solo
+  `{ oikosDetalle }` y Next agrega las suyas. Verificado en navegador (Chrome for Testing): abrir, cambiar de categoría
+  (1 sola entrada de historial), «atrás», ✕ en sesión y tras recargar, Esc, barra del flujo, recarga con `?detalle=`,
+  cambio de período y vista móvil.

@@ -6,7 +6,6 @@ import { formatCurrency } from '@/lib/utils';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { ChevronRight, Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import ChartControlsPopover from '@/components/ChartControlsPopover';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import type { CategoryDistributionItem } from '@/types/api';
@@ -36,9 +35,56 @@ const CATEGORY_COLORS = [
   'var(--color-chart-2)',
 ];
 
-const getCategoryColor = (index: number) => {
+export const getCategoryColor = (index: number) => {
   return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
 };
+
+export interface DonutSlice extends CategoryDistributionItem {
+  value: number;
+  percentage: number;
+}
+
+/** Porciones de la dona a partir de la distribución del backend (Fase 42: extraído del componente
+ *  para que el panel de detalle de Analítica use el mismo % y el mismo color que la dona, también
+ *  al abrir desde una URL sin clic previo).
+ *
+ *  - `all`: todas las categorías, con su % (Fase 19 §19.3: del ingreso total del período solo en
+ *    gastos brutos con esa referencia; si no, del subtotal).
+ *  - `visible`: sin las ocultas desde la leyenda. Con referencia al ingreso el % no se
+ *    re-normaliza a la suma visible.
+ *  - `colorIndex`: índice de color por categoría visible (el mismo de la dona y la leyenda). */
+export function computeDonutSlices(
+  data: CategoryDistributionItem[] | undefined,
+  options: {
+    hiddenCategories: Set<string>;
+    referenceMode: ReferenceMode;
+    categoryType: CategoryType;
+    netMode: boolean;
+    totalIncomeForPeriod: number;
+  }
+) {
+  const { hiddenCategories, referenceMode, categoryType, netMode, totalIncomeForPeriod } = options;
+  const usesIncomeReference =
+    referenceMode === 'income-total' && categoryType === 'expense' && !netMode;
+  const withPercentage = (items: { value: number }[]) => {
+    const denominator = usesIncomeReference
+      ? totalIncomeForPeriod
+      : items.reduce((sum, item) => sum + item.value, 0);
+    return items.map((item) => ({
+      ...item,
+      percentage: denominator > 0 ? (item.value / denominator) * 100 : 0,
+    }));
+  };
+
+  const base = (data ?? []).map((item) => ({ ...item, value: Number(item.total) }));
+  const all = withPercentage(base) as DonutSlice[];
+  const visible = withPercentage(
+    all.filter((item) => !hiddenCategories.has(String(item.category_id)))
+  ) as DonutSlice[];
+  const colorIndex = new Map<string, number>();
+  visible.forEach((item, i) => colorIndex.set(String(item.category_id), i));
+  return { all, visible, colorIndex };
+}
 
 const HOVER_GROW_PX = 8;
 const HOVER_MS = 160;
@@ -101,9 +147,11 @@ interface CategoryDonutChartProps {
   currency?: string;
   /** QA-040 (Fase 33): "Reintentar" vuelve a pedir solo la distribución por categoría. */
   onRetry?: () => void;
-  /** Destino al tocar una porción de la dona o el chevron de la leyenda. Si se omite, no navega.
-   *  El clic en el resto de la fila de la leyenda sigue ocultando/mostrando la categoría. */
-  categoryHref?: (categoryId: number | string) => string;
+  /** Se llama al tocar una porción de la dona o el chevron «Ver detalle de X» de la leyenda
+   *  (Fase 42: antes `categoryHref` + `router.push`). Si se omite, la dona no es clicable — el
+   *  dashboard principal la usa así. El clic en el resto de la fila de la leyenda sigue
+   *  ocultando/mostrando la categoría. */
+  onCategorySelect?: (categoryId: number) => void;
 }
 
 export default function CategoryDonutChart({
@@ -121,65 +169,26 @@ export default function CategoryDonutChart({
   totalIncomeForPeriod,
   currency,
   onRetry,
-  categoryHref,
+  onCategorySelect,
 }: CategoryDonutChartProps) {
-  const router = useRouter();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const { config } = useAppConfig();
   const activeCurrency = currency ?? config.currency;
   const formatAmount = (amount: number) => formatCurrency(amount, activeCurrency);
-  const originalCategoryData = useMemo(() => {
-    const items =
-      (data as CategoryDistributionItem[])?.map((item) => ({
-        ...item,
-        value: Number(item.total),
-      })) || [];
-
-    // Fase 19 §19.3 (Decisiones 19.3.2-19.3.4 + Hallazgo 8): % del ingreso total del
-    // período en vez de % del subtotal de gastos, solo para gastos en modo bruto.
-    const usesIncomeReference =
-      referenceMode === 'income-total' && categoryType === 'expense' && !netMode;
-    const denominator = usesIncomeReference
-      ? totalIncomeForPeriod
-      : items.reduce((sum, item) => sum + item.value, 0);
-
-    return items.map((item) => ({
-      ...item,
-      percentage: denominator > 0 ? (item.value / denominator) * 100 : 0,
-    }));
-  }, [data, referenceMode, categoryType, netMode, totalIncomeForPeriod]);
-
-  const visibleCategoryData = useMemo(() => {
-    const items = originalCategoryData.filter(
-      (item) => !hiddenCategories.has(String(item.category_id))
-    );
-
-    // Misma lógica que originalCategoryData: cuando se referencia el ingreso total, el
-    // porcentaje de cada item visible NO se re-normaliza a la suma visible.
-    const usesIncomeReference =
-      referenceMode === 'income-total' && categoryType === 'expense' && !netMode;
-    const denominator = usesIncomeReference
-      ? totalIncomeForPeriod
-      : items.reduce((sum, item) => sum + item.value, 0);
-
-    return items.map((item) => ({
-      ...item,
-      percentage: denominator > 0 ? (item.value / denominator) * 100 : 0,
-    }));
-  }, [
-    originalCategoryData,
-    hiddenCategories,
-    referenceMode,
-    categoryType,
-    netMode,
-    totalIncomeForPeriod,
-  ]);
-
-  const visibleColorIndexMap = useMemo(() => {
-    const map = new Map<string, number>();
-    visibleCategoryData.forEach((item, i) => map.set(String(item.category_id), i));
-    return map;
-  }, [visibleCategoryData]);
+  const slices = useMemo(
+    () =>
+      computeDonutSlices(data, {
+        hiddenCategories,
+        referenceMode,
+        categoryType,
+        netMode,
+        totalIncomeForPeriod,
+      }),
+    [data, hiddenCategories, referenceMode, categoryType, netMode, totalIncomeForPeriod]
+  );
+  const originalCategoryData = slices.all;
+  const visibleCategoryData = slices.visible;
+  const visibleColorIndexMap = slices.colorIndex;
 
   const toggleCategory = (id: string) => {
     const next = new Set(hiddenCategories);
@@ -318,11 +327,11 @@ export default function CategoryDonutChart({
                       <Cell
                         key={`cell-${index}`}
                         fill={getCategoryColor(index)}
-                        style={categoryHref ? { cursor: 'pointer', outline: 'none' } : undefined}
+                        style={
+                          onCategorySelect ? { cursor: 'pointer', outline: 'none' } : undefined
+                        }
                         onClick={
-                          categoryHref
-                            ? () => router.push(categoryHref(entry.category_id))
-                            : undefined
+                          onCategorySelect ? () => onCategorySelect(entry.category_id) : undefined
                         }
                       />
                     ))}
@@ -389,14 +398,14 @@ export default function CategoryDonutChart({
                     </div>
                     <span className="text-text-muted flex shrink-0 items-center gap-1">
                       {formatAmount(Number(item.value))}
-                      {categoryHref && (
+                      {onCategorySelect && (
                         <button
                           type="button"
                           aria-label={`Ver detalle de ${item.category_name}`}
                           className="hover:text-text rounded p-0.5"
                           onClick={(e) => {
                             e.stopPropagation();
-                            router.push(categoryHref(item.category_id));
+                            onCategorySelect(item.category_id);
                           }}
                         >
                           <ChevronRight className="h-4 w-4" />

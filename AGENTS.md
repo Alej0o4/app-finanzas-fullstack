@@ -86,7 +86,7 @@ lo comprometido en sobres**. El flujo sigue siendo la cifra principal del dashbo
 disponible real, **36** gasto contra sobre, **37** recurrentes + calendario de cargos anuales (era
 la 35), **38** CDT, **39** transferencias entre cuentas, **40** dashboard navegable y detalle de categoría, **41** `AmountInput` (montos legibles), **42** panel de detalle de Analítica, **43** "págate primero", **44** cierre de mes con puntaje (41 y 42 son molestias de uso diario insertadas el 2026-12-05; "págate primero" y el cierre de mes se corrieron a 43/44). Regla ya decidida:
 el **fondo de emergencia solo cuenta dinero líquido** y el CDT es un módulo aparte, nunca parte del
-fondo. **Las Fases 35 a 40 (2026-10-17/24) están implementadas** y lo demás no; cada feature con su justificación, el diseño base y las
+fondo. **Las Fases 35 a 42 (2026-10-17 a 2026-12-05) están implementadas** y lo demás no; cada feature con su justificación, el diseño base y las
 decisiones abiertas están en [docs/VISION_FINANZAS_RESPONSABLES.md](docs/VISION_FINANZAS_RESPONSABLES.md)
 (los nombres de tablas y columnas ahí son propuestas sin verificar contra `models.py`). La Fase 35
 original (recurrentes) pasó a la Fase 37; las menciones anteriores a esta fecha son históricas.
@@ -147,6 +147,8 @@ cuentas; la lógica vive en `app/services/funds.py` y `ledger.py` no cambió. Bo
 enlazados se permite (las transacciones quedan como gasto normal). El fondo de emergencia excluye lo pagado
 con sobre. Decisiones D1–D17 de `docs/specs/fase_36_spec.md`, tomadas por el dueño en un `/grilling`.
 Despliegue: `pg_dump` previo; la migración `e8a1c4d7b290` (solo un índice) corre sola en el `CMD` de Docker.
+
+**Fase 42 — panel de detalle de Analítica (hecho operativo vigente):** tocar una rebanada de la dona o una barra del flujo en `/analytics` abre un panel (`DetailPanel`, estado en `?detalle=`), no navega. `GET /dashboard/category-monthly-average` calcula en el backend el promedio mensual de una categoría sobre hasta 6 meses completos anteriores (redondeado a 2 decimales) y cada bucket de `cashflow-series` trae `net`. Sin migración, sin cambios de modelos. La Fase 41 (`AmountInput`, montos con miles en todos los campos de dinero) y la 42 se hicieron sin `/grilling` propio de arquitectura: las decisiones D-A y D-B las tomó el dueño; las D41/D42 técnicas las propuso el agente. Despliegue: nada especial (reconstruir la imagen del frontend por la nueva devDependency `vitest` solo afecta al build local).
 
 Algunos hechos operativos de esa historia siguen vigentes hoy, no son solo registro:
 

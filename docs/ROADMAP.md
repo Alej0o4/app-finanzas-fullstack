@@ -246,7 +246,7 @@ Tabla nueva `recurring_rules` (migración `a9c3d6e1f845`), servicio `app/service
   push de pendientes, guardar sugerencias descartadas y el pronóstico de caja 30/60/90 días.
 
 La **Fase 38 (CDT)** se completó el 2026-10-18 y la **Fase 39 (transferencias, QA-030, y CDT vinculado a cuentas)**
-el 2026-10-24. La **Fase 40 (dashboard navegable)** se completó el mismo día. El 2026-12-05 se insertaron dos molestias de uso diario: **Fase 41** (`AmountInput`, montos legibles) y **Fase 42** (panel de detalle de Analítica); lo que sigue después es la 43 (págate primero).
+el 2026-10-24. La **Fase 40 (dashboard navegable)** se completó el mismo día. El 2026-12-05 se insertaron y completaron dos molestias de uso diario: **Fase 41** (`AmountInput`, montos legibles) y **Fase 42** (panel de detalle de Analítica); lo que sigue después es la 43 (págate primero).
 
 ## Fase 37 (antes 35): ingresos y gastos recurrentes
 

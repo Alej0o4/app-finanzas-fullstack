@@ -226,9 +226,10 @@ Responsabilidad:
 
 - Pintar la distribución por categorías (dona de Recharts) con controles de tipo (gastos/ingresos), modo (bruto/neto), referencia (% de gastos vs % del ingreso total) y categorías ocultas.
 - Mostrar la configuración activa en una línea bajo el título (`data-testid="donut-config"`).
-- Con la prop `categoryHref(categoryId)`, tocar una porción o el chevron de la leyenda navega a ese destino (la página lo arma según el período: detalle de categoría en mes, `/transactions` filtrado en el resto). Al pasar el mouse la porción crece con un tween (`HoverSector`) y las demás se atenúan.
-- `CashflowChart` (flujo de caja) acepta `bucketHref(dateLabel)`: clic en la columna de un día (o mes, en el período año) navega a `/transactions` filtrado a ese día o mes. Al pasar el mouse, las barras de la columna se ensanchan con un tween (`HoverBar`) y las demás se atenúan; una barra con valor 0 no se anima ni se dibuja, y el Tooltip no pinta sombra de fondo (`cursor={false}`).
-- Ambos gráficos reciben el destino de navegación como **función** (`categoryHref`, `bucketHref`) y no conocen rutas: la página (`analytics/page.tsx`) decide a dónde ir según el período. Sin la prop, el gráfico no navega. Hoy solo `analytics/page.tsx` usa ambos componentes.
+- Con la prop `onCategorySelect(categoryId)` (Fase 42; antes `categoryHref` + `router.push`), tocar una porción o el chevron «Ver detalle de X» de la leyenda avisa a la página, que abre el panel de detalle. Sin la prop la dona no es clicable (el dashboard principal no la usa). Al pasar el mouse la porción crece con un tween (`HoverSector`) y las demás se atenúan.
+- `computeDonutSlices(data, opciones)` (exportada, pura) calcula las porciones con su % y el índice de color; la dona y el panel de detalle la comparten para mostrar el mismo % y color, incluso al abrir desde una URL. `getCategoryColor` también se exporta.
+- `CashflowChart` (flujo de caja) acepta `onBucketSelect(dateLabel)` (Fase 42; antes `bucketHref`): clic en la columna de un día (o mes, en el período año) con datos en las series visibles avisa con el `date_label` (`YYYY-MM-DD` o `YYYY-MM`). Las columnas en 0 nunca disparan. Al pasar el mouse, las barras de la columna se ensanchan con un tween (`HoverBar`) y las demás se atenúan; una barra con valor 0 no se anima ni se dibuja, y el Tooltip no pinta sombra de fondo (`cursor={false}`).
+- Ambos gráficos reciben **callbacks** y no conocen rutas ni paneles: la página (`analytics/page.tsx`) decide qué hacer con la selección (abre el panel de detalle). Sin la prop, el gráfico no es clicable. Hoy solo `analytics/page.tsx` usa ambos componentes.
 
 Props principales:
 
@@ -248,6 +249,19 @@ Comportamiento:
 Reglas:
 
 - No sumar `totalIncomeForPeriod` en el cliente: viene del backend.
+
+### `components/DetailPanel.tsx` (Fase 42)
+
+Panel de detalle genérico: **drawer lateral en ≥768 px** y **bottom sheet debajo**. No sabe de Analítica: recibe `title`, `subtitle?`, `accent?` (color del punto), `stats?` (cifras), `children` (contenido con scroll), `footer?`, `onClose` y `fallbackFocusRef?`. Se pinta solo con `isOpen` verdadero.
+
+- El layout cambia por CSS (`md:`); solo la modalidad lee el viewport (un único `matchMedia('(max-width: 767px)')` vía `useSyncExternalStore`).
+- **Drawer (no modal):** sin velo ni trampa de Tab, `role="complementary"` con `aria-label`; la página sigue activa. Esc y ✕ cierran; el foco va al panel al abrir y vuelve al elemento que lo abrió (o a `fallbackFocusRef` si ya no existe). No hay `useDialogCounter`.
+- **Sheet (modal):** velo (tocarlo cierra), `role="dialog"` + `aria-modal`, foco atrapado y restaurado con `useDialogFocus`, y `useDialogCounter` para esconder el banner de instalación.
+- Sin arrastre para cerrar. Para enchufarlo en otra pantalla (p. ej. el dashboard) solo hace falta un contenido nuevo; no hay estado global.
+
+### `components/analytics/AnalyticsDetailPanel.tsx` (Fase 42)
+
+Contenido del panel de Analítica sobre `DetailPanel`, solo lectura. Categoría: _Total · Movimientos · Prom. mensual (6 m)_ y barra de presupuesto solo con período «mes» y «Todas las cuentas»; barra del flujo: _Gasto · Ingreso · Neto_ con `net` del backend. La lista (`DetailTransactionList`) muestra 20 + «Cargar más», con skeleton y `QueryErrorState`. El pie «Ver en Transacciones →» usa `transactionsHref` (`lib/analyticsDetail.ts`). El estado vive en `?detalle=` (ver `STATE_AND_FETCHING.md`).
 
 ### `components/PeriodNavigator.tsx`
 

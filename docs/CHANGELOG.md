@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 42: panel de detalle de Analítica (2026-12-05)
+
+Frontend y un endpoint nuevo de backend, sin migración ni cambio de modelos. Spec `docs/specs/fase_42_spec.md`; decisiones D-B1 a D-B15 del `/grilling` del dueño y D42-1 a D42-6 propuestas por el agente (a revisar por el dueño). Tocar una rebanada de la dona o una barra del flujo de caja abre un panel de detalle sobre la misma pantalla (drawer ≥768 px, bottom sheet en móvil) en vez de navegar a otra página: encabezado, tres cifras y los movimientos con los mismos filtros del gráfico. El estado vive en `?detalle=cat:<id>|bucket:<día|mes>`.
+
+- **Backend:** `GET /dashboard/category-monthly-average` (promedio de hasta 6 meses completos anteriores, redondeado a 2 decimales half-up, `Decimal`, calculado en el backend) y el campo aditivo `net` en cada bucket de `cashflow-series`.
+- **Frontend:** `DetailPanel` genérico (reutilizable para el dashboard), `AnalyticsDetailPanel`, callbacks `onCategorySelect`/`onBucketSelect` en los gráficos en lugar de `categoryHref`/`bucketHref`. `categories/[id]` no cambia.
+- **Desviaciones registradas:** historial con `history.pushState` nativo y un marcador por montaje para decidir entre `back()` y `replace`; el drawer empuja el contenido (`md:pr-[25rem]`); cambiar `type` o `neto` también cierra el panel; la barra de presupuesto se oculta con filtro de cuenta.
+- **Revisión de código:** el `/code-review` encontró un cierre con `back()` que podía sacar al usuario de Analítica tras una recarga (corregido).
+- **Pendiente:** recorrido manual en navegador (layout, foco, Esc, «atrás» tras varios cambios de categoría, recarga con `?detalle=`, móvil).
+
+---
+
 ## Fase 41: `AmountInput`, montos legibles al escribir (2026-12-05)
 
 Solo frontend, sin backend ni contratos. Spec `docs/specs/fase_41_spec.md`; decisiones D-A1 a D-A6 del `/grilling` del

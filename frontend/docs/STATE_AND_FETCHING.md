@@ -81,6 +81,16 @@ Las claves deben mantenerse consistentes entre páginas y componentes.
   selector de cuenta de `/analytics` está en una moneda distinta a la preferida, `currency`
   viaja explícito en la key (corrección del Bug real documentado en Fase 19,
   "Analítica sin selector de cuenta").
+- `analytics-categories, 'monthly-average', categoryId, periodStart, type, neto, accountId?, currency?`
+  (Fase 42, D42-1) — promedio mensual (6 m) de UNA categoría para el panel de detalle de Analítica
+  (`GET /dashboard/category-monthly-average`, hook `useCategoryMonthlyAverage`). Cuelga del prefijo
+  `analytics-categories` a propósito: cualquier mutación de transacciones que ya invalide
+  `['analytics-categories']` lo refresca sin tocar call sites. Solo corre con una categoría abierta.
+- `transactions, 'analytics-detail', filters` (Fase 42, D42-7) — lista paginada del panel de detalle
+  (`useInfiniteQuery` sobre `GET /transactions/`, páginas de 20 y «Cargar más»; `filters` = rango,
+  moneda, cuenta, categoría y tipo, sin `skip`). Cuelga de `['transactions']`, así que toda
+  invalidación de transacciones la cubre. El progreso de presupuesto de la barra del panel reutiliza
+  `budgets.progress('YYYY-MM')`, solo con el período en «mes».
 
 ### Keys con mes (Fase 29 §F2)
 
@@ -517,6 +527,11 @@ Uso actual:
   (`'expense-total'`). Los cambios que tocan varios params a la vez (preset + `ref`, cuenta +
   `currency`) van por `useQueryParamsBatch` en un solo `router.replace`: dos setters de
   `useQueryParamState` seguidos en el mismo handler se pisan.
+  **Fase 42:** `detalle` (`''` = panel cerrado) abre el panel de detalle: `cat:<id>` o
+  `bucket:<YYYY-MM-DD|YYYY-MM>` (`validateDetalleParam`, `lib/analyticsDetail.ts`; mal formado =
+  ausente). Abrir desde cerrado hace `router.push`; cambiar de categoría con el panel abierto,
+  `router.replace`. Cambiar período, `ref`, rango, moneda o cuenta lo borra en la **misma**
+  actualización de URL (el mismo `useQueryParamsBatch`).
 
 ## Patrones recomendados
 

@@ -9,21 +9,35 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useTimezone } from '@/lib/hooks/useTimezone';
 import { todayInZone } from '@/lib/dates';
-import { useState, useMemo, Suspense } from 'react';
+import { useState, useMemo, useEffect, useRef, Suspense } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryParamState, useQueryParamsBatch } from '@/hooks/useQueryParamState';
 import {
   type AnalyticsPeriod,
   buildDateRange,
-  categoryDetailHref,
   formatPeriodLabel,
   normalizeRef,
   shiftPeriodRef,
 } from '@/lib/dateRanges';
 import CashflowChart, { type AnalyticsSeries } from '@/components/CashflowChart';
 import CategoryDonutChart, {
+  computeDonutSlices,
+  getCategoryColor,
   type CategoryType,
   type ReferenceMode,
 } from '@/components/CategoryDonutChart';
+import AnalyticsDetailPanel, {
+  type DetailBucket,
+  type DetailCategorySlice,
+} from '@/components/analytics/AnalyticsDetailPanel';
+import {
+  detalleCloseAction,
+  isDetalleStale,
+  parseDetalleParam,
+  serializeDetalleParam,
+  validateDetalleParam,
+  type DetalleTarget,
+} from '@/lib/analyticsDetail';
 import AnalyticsSummary from '@/components/AnalyticsSummary';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -80,6 +94,10 @@ const validateReferenceMode = (raw: string): ReferenceMode =>
     ? (raw as ReferenceMode)
     : 'expense-total';
 
+// Fase 42 (D42-6): `?detalle=cat:<id>` o `bucket:<YYYY-MM-DD|YYYY-MM>`. Un valor mal formado se
+// trata como ausente (`validateDetalleParam` devuelve ''); la URL no se reescribe.
+const validateDetalle = validateDetalleParam;
+
 const validateNeto = (raw: string): 'true' | 'false' => (raw === 'true' ? 'true' : 'false');
 
 // 'all' o un id numérico de cuenta como string; cualquier otro valor cae a 'all'.
@@ -102,20 +120,27 @@ function AnalyticsPageContent() {
   // de `useQueryParamState` seguidos en el mismo handler se pisan (ambos parten del mismo snapshot
   // de `searchParams` capturado por closure) — de ahí el hook.
   const setAccountParams = useQueryParamsBatch();
-  const [currencyParam, setCurrencyParam] = useQueryParamState('currency', '', validateCurrency);
+  const [currencyParam] = useQueryParamState('currency', '', validateCurrency);
   const [seriesMode, setSeriesMode] = useQueryParamState('series', 'both', validateSeriesMode);
-  const [categoryType, setCategoryType] = useQueryParamState(
-    'type',
-    'expense',
-    validateCategoryType
-  );
-  const [netoRaw, setNetMode] = useQueryParamState('neto', 'false', validateNeto);
+  const [categoryType] = useQueryParamState('type', 'expense', validateCategoryType);
+  const [netoRaw] = useQueryParamState('neto', 'false', validateNeto);
   const [referenceMode, setReferenceMode] = useQueryParamState(
     'reference',
     'expense-total',
     validateReferenceMode
   );
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
+  const [detalleRaw] = useQueryParamState('detalle', '', validateDetalle);
+  const detalleTarget = parseDetalleParam(detalleRaw);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // Contenedores de los gráficos: a ellos vuelve el foco al cerrar el panel si el elemento que lo
+  // abrió ya no existe (D42-4).
+  // Id de este montaje: el marcador de historial solo vale si lo lleva (ver closeDetalle).
+  const [detalleSession] = useState(() => Math.random().toString(36).slice(2));
+  const donutBoxRef = useRef<HTMLDivElement>(null);
+  const cashflowBoxRef = useRef<HTMLDivElement>(null);
   // Fase de correcciones post-onboarding: antes analítica no tenía forma de elegir cuenta y
   // siempre agregaba todas — ahora es explícito y en la URL (link compartible, mismo criterio
   // de Decisión 12.1.2 que el resto de los filtros de esta página).
@@ -186,47 +211,6 @@ function AnalyticsPageContent() {
     [period, ref, customStart, customEnd, today]
   );
 
-  // Clic en la columna de un día (o mes, en el período año) del flujo de caja: /transactions con
-  // ese día (o mes completo) y la cuenta elegida. `date_label` es `YYYY-MM-DD` o `YYYY-MM`.
-  const bucketHref = (dateLabel: string): string => {
-    const parts = dateLabel.split('-').map(Number);
-    let start = dateLabel;
-    let end = dateLabel;
-    if (parts.length === 2) {
-      const lastDay = new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate();
-      start = `${dateLabel}-01`;
-      end = `${dateLabel}-${String(lastDay).padStart(2, '0')}`;
-      // En un rango personalizado largo el primer y el último mes están a medias: se recorta al
-      // rango visto para que la lista coincida con el total de la columna. Las fechas ISO
-      // `YYYY-MM-DD` se comparan bien como strings.
-      const rangeStart = dateRange.start_date.slice(0, 10);
-      const rangeEnd = dateRange.end_date.slice(0, 10);
-      if (start < rangeStart) start = rangeStart;
-      if (end > rangeEnd) end = rangeEnd;
-    }
-    const qs = new URLSearchParams({ start, end, preset: 'custom' });
-    if (accountFilter !== 'all') qs.set('account', accountFilter);
-    return `/transactions?${qs.toString()}`;
-  };
-
-  // Clic en una porción de la dona: en período "mes" va al detalle de la categoría (que solo
-  // entiende meses); en semana/año/personalizado va a /transactions con el mismo rango, para que
-  // el período que se ve sea el mismo que el de la dona.
-  const categoryHref = (categoryId: number | string): string => {
-    if (period === 'month' && effectiveCurrency) {
-      const [y, m] = dateRange.start_date.split('-').map(Number);
-      return categoryDetailHref(categoryId, { year: y, month: m }, effectiveCurrency);
-    }
-    const qs = new URLSearchParams({
-      start: dateRange.start_date.slice(0, 10),
-      end: dateRange.end_date.slice(0, 10),
-      preset: 'custom',
-      category: String(categoryId),
-    });
-    if (accountFilter !== 'all') qs.set('account', accountFilter);
-    return `/transactions?${qs.toString()}`;
-  };
-
   // El rango personalizado no tiene período de calendario que navegar (User Story 39).
   const navigablePeriod = period === 'custom' ? null : period;
   const activeRef = navigablePeriod ? normalizeRef(navigablePeriod, ref, today) : '';
@@ -245,8 +229,14 @@ function AnalyticsPageContent() {
     // un `ref` de otro período no debería sobrevivir en un link a un preset que no lo usa.
     setPeriodParams(
       nextPeriod === 'custom'
-        ? { period: 'custom', ref: null }
-        : { period: nextPeriod === 'month' ? null : nextPeriod, start: null, end: null, ref: null }
+        ? { period: 'custom', ref: null, detalle: null }
+        : {
+            period: nextPeriod === 'month' ? null : nextPeriod,
+            start: null,
+            end: null,
+            ref: null,
+            detalle: null,
+          }
     );
   };
 
@@ -257,7 +247,7 @@ function AnalyticsPageContent() {
     // aterriza en él se borra el param, igual que "Volver al período actual". Escribirlo dejaría
     // el link fijado a este período después de que termine.
     const landsOnCurrent = nextRef === normalizeRef(navigablePeriod, '', today);
-    setPeriodParams({ ref: landsOnCurrent ? null : nextRef });
+    setPeriodParams({ ref: landsOnCurrent ? null : nextRef, detalle: null });
   };
 
   const handleAccountChange = (next: string) => {
@@ -266,14 +256,15 @@ function AnalyticsPageContent() {
     // mirando. Se borra también al volver a "Todas las cuentas", donde el param vuelve a ser
     // opcional.
     // "Todas las cuentas" es el default: se borra el param en vez de escribir `?account=all`.
-    setAccountParams({ account: next === 'all' ? null : next, currency: null });
+    setAccountParams({ account: next === 'all' ? null : next, currency: null, detalle: null });
   };
 
   const handleCurrencyChange = (next: string) => {
     // Elegir la preferida borra el param en vez de escribirlo: equivale a "sin `currency`" (el
     // default nunca se escribe en la URL, Fase 13 §13.6) y deja el link del caso por defecto
     // limpio.
-    setCurrencyParam(next === preferredCurrency ? '' : next);
+    // Un solo batch con `detalle: null` (D42-8): el panel no sobrevive a un cambio de moneda.
+    setAccountParams({ currency: next === preferredCurrency ? null : next, detalle: null });
   };
 
   const {
@@ -363,6 +354,92 @@ function AnalyticsPageContent() {
     plannedExpense: Number(trendSeries?.planned_expense ?? 0),
   };
 
+  // --- Panel de detalle (Fase 42) ---------------------------------------------------------------
+  const detalleUrl = (value: string | null): string => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set('detalle', value);
+    else params.delete('detalle');
+    const query = params.toString();
+    return query ? `${pathname}?${query}` : pathname;
+  };
+
+  // Abrir desde cerrado apila una entrada de historial (con un marcador en `history.state` que
+  // recuerda que el panel se abrió en esta sesión); cambiar de categoría con el panel abierto la
+  // reemplaza (D42-6). Se usan `pushState`/`replaceState` nativos, que Next integra con
+  // `useSearchParams`, porque `router.push` no permite escribir el marcador en la entrada.
+  // OJO: el estado que se pasa NO puede llevar las marcas internas de Next (`__NA`, `_N`). Con ellas,
+  // el `pushState` parchado de Next da la navegación por ya manejada y no sincroniza
+  // `useSearchParams`: la URL cambia pero el panel no abre. Sin ellas, Next copia las suyas solo.
+  const selectDetalle = (next: DetalleTarget) => {
+    const value = serializeDetalleParam(next);
+    if (value === detalleRaw) return;
+    if (detalleTarget) {
+      const marker = (window.history.state as { oikosDetalle?: string } | null)?.oikosDetalle;
+      window.history.replaceState({ oikosDetalle: marker }, '', detalleUrl(value));
+    } else {
+      window.history.pushState({ oikosDetalle: detalleSession }, '', detalleUrl(value));
+    }
+  };
+
+  // Cerrar: si se abrió dentro de este montaje, `back()` quita la entrada que se apiló (sin dejar
+  // duplicados); tras una recarga, un remontaje o si se llegó por URL el marcador no coincide y se
+  // reemplaza (un `back()` ahí sacaría al usuario de Analítica).
+  const closeDetalle = () => {
+    if (detalleCloseAction(window.history.state, detalleSession) === 'back') router.back();
+    else router.replace(detalleUrl(null), { scroll: false });
+  };
+
+  // Porciones de la dona calculadas una vez para el panel (mismo % y color que la dona).
+  const donutSlices = useMemo(
+    () =>
+      computeDonutSlices(categoryData as CategoryDistributionItem[] | undefined, {
+        hiddenCategories,
+        referenceMode,
+        categoryType,
+        netMode,
+        totalIncomeForPeriod: totals.totalIncome,
+      }),
+    [categoryData, hiddenCategories, referenceMode, categoryType, netMode, totals.totalIncome]
+  );
+
+  // Un `detalle` que ya no apunta a nada (categoría borrada o fuera de la dona, barra vacía) se
+  // descarta en silencio y se limpia de la URL, pero solo con los datos ya cargados (D42-8).
+  const staleDetalle =
+    !!detalleTarget &&
+    isDetalleStale(detalleTarget, {
+      categoryIds: categoryData ? donutSlices.all.map((slice) => slice.category_id) : undefined,
+      buckets: trendSeries?.buckets,
+    });
+  useEffect(() => {
+    if (staleDetalle) router.replace(detalleUrl(null), { scroll: false });
+    // `detalleUrl` se recrea en cada render; lo que decide el efecto es `staleDetalle`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleDetalle]);
+
+  let detailSlice: DetailCategorySlice | undefined;
+  let detailBucket: DetailBucket | undefined;
+  if (detalleTarget?.kind === 'category' && !staleDetalle) {
+    const item = donutSlices.all.find((slice) => slice.category_id === detalleTarget.categoryId);
+    if (item) {
+      const visible = donutSlices.visible.find((slice) => slice.category_id === item.category_id);
+      const colorIndex =
+        donutSlices.colorIndex.get(String(item.category_id)) ?? donutSlices.all.indexOf(item);
+      detailSlice = {
+        name: item.category_name,
+        value: item.value,
+        percentage: (visible ?? item).percentage,
+        percentageReference:
+          referenceMode === 'income-total' && categoryType === 'expense' && !netMode
+            ? 'del ingreso total'
+            : 'del subtotal',
+        color: getCategoryColor(colorIndex),
+      };
+    }
+  } else if (detalleTarget?.kind === 'bucket' && !staleDetalle) {
+    detailBucket = trendSeries?.buckets.find((b) => b.date_label === detalleTarget.label);
+  }
+  const detailOpen = !!effectiveCurrency && (!!detailSlice || !!detailBucket);
+
   // QA-040: con el backend caído fallan las DOS precondiciones de esta página — `/users/me` y
   // `/accounts/`. Sin preferred currency no hay moneda efectiva (`effectiveCurrency` queda `undefined`),
   // `queriesEnabled` es `false` y las dos queries nunca corren: no hay `isError` que mostrar, solo
@@ -400,7 +477,9 @@ function AnalyticsPageContent() {
   }
 
   return (
-    <div className="animate-in fade-in space-y-8 duration-500">
+    <div
+      className={`animate-in fade-in space-y-8 duration-500 md:transition-[padding] ${detailOpen ? 'md:pr-[25rem]' : ''}`}
+    >
       <div>
         <h1 className="text-text text-2xl font-semibold">Analítica Financiera</h1>
         <p className="text-text-muted mt-1 text-sm">
@@ -433,7 +512,9 @@ function AnalyticsPageContent() {
             nextDisabled={isCurrentPeriod}
             prevLabel="Período anterior"
             nextLabel="Período siguiente"
-            onReset={isCurrentPeriod ? undefined : () => setPeriodParams({ ref: null })}
+            onReset={
+              isCurrentPeriod ? undefined : () => setPeriodParams({ ref: null, detalle: null })
+            }
             resetLabel="Volver al período actual"
           />
         )}
@@ -444,7 +525,11 @@ function AnalyticsPageContent() {
               type="date"
               value={customStart}
               onChange={(event) =>
-                setPeriodParams({ period: 'custom', start: event.target.value || null })
+                setPeriodParams({
+                  period: 'custom',
+                  start: event.target.value || null,
+                  detalle: null,
+                })
               }
               className="bg-background"
               aria-label="Fecha inicial"
@@ -454,7 +539,11 @@ function AnalyticsPageContent() {
               type="date"
               value={customEnd}
               onChange={(event) =>
-                setPeriodParams({ period: 'custom', end: event.target.value || null })
+                setPeriodParams({
+                  period: 'custom',
+                  end: event.target.value || null,
+                  detalle: null,
+                })
               }
               className="bg-background"
               aria-label="Fecha final"
@@ -502,36 +591,61 @@ function AnalyticsPageContent() {
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <CashflowChart
-          data={visibleTrendData}
-          isLoading={loadingTrends}
-          isError={trendError}
-          seriesMode={seriesMode}
-          onSeriesModeChange={setSeriesMode}
-          periodType={dateRange.granularity}
-          currency={effectiveCurrency}
-          bucketHref={bucketHref}
-          onRetry={() => refetchTrend()}
-        />
+        <div ref={cashflowBoxRef} tabIndex={-1} className="min-w-0 outline-none">
+          <CashflowChart
+            data={visibleTrendData}
+            isLoading={loadingTrends}
+            isError={trendError}
+            seriesMode={seriesMode}
+            onSeriesModeChange={setSeriesMode}
+            periodType={dateRange.granularity}
+            currency={effectiveCurrency}
+            onBucketSelect={(dateLabel) => selectDetalle({ kind: 'bucket', label: dateLabel })}
+            onRetry={() => refetchTrend()}
+          />
+        </div>
 
-        <CategoryDonutChart
-          data={categoryData as CategoryDistributionItem[]}
-          isFetching={fetchingCategories}
-          isError={categoryError}
-          categoryType={categoryType}
-          onCategoryTypeChange={setCategoryType}
-          netMode={netMode}
-          onNetModeChange={(net) => setNetMode(String(net))}
-          hiddenCategories={hiddenCategories}
-          onHiddenCategoriesChange={setHiddenCategories}
-          referenceMode={referenceMode}
-          onReferenceModeChange={setReferenceMode}
-          totalIncomeForPeriod={totals.totalIncome}
-          currency={effectiveCurrency}
-          categoryHref={categoryHref}
-          onRetry={() => refetchCategories()}
-        />
+        <div ref={donutBoxRef} tabIndex={-1} className="min-w-0 outline-none">
+          <CategoryDonutChart
+            data={categoryData as CategoryDistributionItem[]}
+            isFetching={fetchingCategories}
+            isError={categoryError}
+            categoryType={categoryType}
+            onCategoryTypeChange={(type) =>
+              setAccountParams({ type: type === 'expense' ? null : type, detalle: null })
+            }
+            netMode={netMode}
+            onNetModeChange={(net) =>
+              setAccountParams({ neto: net ? 'true' : null, detalle: null })
+            }
+            hiddenCategories={hiddenCategories}
+            onHiddenCategoriesChange={setHiddenCategories}
+            referenceMode={referenceMode}
+            onReferenceModeChange={setReferenceMode}
+            totalIncomeForPeriod={totals.totalIncome}
+            currency={effectiveCurrency}
+            onCategorySelect={(categoryId) => selectDetalle({ kind: 'category', categoryId })}
+            onRetry={() => refetchCategories()}
+          />
+        </div>
       </div>
+
+      {detailOpen && detalleTarget && effectiveCurrency && (
+        <AnalyticsDetailPanel
+          target={detalleTarget}
+          slice={detailSlice}
+          bucket={detailBucket}
+          onClose={closeDetalle}
+          fallbackFocusRef={detalleTarget.kind === 'category' ? donutBoxRef : cashflowBoxRef}
+          currency={effectiveCurrency}
+          accountFilter={accountFilter}
+          period={period}
+          rangeStart={dateRange.start_date.slice(0, 10)}
+          rangeEnd={dateRange.end_date.slice(0, 10)}
+          categoryType={categoryType}
+          netMode={netMode}
+        />
+      )}
     </div>
   );
 }
