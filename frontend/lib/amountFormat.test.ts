@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyAmountInput, cleanToDisplay, displayToClean, interpretPasted } from './amountFormat';
+import {
+  applyAmountInput,
+  applyAmountPaste,
+  cleanToDisplay,
+  displayToClean,
+  interpretPasted,
+} from './amountFormat';
 import { validateAmountText } from './validateAmount';
 
 /** Simula teclear `char` al final del texto visible actual. */
@@ -179,5 +185,58 @@ describe('el valor limpio pasa validateAmountText', () => {
   it('cero conserva su mensaje', () => {
     expect(validateAmountText(typeAll('0').clean)).toBe('Ingresa un monto mayor a cero.');
     expect(validateAmountText(typeAll('0').clean, { allowZero: true })).toBeNull();
+  });
+});
+
+describe('pegado y tecleo sobre una selección', () => {
+  it('pegar 12345 sobre los 3 últimos dígitos de 1.000', () => {
+    const result = applyAmountPaste('1.000', 2, 5, '12345');
+    expect(result.display).toBe('112.345');
+    expect(result.clean).toBe('112345');
+  });
+
+  it('teclear "." sobre ",50" seleccionado deja un decimal', () => {
+    // `1,50` con ",50" seleccionado; el navegador deja "1." y el cursor en 2
+    const result = applyAmountInput('1,50', '1.', 2, { typed: '.' });
+    expect(result.display).toBe('1,');
+    expect(result.clean).toBe('1');
+    expect(result.caret).toBe(2);
+  });
+
+  it('Ctrl+A y pegar 1,234.56 o 1.500', () => {
+    expect(applyAmountPaste('99.999', 0, 6, '1,234.56')).toMatchObject({
+      display: '1.234,56',
+      clean: '1234.56',
+    });
+    expect(applyAmountPaste('99.999,50', 0, 9, '1.500')).toMatchObject({
+      display: '1.500',
+      clean: '1500',
+    });
+  });
+
+  it('un carácter tecleado sobre una selección larga no se trata como pegado', () => {
+    // "15.000.000" con todo seleccionado, se teclea "7"
+    expect(applyAmountInput('15.000.000', '7', 1, { typed: '7' }).display).toBe('7');
+  });
+});
+
+describe('maxDecimals configurable', () => {
+  it('tecleo con 6 decimales', () => {
+    let display = '';
+    for (const char of '4123,123456') {
+      display = applyAmountInput(display, display + char, display.length + 1, {
+        maxDecimals: 6,
+        typed: char,
+      }).display;
+    }
+    expect(display).toBe('4.123,123456');
+  });
+
+  it('un valor de 7 decimales se recorta a 6', () => {
+    expect(applyAmountPaste('', 0, 0, '0,1234567', 6).clean).toBe('0.123456');
+  });
+
+  it('pegado con 6 decimales', () => {
+    expect(applyAmountPaste('', 0, 0, '4.123,654321', 6).clean).toBe('4123.654321');
   });
 });

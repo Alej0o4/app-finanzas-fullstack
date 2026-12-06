@@ -84,7 +84,11 @@ function stripLeadingZeros(digits: string): string {
  * Normaliza un texto ya "plano" (todo `.` es de miles y se descarta; `,` es el decimal) y calcula
  * dónde queda el cursor. `caret` es la posición en `text` antes de normalizar.
  */
-function normalize(text: string, caret: number): AmountInputResult {
+function normalize(
+  text: string,
+  caret: number,
+  maxDecimals: number = MAX_DECIMAL_PLACES
+): AmountInputResult {
   // Caracteres que sobreviven, con su posición original, para mapear el cursor.
   const kept: { char: string; index: number }[] = [];
   let hasSeparator = false;
@@ -99,7 +103,7 @@ function normalize(text: string, caret: number): AmountInputResult {
       kept.push({ char, index });
     } else if (char >= '0' && char <= '9') {
       if (hasSeparator) {
-        if (decimalCount >= MAX_DECIMAL_PLACES) continue;
+        if (decimalCount >= maxDecimals) continue;
         decimalCount += 1;
       } else {
         if (integerCount >= MAX_INTEGER_DIGITS) continue;
@@ -146,33 +150,51 @@ function normalize(text: string, caret: number): AmountInputResult {
   return { display, clean, caret: position };
 }
 
+export interface AmountInputOptions {
+  /** Tope de decimales (por defecto 2). */
+  maxDecimals?: number;
+  /** Carácter tecleado (`InputEvent.data` con `inputType === 'insertText'`). Permite distinguir
+   *  un tecleo sobre una selección de un pegado, que la diferencia de longitud no distingue. */
+  typed?: string;
+}
+
 /**
  * Procesa un cambio del campo. `previous` es el texto visible antes del cambio, `next` el texto
  * que dejó el navegador y `caret` el cursor tras el cambio.
  *
- * - Un `.` o `,` **tecleado** es siempre el decimal (D41-3): los `.` que ya estaban son los
- *   miles que puso el campo y se descartan.
- * - Varios caracteres de golpe (pegado, autocompletado) pasan por `interpretPasted` (D41-4).
+ * - Un `.` **tecleado** es siempre el decimal (D41-3), también sobre una selección: los `.` que
+ *   ya estaban son los miles que puso el campo y se descartan. Si se pasa `options.typed`, se usa
+ *   eso; si no, se infiere de la diferencia de longitud.
+ * - Varios caracteres de golpe sin `typed` (autocompletado, arrastrar y soltar) pasan por
+ *   `interpretPasted` (D41-4). El pegado normal va por `applyAmountPaste`.
  * - Retroceso sobre un `.` de miles borra también el dígito anterior, para no quedar atascado.
  */
-export function applyAmountInput(previous: string, next: string, caret: number): AmountInputResult {
+export function applyAmountInput(
+  previous: string,
+  next: string,
+  caret: number,
+  options: AmountInputOptions = {}
+): AmountInputResult {
+  const { maxDecimals = MAX_DECIMAL_PLACES, typed } = options;
   const delta = next.length - previous.length;
+  const isTyped = typed !== undefined && typed.length === 1;
 
-  if (delta > 1) {
+  if (!isTyped && delta > 1) {
     const start = Math.max(0, caret - delta);
     const chunk = interpretPasted(next.slice(start, caret));
     const prefix = next.slice(0, start).replace(/\./g, '');
     const suffix = next.slice(caret).replace(/\./g, '');
     const merged = `${prefix}${chunk}${suffix}`;
-    return normalize(merged, prefix.length + chunk.length);
+    return normalize(merged, prefix.length + chunk.length, maxDecimals);
   }
 
-  if (delta === 1 && next[caret - 1] === '.') {
+  const dotTyped = isTyped ? typed === '.' : delta === 1 && next[caret - 1] === '.';
+  if (dotTyped && next[caret - 1] === '.') {
     // `.` tecleado = decimal.
     const text = `${next.slice(0, caret - 1)}${DECIMAL}${next.slice(caret)}`.replace(/\./g, '');
     // Los `.` anteriores al cursor desaparecen: ajustar el cursor a lo que queda a su izquierda.
     const leftDots = (next.slice(0, caret - 1).match(/\./g) ?? []).length;
-    return normalize(text, caret - leftDots);
+    return normalize(text, caret - leftDots, maxDecimals);
   }
 
   if (
@@ -183,9 +205,26 @@ export function applyAmountInput(previous: string, next: string, caret: number):
     // Se borró un separador de miles: se borra además el dígito anterior.
     const text = next.slice(0, Math.max(0, caret - 1)) + next.slice(caret);
     const leftDots = (next.slice(0, Math.max(0, caret - 1)).match(/\./g) ?? []).length;
-    return normalize(text.replace(/\./g, ''), Math.max(0, caret - 1) - leftDots);
+    return normalize(text.replace(/\./g, ''), Math.max(0, caret - 1) - leftDots, maxDecimals);
   }
 
   const leftDots = (next.slice(0, caret).match(/\./g) ?? []).length;
-  return normalize(next.replace(/\./g, ''), caret - leftDots);
+  return normalize(next.replace(/\./g, ''), caret - leftDots, maxDecimals);
+}
+
+/**
+ * Pegado (D41-4) sobre la selección `[selStart, selEnd)` del texto visible `previous`. El trozo
+ * pegado se interpreta con `interpretPasted`; lo que había fuera de la selección se conserva.
+ */
+export function applyAmountPaste(
+  previous: string,
+  selStart: number,
+  selEnd: number,
+  pasted: string,
+  maxDecimals: number = MAX_DECIMAL_PLACES
+): AmountInputResult {
+  const left = previous.slice(0, selStart).replace(/\./g, '');
+  const right = previous.slice(selEnd).replace(/\./g, '');
+  const chunk = interpretPasted(pasted);
+  return normalize(`${left}${chunk}${right}`, left.length + chunk.length, maxDecimals);
 }

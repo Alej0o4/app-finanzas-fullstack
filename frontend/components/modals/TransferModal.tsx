@@ -230,7 +230,7 @@ export default function TransferModal({ isOpen, onClose, transfer }: TransferMod
             ) : (
               <AmountInput
                 label={`Tasa (COP por 1 ${foreign})`}
-                currency={'COP'}
+                maxDecimals={6}
                 value={rate}
                 onChange={setRate}
                 error={errors.rate}
