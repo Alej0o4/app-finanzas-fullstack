@@ -141,7 +141,9 @@ function normalize(text: string, caret: number): AmountInputResult {
     }
   }
 
-  return { display, clean: displayToClean(display), caret: position };
+  // Solo la coma (`,`): se ve `0,` pero todavía no hay monto — el valor limpio queda vacío.
+  const clean = separatorIsFirst && !decRaw ? '' : displayToClean(display);
+  return { display, clean, caret: position };
 }
 
 /**
