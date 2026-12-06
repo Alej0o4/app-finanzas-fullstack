@@ -226,61 +226,20 @@ Responsabilidad:
 
 - Pintar la distribución por categorías (dona de Recharts) con controles de tipo (gastos/ingresos), modo (bruto/neto), referencia (% de gastos vs % del ingreso total) y categorías ocultas.
 - Mostrar la configuración activa en una línea bajo el título (`data-testid="donut-config"`).
-- Con la prop `categoryHref(categoryId)`, tocar una porción o el chevron de la leyenda navega a ese destino (la página lo arma según el período: detalle de categoría en mes, `/transactions` filtrado en el resto). Al pasar el mouse la porción crece con un tween (`HoverSector`) y las demás se atenúan.
-- `CashflowChart` (flujo de caja) acepta `bucketHref(dateLabel)`: clic en la columna de un día (o mes, en el período año) navega a `/transactions` filtrado a ese día o mes. Al pasar el mouse, las barras de la columna se ensanchan con un tween (`HoverBar`) y las demás se atenúan; una barra con valor 0 no se anima ni se dibuja, y el Tooltip no pinta sombra de fondo (`cursor={false}`).
-- Ambos gráficos reciben el destino de navegación como **función** (`categoryHref`, `bucketHref`) y no conocen rutas: la página (`analytics/page.tsx`) decide a dónde ir según el período. Sin la prop, el gráfico no navega. Hoy solo `analytics/page.tsx` usa ambos componentes.
+- Con la prop `onCategorySelect(categoryId)` (Fase 42; antes `categoryHref` + `router.push`), tocar una porción o el chevron «Ver detalle de X» de la leyenda avisa a la página, que abre el panel de detalle. Sin la prop la dona no es clicable (el dashboard principal no la usa). Al pasar el mouse la porción crece con un tween (`HoverSector`) y las demás se atenúan.
+- `computeDonutSlices(data, opciones)` (exportada, pura) calcula las porciones con su % y el índice de color; la dona y el panel de detalle la comparten para mostrar el mismo % y color, incluso al abrir desde una URL. `getCategoryColor` también se exporta.
+- `CashflowChart` (flujo de caja) acepta `onBucketSelect(dateLabel)` (Fase 42; antes `bucketHref`): clic en la columna de un día (o mes, en el período año) con datos en las series visibles avisa con el `date_label` (`YYYY-MM-DD` o `YYYY-MM`). Las columnas en 0 nunca disparan. Al pasar el mouse, las barras de la columna se ensanchan con un tween (`HoverBar`) y las demás se atenúan; una barra con valor 0 no se anima ni se dibuja, y el Tooltip no pinta sombra de fondo (`cursor={false}`).
+- Ambos gráficos reciben **callbacks** y no conocen rutas ni paneles: la página (`analytics/page.tsx`) decide qué hacer con la selección. Sin la prop, el gráfico no es clicable. Hoy solo `analytics/page.tsx` usa ambos componentes.
 
-Props principales:
+### `components/DetailPanel.tsx` (Fase 42)
 
-- `data: CategoryDistributionItem[] | undefined`
-- `categoryType`, `onCategoryTypeChange`
-- `netMode`, `onNetModeChange`
-- `hiddenCategories`, `onHiddenCategoriesChange`
-- `referenceMode`, `onReferenceModeChange`
-- `totalIncomeForPeriod: number` — **Fase 19 §19.3.4, actualizado Fase 30 F3**: ingreso total del período. Ahora viene de `cashflow-series.total_income` (calculado por el backend), no se suma en el cliente. Denominador cuando `referenceMode === 'income-total'`.
-- `currency?: string` — Fase 29 §F7: moneda de los montos (tooltip y leyenda).
+Panel de detalle genérico: **drawer lateral en ≥768 px** y **bottom sheet debajo**. No sabe de Analítica: recibe `title`, `subtitle?`, `accent?` (color del punto), `stats?` (cifras), `children` (contenido con scroll), `footer?`, `onClose` y `fallbackFocusRef?`. Se pinta solo con `isOpen` verdadero.
 
-Comportamiento:
-
-- Calcula porcentaje de cada categoría contra el denominador correcto (subtotal de gastos o `totalIncomeForPeriod`).
-- `hiddenCategories` filtra visualmente; el porcentaje de items visibles NO se re-normaliza si se usa referencia al ingreso total.
-
-Reglas:
-
-- No sumar `totalIncomeForPeriod` en el cliente: viene del backend.
-
-### `components/PeriodNavigator.tsx`
-
-Responsabilidad:
-
-- Navegador `◀ label ▶` de períodos (Fase 29 §F4), compartido por el dashboard (mes) y Analítica (semana, mes o año según el preset).
-
-Props principales:
-
-- `label: string` — rótulo del período visible (p. ej. `"Agosto 2026"`).
-- `onPrev`, `onNext: () => void`
-- `prevDisabled`, `nextDisabled: boolean`
-- `prevLabel?`, `nextLabel?` — `aria-label` de las flechas (default `"Mes anterior"` / `"Mes siguiente"`; Analítica pasa `"Período anterior"` / `"Período siguiente"`).
-- `onReset?: () => void` — si se pasa, renderiza el botón de vuelta al período actual.
-- `resetLabel?` — texto de ese botón (default `"Volver a este mes"`).
-
-Comportamiento:
-
-- No sabe de fechas: solo dispara handlers. Los límites los calcula el caller (el dashboard, con `first_transaction_month` del summary y el mes en curso; Analítica, con la posición del `ref` en la URL).
-- Usa `Button` (`variant="ghost"`, `size="sm"`) y un ancho mínimo en el rótulo para que el control no cambie de ancho al navegar.
-
-Reglas:
-
-- Pasar `onReset` solo cuando el período visible no es el actual; en el período actual el botón no tiene sentido.
-- Las fechas y rótulos se arman con los helpers de `lib/dateRanges.ts` (`formatMonthLabel`, `formatMonthName`, `formatMonthParam`, `formatPeriodLabel`, `shiftMonth`, `shiftPeriodRef`), no inline en la página.
-
-### `components/ui/QueryErrorState.tsx` (Fase 33)
-
-Estado de error de carga compartido: `EmptyState` con ícono de alerta, mensaje específico por
-pantalla y botón "Reintentar" que recibe el `refetch` de la query que falló. Úsalo en vez de armar
-un bloque inline; una pantalla con datos vacíos **no** debe mostrarse cuando la query falló
-(`isError`), ni un `$ 0` como si fuera dato. Una query con `enabled` dependiente de otra (p. ej.
-Analítica depende de las cuentas) tiene que mostrar el error de la que falla.
+- El layout cambia por CSS (`md:`); solo la modalidad lee el viewport (un único `matchMedia('(max-width: 767px)')` vía `useSyncExternalStore`).
+- **Drawer (no modal):** sin velo ni trampa de Tab, `role="complementary"` con `aria-label`; la página sigue activa. Esc y ✕ cierran; el foco va al panel al abrir y vuelve al elemento que lo abrió (o a `fallbackFocusRef` si ya no existe). No hay `useDialogCounter`.
+- **Sheet (modal):** velo (tocarlo cierra), `role="dialog"` + `aria-modal`, foco atrapado y restaurado con `useDialogFocus`, y `useDialogCounter` para esconder el banner de instalación.
+- Sin arrastre para cerrar. Para enchufarlo en otra pantalla (p. ej. el dashboard) solo hace falta un contenido nuevo; no hay estado global.
+- Contenido de Analítica en `components/analytics/`: `AnalyticsDetailPanel` (categoría: _Total · Movimientos · Prom. mensual (6 m)_ + barra de presupuesto solo con período «mes»; barra del flujo: _Gasto · Ingreso · Neto_ con `net` del backend) y `DetailTransactionList` (solo lectura, 20 + «Cargar más», skeleton y `QueryErrorState`). El pie «Ver en Transacciones →» usa `transactionsHref` (`lib/analyticsDetail.ts`).
 
 ### `lib/hooks/useDialogFocus.ts` y `useDialogCounter.ts` (Fase 33)
 

@@ -264,7 +264,7 @@ en el frontend dice: "Se borra el de este mes. Si venía de meses anteriores, el
   (`YYYY-MM-DD` en la zona del usuario; `422` si es inválido), `type` (`income|expense`, default
   `expense`), `neto` (bool), `currency` (opcional) y `account_id` (opcional, `404` si es ajena), con la
   misma semántica que `category-distribution`. Respuesta `{ category_id: number, average: string | null,
-  months: number }`: `average` es `null` (y `months` 0) cuando no hay movimientos antes del mes visto —
+months: number }`: `average` es `null` (y `months` 0) cuando no hay movimientos antes del mes visto —
   mostrar «—», no 0; `months` es el divisor usado (1 a 6, o 0). Se pide bajo demanda al abrir el panel.
 - `GET /api/v1/dashboard/category-distribution` — mismo parámetro opcional `currency` que
   cashflow-series; soporta además `neto=true` para calcular gasto neto por categoría. Desde

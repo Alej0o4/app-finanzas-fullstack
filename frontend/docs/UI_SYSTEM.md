@@ -61,6 +61,16 @@ Reglas:
   atenúan (opacidad 0.45). El cursor pasa a mano. Implementado con `shape` de Recharts (`HoverSector`, `HoverBar`).
 - Un elemento sin valor (barra en 0) no se anima ni se dibuja: lo que crece tiene que existir en el detalle.
 - Sin anillo de foco ni sombra de fondo del Tooltip: la animación es la única señal de hover.
+- Una barra en 0 tampoco es clicable: el clic abre el panel de detalle y nunca debe abrir vacío.
+
+### Panel de detalle (Fase 42)
+
+- `DetailPanel`: drawer lateral de 24 rem desde la derecha en ≥768 px y bottom sheet (hasta 85 vh, esquinas
+  superiores redondeadas) debajo. Fondo `surface`, borde `border/70`, sombra grande.
+- El drawer **no es modal**: sin velo, y la página reserva su ancho (`md:pr-[25rem]`) para que la dona siga
+  visible y clicable. El sheet sí es modal: velo `background/80` con blur, solo bajo 768 px.
+- Cifras en una grilla de tres tarjetas `surface-elevated`; montos con `tabular-nums` y en la moneda de la vista.
+  Sin dato (promedio sin historia) se muestra «—», nunca un número inventado.
 
 ### Sidebar
 
