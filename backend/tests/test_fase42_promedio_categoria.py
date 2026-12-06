@@ -235,3 +235,21 @@ def test_cashflow_series_expone_net_por_bucket(client, auth_headers, base):
     for b in body["buckets"]:
         assert D(b["net"]) == D(b["income"]) - D(b["expense"])
     assert D(body["net"]) == sum(D(b["net"]) for b in body["buckets"])
+
+
+def test_promedio_se_redondea_a_dos_decimales_half_up(client, auth_headers, base):
+    base["tx"]("100.00", "2026-01-10")  # ene, feb: primer movimiento en enero => 2 meses
+    base["tx"]("0.01", "2026-02-10")
+    # 100.01 / 2 = 50.005 -> half-up 50.01
+    r = _prom(client, auth_headers, base["cat"])
+    assert (r["average"], r["months"]) == ("50.01", 2)
+
+
+def test_promedio_division_no_exacta_hacia_abajo_y_hacia_arriba(client, auth_headers, base, make_category):
+    base["tx"]("100.00", "2025-12-10")  # dic, ene, feb => 3 meses
+    r = _prom(client, auth_headers, base["cat"])
+    assert (r["average"], r["months"]) == ("33.33", 3)
+    otra = make_category(auth_headers, name="Otra", type="expense")
+    base["tx"]("200.00", "2025-12-10", categoria=otra)
+    r = _prom(client, auth_headers, otra)
+    assert (r["average"], r["months"]) == ("66.67", 3)

@@ -1430,7 +1430,7 @@ Parámetros:
 - `currency` (opcional, default la preferida) y `account_id` (opcional, `404` si es ajena): mismo contrato que
   `category-distribution`.
 
-Salida: `{ category_id, average, months }`. `average` es `Decimal` (string) o `null`; `months` es el
+Salida: `{ category_id, average, months }`. `average` es `Decimal` (string, redondeado a 2 decimales half-up) o `null`; `months` es el
 divisor (0 a 6). Los meses sin movimientos cuentan 0; con menos de 6 meses de historia se divide entre
 los meses desde el del primer movimiento (mínimo 1); sin movimientos previos al mes visto,
 `average = null` y `months = 0`. No incluye transferencias. Regla completa en `BUSINESS_RULES.md` (Dashboard).

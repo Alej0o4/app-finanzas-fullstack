@@ -1,6 +1,6 @@
 import logging
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
@@ -583,4 +583,8 @@ def obtener_promedio_mensual_categoria(
     suma = db.query(func.sum(valor)).filter(*filtros, models.Transaction.date >= ventana_ini).scalar() or Decimal(
         "0.00"
     )
-    return {"category_id": category_id, "average": Decimal(suma) / meses, "months": meses}
+    return {
+        "category_id": category_id,
+        "average": (Decimal(suma) / meses).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+        "months": meses,
+    }

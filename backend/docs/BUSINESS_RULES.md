@@ -517,7 +517,7 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   0. El divisor es 6 si el primer movimiento de la categoría (mismos filtros) es de la ventana o
   anterior a ella; si es posterior al inicio de la ventana, los meses calendario desde el de ese
   primer movimiento (inclusive) hasta el último de la ventana, mínimo 1. Sin movimientos antes del
-  mes visto: `average = null`, `months = 0` (el frontend muestra «—», no 0). `Decimal`, calculado en
+  mes visto: `average = null`, `months = 0` (el frontend muestra «—», no 0). `Decimal` redondeado a 2 decimales (half-up), calculado en
   el backend; las transferencias no son `Transaction`, así que no entran. `404` si la categoría no
   es del usuario ni del sistema o la cuenta es ajena.
 - Cada bucket de `cashflow-series` trae `net = income − expense` (Fase 42, D42-2), calculado en el
