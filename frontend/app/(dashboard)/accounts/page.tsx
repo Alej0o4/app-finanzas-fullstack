@@ -11,6 +11,7 @@ import { useConfirmStore } from '@/store/useConfirmStore';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { queryKeys } from '@/lib/queryKeys';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import ModalShell from '@/components/ui/ModalShell';
@@ -374,13 +375,13 @@ export default function AccountsPage() {
             <option value="EUR">EUR</option>
           </Select>
 
-          <Input
+          <AmountInput
             ref={createBalanceRef}
             label="Saldo Inicial"
-            type="number"
             required
             value={initialBalance}
-            onChange={(e) => setInitialBalance(e.target.value)}
+            currency={newAccountCurrency}
+            onChange={setInitialBalance}
             error={createErrors.balance}
             className="bg-background"
             placeholder="0"

@@ -11,6 +11,7 @@ import { useCategories } from '@/lib/hooks/useCategories';
 import { getApiError } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
@@ -179,14 +180,13 @@ export default function TransactionCaptureForm({
         </button>
       </div>
 
-      <Input
+      <AmountInput
         ref={amountRef}
         label="Valor"
-        type="number"
-        inputMode="decimal"
         autoFocus
         value={amount}
-        onChange={(event) => setAmount(event.target.value)}
+        currency={accounts?.find((a) => String(a.id) === effectiveAccountId)?.currency}
+        onChange={setAmount}
         error={fieldErrors.amount}
         className="bg-background"
         placeholder="0"

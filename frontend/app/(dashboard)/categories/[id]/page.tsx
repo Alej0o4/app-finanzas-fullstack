@@ -25,6 +25,7 @@ import { useCategories } from '@/lib/hooks/useCategories';
 import ModalShell from '@/components/ui/ModalShell';
 import Skeleton from '@/components/ui/Skeleton';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { useState } from 'react';
@@ -609,12 +610,12 @@ export default function CategoryDetailPage() {
               </button>
             </div>
 
-            <Input
+            <AmountInput
               label="Valor"
-              type="number"
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              currency={accounts?.find((a) => String(a.id) === accountId)?.currency}
+              onChange={setAmount}
               className="bg-background"
             />
 

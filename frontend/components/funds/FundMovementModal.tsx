@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import { useFundMovement } from '@/lib/hooks/useFunds';
 import { formatCurrency, getApiError } from '@/lib/utils';
@@ -73,15 +74,11 @@ export default function FundMovementModal({ fund, mode, onClose }: FundMovementM
           </p>
         )}
         <div>
-          <Input
+          <AmountInput
             label={`Monto (${fund.currency})`}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={isContribution ? undefined : balance}
-            step="0.01"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            currency={fund.currency}
+            onChange={setAmount}
             error={amountError}
             className="bg-background"
           />

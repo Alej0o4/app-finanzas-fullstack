@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { useAccounts } from '@/lib/hooks/useAccounts';
@@ -180,14 +181,11 @@ export default function TransferModal({ isOpen, onClose, transfer }: TransferMod
           </Select>
         </div>
 
-        <Input
+        <AmountInput
           label={`Monto que sale${from ? ` (${from.currency})` : ''}`}
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step="0.01"
+          currency={from?.currency}
           value={amountOut}
-          onChange={(e) => setAmountOut(e.target.value)}
+          onChange={setAmountOut}
           error={errors.amountOut}
           className="bg-background"
           placeholder="0"
@@ -220,27 +218,21 @@ export default function TransferModal({ isOpen, onClose, transfer }: TransferMod
               </div>
             )}
             {effectiveMode === 'amount' ? (
-              <Input
+              <AmountInput
                 label={`Monto que entra${to ? ` (${to.currency})` : ''}`}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="0.01"
+                currency={to?.currency}
                 value={amountIn}
-                onChange={(e) => setAmountIn(e.target.value)}
+                onChange={setAmountIn}
                 error={errors.amountIn}
                 className="bg-background"
                 placeholder="0"
               />
             ) : (
-              <Input
+              <AmountInput
                 label={`Tasa (COP por 1 ${foreign})`}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
+                currency={'COP'}
                 value={rate}
-                onChange={(e) => setRate(e.target.value)}
+                onChange={setRate}
                 error={errors.rate}
                 className="bg-background"
                 placeholder="4000"

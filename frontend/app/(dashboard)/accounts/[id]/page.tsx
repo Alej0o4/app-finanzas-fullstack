@@ -27,6 +27,7 @@ import { fundSpendNotice } from '@/lib/fundSpendNotice';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useCategories } from '@/lib/hooks/useCategories';
 import { useAccounts } from '@/lib/hooks/useAccounts';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import ModalShell from '@/components/ui/ModalShell';
@@ -565,12 +566,12 @@ export default function AccountDetailPage() {
               </button>
             </div>
 
-            <Input
+            <AmountInput
               label="Valor"
-              type="number"
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              currency={accountOptions.find((a) => String(a.id) === accountId)?.currency}
+              onChange={setAmount}
               className="bg-background"
             />
 

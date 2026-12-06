@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { FREQUENCY_LABELS, formatDay } from '@/components/recurring/recurringPresentation';
@@ -215,14 +216,11 @@ export default function RecurringFormModal({
           </div>
         )}
 
-        <Input
+        <AmountInput
           label={currency ? `Monto (${currency})` : 'Monto'}
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step="0.01"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          currency={currency}
+          onChange={setAmount}
           error={errors.amount}
           className="bg-background"
         />

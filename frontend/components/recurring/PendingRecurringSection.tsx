@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { Check, SkipForward } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import AmountInput from '@/components/ui/AmountInput';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
 import {
@@ -90,14 +90,11 @@ function PendingRow({ item }: { item: PendingOccurrence }) {
       {item.is_next ? (
         <div className="mt-3 space-y-3">
           {editing && (
-            <Input
+            <AmountInput
               label={`Monto real (${item.currency})`}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
               value={amountText}
-              onChange={(e) => setAmountText(e.target.value)}
+              currency={item.currency}
+              onChange={setAmountText}
               error={amountError}
               className="bg-background"
             />
