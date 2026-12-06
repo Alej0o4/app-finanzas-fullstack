@@ -1367,7 +1367,7 @@ Parámetros:
 
 Salida (`CashflowSeries`):
 
-- `buckets`: array de `{date_label, income, expense}` — misma forma y orden que la lista
+- `buckets`: array de `{date_label, income, expense, net}` (`net = income - expense` del bucket, Fase 42; campo aditivo) — misma forma y orden que la lista
   anterior, para compatibilidad con el gráfico de barras.
 - `total_income`: suma de `income` de todos los buckets (Decimal serializado como string).
 - `total_expense`: suma de `expense` de todos los buckets (Decimal serializado como string).
@@ -1414,6 +1414,26 @@ Salida:
   (`Category.icon`, el mismo campo que ya expone `BudgetProgress.category_icon`);
   `null` para categorías sin ícono asignado
 - `total` — cuando `neto=true`, representa el gasto neto
+
+### `GET /api/v1/dashboard/category-monthly-average` (Fase 42)
+
+Promedio mensual de **una** categoría sobre los hasta 6 meses calendario completos anteriores al
+mes que contiene `period_start` (panel de detalle de Analítica; se pide bajo demanda al abrirlo).
+
+Parámetros:
+
+- `category_id` (requerido): `404` (`CategoryNotFoundError`) si no existe o no es del usuario ni del sistema.
+- `period_start` (requerido): día `YYYY-MM-DD` en la zona del usuario, inicio del período visto. Otro
+  formato o un día inexistente → `422`.
+- `type` (default `expense`): `income | expense`. `neto` (default `false`): mide `expense - income`,
+  igual que en `category-distribution` (ignora `type`).
+- `currency` (opcional, default la preferida) y `account_id` (opcional, `404` si es ajena): mismo contrato que
+  `category-distribution`.
+
+Salida: `{ category_id, average, months }`. `average` es `Decimal` (string) o `null`; `months` es el
+divisor (0 a 6). Los meses sin movimientos cuentan 0; con menos de 6 meses de historia se divide entre
+los meses desde el del primer movimiento (mínimo 1); sin movimientos previos al mes visto,
+`average = null` y `months = 0`. No incluye transferencias. Regla completa en `BUSINESS_RULES.md` (Dashboard).
 
 ## Notificaciones (Fase 13 §13.5)
 

@@ -509,6 +509,19 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   `expense_currencies` (monedas con gasto en el mes, sobre todas las cuentas) existen para que
   el frontend navegue el mes y ofrezca el selector de moneda sin recalcular nada; ninguno de
   los dos está restringido a las cuentas destacadas.
+- **Promedio mensual por categoría** (`GET /dashboard/category-monthly-average`, Fase 42, D42-1):
+  promedio de una categoría en los hasta **6 meses calendario completos anteriores** al mes (en la
+  zona del usuario) que contiene `period_start`; ese mes y los posteriores nunca entran. Misma
+  moneda y cuenta que el gráfico, y misma medida que la rebanada de `category-distribution`
+  (`type` o `neto` = gasto − ingreso, sumado sobre la ventana). Los meses sin movimientos cuentan
+  0. El divisor es 6 si el primer movimiento de la categoría (mismos filtros) es de la ventana o
+  anterior a ella; si es posterior al inicio de la ventana, los meses calendario desde el de ese
+  primer movimiento (inclusive) hasta el último de la ventana, mínimo 1. Sin movimientos antes del
+  mes visto: `average = null`, `months = 0` (el frontend muestra «—», no 0). `Decimal`, calculado en
+  el backend; las transferencias no son `Transaction`, así que no entran. `404` si la categoría no
+  es del usuario ni del sistema o la cuenta es ajena.
+- Cada bucket de `cashflow-series` trae `net = income − expense` (Fase 42, D42-2), calculado en el
+  backend para que el frontend no reste.
 
 ## Notificaciones (Fase 13 §13.5 / Fase 14 §14.7)
 
