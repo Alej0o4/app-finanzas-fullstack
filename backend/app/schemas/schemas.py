@@ -35,6 +35,7 @@ from app.schemas.dashboard import (
     CashflowData,
     CashflowSeries,
     CategoryDistributionData,
+    CategoryMonthlyAverage,
     DashboardSummary,
 )
 from app.schemas.funds import (
@@ -122,6 +123,7 @@ __all__ = [
     "CategoryBase",
     "CategoryCreate",
     "CategoryDistributionData",
+    "CategoryMonthlyAverage",
     "CategoryResponse",
     "CategoryType",
     "CdtCreate",

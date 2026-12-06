@@ -1,17 +1,26 @@
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import case, func
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.budget_alerts import spent_por_categoria_y_moneda
 from app.core.budget_recurrence import ensure_recurring_budgets_for_period
 from app.core.database import get_db
-from app.core.exceptions import InternalServerError, NotFoundError
-from app.core.periods import RANGO_DESC, dia_local, rango_mes, resolver_mes, resolver_rango
+from app.core.exceptions import CategoryNotFoundError, InternalServerError, NotFoundError
+from app.core.periods import (
+    RANGO_DESC,
+    dia_local,
+    primer_dia_del_mes,
+    rango_dias,
+    rango_mes,
+    resolver_mes,
+    resolver_rango,
+    sumar_meses,
+)
 from app.core.security import get_current_user
 from app.core.timezones import get_zoneinfo
 from app.models import models
@@ -376,7 +385,12 @@ def obtener_serie_flujo_caja(
         )
 
         buckets = [
-            {"date_label": r.date_label, "income": r.income or Decimal("0.00"), "expense": r.expense or Decimal("0.00")}
+            {
+                "date_label": r.date_label,
+                "income": r.income or Decimal("0.00"),
+                "expense": r.expense or Decimal("0.00"),
+                "net": (r.income or Decimal("0.00")) - (r.expense or Decimal("0.00")),
+            }
             for r in rows
         ]
 
@@ -489,3 +503,84 @@ def obtener_distribucion_categorias(
     return [
         {"category_id": r.category_id, "category_name": r.name, "category_icon": r.icon, "total": r.total} for r in rows
     ]
+
+
+MESES_VENTANA_PROMEDIO = 6
+
+
+@router.get("/category-monthly-average", response_model=schemas.CategoryMonthlyAverage)
+def obtener_promedio_mensual_categoria(
+    category_id: int = Query(...),
+    period_start: str = Query(
+        ...,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="Día `YYYY-MM-DD` (zona del usuario) del inicio del período visto",
+    ),
+    type: str = Query("expense", pattern="^(income|expense)$", description="Filtrar por tipo de transacción"),
+    neto: bool = Query(False, description="Si es True, mide gasto neto (expense - income), como category-distribution"),
+    currency: str | None = Query(None, description="Moneda a filtrar; por defecto la preferida del usuario"),
+    account_id: int | None = Query(None, description="Filtra a las transacciones de una sola cuenta"),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Fase 42 (D42-1): promedio mensual de una categoría en los hasta 6 meses calendario
+    completos anteriores al mes que contiene `period_start` (ese mes no entra)."""
+    categoria = (
+        db.query(models.Category)
+        .filter(
+            models.Category.id == category_id,
+            or_(models.Category.user_id.is_(None), models.Category.user_id == current_user.id),
+        )
+        .first()
+    )
+    if not categoria:
+        raise CategoryNotFoundError()
+    if account_id is not None:
+        cuenta = (
+            db.query(models.Account)
+            .filter(models.Account.id == account_id, models.Account.user_id == current_user.id)
+            .first()
+        )
+        if not cuenta:
+            raise NotFoundError("La cuenta no existe o no tienes permisos.")
+
+    filtro_moneda = currency or current_user.preferred_currency or "COP"
+    tz = get_zoneinfo(current_user.timezone)
+    # `resolver_rango` valida el día (422 de dominio) y lo ancla a la zona del usuario.
+    inicio_visto, _ = resolver_rango(period_start, None, tz)
+    mes_visto = primer_dia_del_mes(dia_local(inicio_visto, tz))
+    inicio_ventana_dia = sumar_meses(mes_visto, -MESES_VENTANA_PROMEDIO)
+    ventana_ini, ventana_fin = rango_dias(inicio_ventana_dia, mes_visto - timedelta(days=1), tz)
+
+    filtros = [
+        models.Transaction.user_id == current_user.id,
+        models.Transaction.currency == filtro_moneda,
+        models.Transaction.category_id == category_id,
+        models.Transaction.date < ventana_fin,
+    ]
+    if account_id is not None:
+        filtros.append(models.Transaction.account_id == account_id)
+    if not neto:
+        filtros.append(models.Transaction.type == type)
+
+    primero = db.query(func.min(models.Transaction.date)).filter(*filtros).scalar()
+    if primero is None:
+        return {"category_id": category_id, "average": None, "months": 0}
+
+    primer_mes = primer_dia_del_mes(dia_local(primero, tz))
+    if primer_mes <= inicio_ventana_dia:
+        meses = MESES_VENTANA_PROMEDIO
+    else:
+        meses = max(1, (mes_visto.year - primer_mes.year) * 12 + mes_visto.month - primer_mes.month)
+
+    if neto:
+        valor = case(
+            (models.Transaction.type == "expense", models.Transaction.amount),
+            else_=-models.Transaction.amount,
+        )
+    else:
+        valor = models.Transaction.amount
+    suma = db.query(func.sum(valor)).filter(*filtros, models.Transaction.date >= ventana_ini).scalar() or Decimal(
+        "0.00"
+    )
+    return {"category_id": category_id, "average": Decimal(suma) / meses, "months": meses}
