@@ -84,7 +84,7 @@ comprometido pero no gastado, una capa de asignación sobre las cuentas (no una 
 lo comprometido en sobres**. El flujo sigue siendo la cifra principal del dashboard hasta que un
 `/grilling` decida otra cosa. Orden acordado (numeración tentativa): **Fase 35** sobres +
 disponible real, **36** gasto contra sobre, **37** recurrentes + calendario de cargos anuales (era
-la 35), **38** CDT, **39** transferencias entre cuentas, **40** dashboard navegable y detalle de categoría, **41** "págate primero", **42** cierre de mes con puntaje. Regla ya decidida:
+la 35), **38** CDT, **39** transferencias entre cuentas, **40** dashboard navegable y detalle de categoría, **41** `AmountInput` (montos legibles), **42** panel de detalle de Analítica, **43** "págate primero", **44** cierre de mes con puntaje (41 y 42 son molestias de uso diario insertadas el 2026-12-05; "págate primero" y el cierre de mes se corrieron a 43/44). Regla ya decidida:
 el **fondo de emergencia solo cuenta dinero líquido** y el CDT es un módulo aparte, nunca parte del
 fondo. **Las Fases 35 a 40 (2026-10-17/24) están implementadas** y lo demás no; cada feature con su justificación, el diseño base y las
 decisiones abiertas están en [docs/VISION_FINANZAS_RESPONSABLES.md](docs/VISION_FINANZAS_RESPONSABLES.md)
@@ -229,11 +229,14 @@ cd backend && ruff check .    && ruff format .    # backend
 cd frontend && pnpm lint      && pnpm format       # frontend (eslint + prettier)
 ```
 
-No hay comando de typecheck configurado — todavía no existe en este repo. El `pre-commit`
+No hay comando de typecheck configurado — todavía no existe en este repo (`pnpm build` lo hace de paso). El `pre-commit`
 versionado (`scripts/git-hooks/pre-commit`, se activa con `scripts/setup-agent-harness.sh`)
 corre ruff/eslint/prettier sobre lo que está en stage.
 
 ### Tests
+
+Frontend (Fase 41): `cd frontend && pnpm test` corre `vitest` solo sobre funciones puras de `lib/**/*.test.ts`
+(entorno `node`, sin tests de componentes ni React Testing Library).
 
 ```sh
 cd backend && pytest          # suite completa (Postgres 16 desechable vía testcontainers — requiere Docker)

@@ -764,7 +764,8 @@ Deuda nueva de la Fase 39 (2026-10-24):
 ## 🔵 Solo si el proyecto crece
 
 - [ ] CI/CD (lint + test + build en cada cambio).
-- [ ] Tests de frontend (Vitest + React Testing Library).
+- [ ] Tests de componentes de frontend (React Testing Library). Vitest ya existe desde la Fase 41 (2026-12-05) pero solo
+  para funciones puras de `lib/`.
 - [ ] Paralelizar la suite del backend (`pytest-xdist`) — no instalado y bloqueado, no es falta de
   ganas: `ALTER DATABASE … SET timezone` de los dos tests de timezone es **a nivel de base** y no
   se aísla ni con esquemas por worker, el teardown del seam de sesiones reales hace `TRUNCATE` de

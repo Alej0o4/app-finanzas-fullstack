@@ -154,6 +154,25 @@ Reglas:
 - Para estados binarios de preferencias (p. ej. `weekly_summary_enabled`), no para acción destructiva.
 - Mientras una mutación persiste el cambio, pasar `disabled` para evitar toggles encadenados; si la mutación falla, revertir al valor confirmado por el servidor y mostrar error.
 
+### `components/ui/AmountInput.tsx` (Fase 41)
+
+Campo de dinero: **todo monto, límite, saldo, meta o tasa de cambio usa este componente** en lugar
+de `<Input type="number">`. Envuelve a `Input` (hereda `label`, `error`, `className` y `ref`, que los
+formularios usan para el foco automático al error) y muestra el texto con miles es-CO
+(`15.000.000`, `1.234,50`) mientras se escribe.
+
+- **Contrato:** `value` y `onChange(clean)` manejan el valor **limpio** (`"15000000"`, `"1234.50"`,
+  `""`; nunca `"12."`). El estado del formulario, `Number(...)` al enviar y `validateAmountText`
+  quedan iguales: se valida siempre el valor limpio.
+- `currency?` (`COP`/`USD`/`EUR`) muestra el código como prefijo dentro del campo (prop `prefixText`
+  de `Input`); pasarlo donde el formulario ya conoce la cuenta o la moneda.
+- Al **teclear**, `.` y `,` son siempre el decimal (el segundo se ignora); al **pegar** rige la
+  heurística de `interpretPasted` (`1.500` y `1,500` son miles; `1.500,25` y `1,500.25` decimal).
+  Tope: 12 enteros y 2 decimales. Sin `min`/`max`/`step`.
+- Si `value` cambia desde afuera (abrir editar, resetear), el texto visible se resincroniza.
+- La lógica pura vive en `lib/amountFormat.ts` y se prueba con `pnpm test` (vitest).
+- No migran: porcentajes (Tasa E.A. del CDT) ni conteos (meses del sobre); siguen con `type="number"`.
+
 ### `components/ui/SegmentedControl.tsx`
 
 Responsabilidad:

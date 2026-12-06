@@ -36,9 +36,14 @@ Run all of these from the repo root. Report failures grouped by suite; don't sto
    cd frontend && pnpm format:check
    ```
 
+5. **Frontend unit tests** (vitest, only pure `lib/` functions — Fase 41):
+   ```sh
+   cd frontend && pnpm test
+   ```
+
 ## Notes
 
-- There is no frontend test suite yet (Vitest + React Testing Library is backlog, see `docs/TODO.md`) and no `tsc` typecheck script configured — don't invent one, just note the gap if relevant.
+- The frontend suite is vitest on pure `lib/` functions only (no component tests / React Testing Library, see `docs/TODO.md`); there is no `tsc` typecheck script — `pnpm build` typechecks, but don't invent a separate one.
 - With Docker down the backend suite aborts with exit code 2 (it never falls back to SQLite silently) — report that, don't route around it.
 - If `ruff format --check` or `pnpm format:check` fail, offer to run the writing variant (`ruff format .` / `pnpm format`) rather than hand-fixing formatting.
 - A failing test is not automatically a regression to fix silently — report what failed and let the user decide, unless they've asked you to fix as you go.

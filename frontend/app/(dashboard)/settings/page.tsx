@@ -8,6 +8,7 @@ import { Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
 import Switch from '@/components/ui/Switch';
 import Skeleton from '@/components/ui/Skeleton';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import ModalShell from '@/components/ui/ModalShell';
 import EmptyState from '@/components/ui/EmptyState';
@@ -359,15 +360,11 @@ export default function SettingsPage() {
           </p>
         </div>
         <form onSubmit={handleIncomeSubmit} className="flex items-end gap-3" noValidate>
-          <Input
+          <AmountInput
             ref={incomeRef}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
             label="Monto mensual aproximado"
             value={incomeValue}
-            onChange={(e) => setIncomeValue(e.target.value)}
+            onChange={setIncomeValue}
             error={incomeError ?? undefined}
             className="bg-background"
           />
