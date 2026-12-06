@@ -14,6 +14,7 @@ import { validateAmountText } from '@/lib/validateAmount';
 import { getVisibleCategories } from '@/lib/categoryVisibility';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
@@ -196,12 +197,12 @@ export default function TransactionModal({
           </button>
         </div>
 
-        <Input
+        <AmountInput
           ref={amountRef}
           label="Valor"
-          type="number"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          currency={accounts?.find((a) => String(a.id) === accountId)?.currency}
+          onChange={setAmount}
           error={fieldErrors.amount}
           className="bg-background"
           placeholder="0"

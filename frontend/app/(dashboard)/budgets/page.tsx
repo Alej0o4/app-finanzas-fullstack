@@ -15,6 +15,7 @@ import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
 import Skeleton from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Label from '@/components/ui/Label';
@@ -387,13 +388,13 @@ export default function BudgetsPage() {
             ))}
           </Select>
 
-          <Input
+          <AmountInput
             ref={amountRef}
             label="Monto Máximo"
-            type="number"
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            currency={currency}
+            onChange={setAmount}
             error={fieldErrors.amount}
             className="bg-background"
             placeholder="0"

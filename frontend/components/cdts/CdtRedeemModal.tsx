@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import Select from '@/components/ui/Select';
@@ -80,14 +81,11 @@ export default function CdtRedeemModal({ cdt, onClose }: CdtRedeemModalProps) {
         />
 
         <div>
-          <Input
+          <AmountInput
             label={`Monto recibido (${cdt.currency}), opcional`}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
             value={finalAmount}
-            onChange={(e) => setFinalAmount(e.target.value)}
+            currency={cdt.currency}
+            onChange={setFinalAmount}
             error={errors.amount}
             placeholder="Se calcula a la fecha de redención"
             className="bg-background"

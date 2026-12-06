@@ -24,7 +24,7 @@ import SummaryCard from '@/components/ui/SummaryCard';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
-import Input from '@/components/ui/Input';
+import AmountInput from '@/components/ui/AmountInput';
 import Skeleton from '@/components/ui/Skeleton';
 import { useMonthParam } from '@/hooks/useMonthParam';
 import { queryKeys } from '@/lib/queryKeys';
@@ -280,16 +280,12 @@ function DashboardScreen() {
             ¿Cuánto esperas ganar al mes? Es solo una referencia.
           </p>
           <div className="flex items-center gap-2">
-            <Input
+            <AmountInput
               ref={monthlyIncomeRef}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
               aria-label="Ingreso mensual"
               placeholder={`Ej. 3000000 (${preferredCurrency})`}
               value={monthlyIncomeInput}
-              onChange={(e) => setMonthlyIncomeInput(e.target.value)}
+              onChange={setMonthlyIncomeInput}
               error={monthlyIncomeError ?? undefined}
               className="bg-background"
             />

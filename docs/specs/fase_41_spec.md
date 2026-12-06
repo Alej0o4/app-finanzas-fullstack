@@ -2,13 +2,12 @@
 
 **Estado:** especificada el 2026-12-05 a partir del `/grilling` de
 `.scratch/montos-y-detalle-analitica/grilling.md` (decisiones D-A1 a D-A6 y D-E1, tomadas por el
-dueño). Marcadores `[NEEDS CLARIFICATION]` abiertos: **1** (D41-8, herramienta de tests).
+dueño). Marcadores `[NEEDS CLARIFICATION]` abiertos: ninguno (D41-8 resuelto el 2026-12-05).
 Es la primera de dos fases independientes; la segunda es la Fase 42 (panel de detalle de Analítica).
 
 **Numeración:** esta fase toma el 41 y la siguiente el 42. «Págate primero» (era 41) y «Cierre de mes
 con puntaje» (era 42) se corren a **43** y **44**. Es la opción (a) del grilling, la recomendada: son
-molestias de uso diario y más chicas que lo planeado. *Supuesto del agente, sin confirmar con el
-dueño* — si prefiere (b) (usar 43/44 y no tocar lo planeado), basta renombrar esta spec y la de la
+molestias de uso diario y más chicas que lo planeado. *Confirmada por el dueño el 2026-12-05* — si prefiere (b) (usar 43/44 y no tocar lo planeado), basta renombrar esta spec y la de la
 Fase 42 y omitir el paso de docs de corrida de numeración.
 
 ## Problem Statement
@@ -96,13 +95,9 @@ se envía no cambia: el formulario sigue recibiendo el valor limpio (`"15000000"
   móvil), `autoComplete="off"`, placeholder y `aria-*` como hoy. Se eliminan `min`/`step`/`max` de
   los `type="number"` (la validación la hace `validateAmountText`). No se aceptan signos (hoy ningún
   campo permite negativos: todos validan > 0 o ≥ 0).
-- **D41-8 · Herramienta de tests del frontend.**
-  [NEEDS CLARIFICATION: el frontend **no tiene runner de tests** (`package.json` solo tiene `dev`,
-  `build`, `lint`, `format`). Las funciones puras del campo (formateo, parseo, pegado, cursor) son
-  justo el riesgo principal y se prueban mejor en unitario. Opciones: (a) agregar **`vitest`** como
-  devDependency solo para `lib/` puro, sin tests de componentes (recomendado); (b) no agregar nada y
-  verificar solo a mano con una checklist.] Hasta que el dueño responda, el paso 2 de la ejecución
-  queda bloqueado.
+- **D41-8 · Herramienta de tests del frontend** (resuelta con el dueño, 2026-12-05). Se agrega
+  **`vitest`** como devDependency, solo para funciones puras de `lib/` (entorno `node`, sin tests de
+  componentes) y un script `test` en `frontend/package.json`.
 - **D41-9 · Módulo de lógica pura.** El formateo/parseo vive en un módulo de `lib/` (p. ej.
   `lib/amountFormat.ts`) separado del componente: `formatAmountText` (limpio → visible),
   `parseAmountInput` (visible o pegado → limpio, con tope de dígitos) y el mapeo del cursor. El
@@ -159,7 +154,7 @@ se envía no cambia: el formulario sigue recibiendo el valor limpio (`"15000000"
 
 Las tomadas en el `/grilling` del 2026-12-05: D-A1 → D41-3; D-A2 → D41-3; D-A3 → D41-6; D-A4 → D41-6;
 D-A5 → D41-1/D41-10; D-A6 → D41-2; D-E1 → numeración 41/42 y orden «primero `AmountInput`».
-Resueltas por el agente al redactar (a confirmar con el dueño en `/analyze-spec`): validación siempre
+Confirmadas el 2026-12-05: vitest (D41-8) y numeración 41/42. Resueltas por el agente al redactar (a confirmar con el dueño en `/analyze-spec`): validación siempre
 sobre el valor limpio sin migrar `validateAmountText` (D41-2), heurística de pegado (D41-4), la tasa de
 cambio de transferencia sí migra y la tasa E.A./meses no (D41-10), numeración (arriba).
 
@@ -187,3 +182,16 @@ cambio de transferencia sí migra y la tasa E.A./meses no (D41-10), numeración 
    D41-12, numeración. Depende de: 3
 9. [verif] `/run-tests` (+ `pnpm build`) y recorrido manual de los 19 campos en el stack de dev — todas
    las decisiones. Depende de: 4, 5, 6, 7, 8
+
+## Desviaciones registradas al cerrar (2026-12-05)
+
+- **Quitado `max={balance}`** del campo «Retirar» de `FundMovementModal` (D41-7: sin `max`). El tope sigue en
+  `handleSubmit`, que ya comparaba `Number(amount) > balance` con su mensaje.
+- **Tasa de cambio de transferencia**: antes `step="any"`; ahora `AmountInput` tiene la prop `maxDecimals` (por defecto 2) y
+  la tasa usa 6, igual que su validación y el backend (`decimal_places=6`). Sin prefijo de moneda (la etiqueta ya la dice).
+- **Etiqueta y prefijo repiten la moneda** («Monto (COP)» y el prefijo `COP`): no se tocaron los textos de las etiquetas.
+- **Pegado y tecleo sobre una selección** (hallazgo del `/code-review`): el pegado ya no se detecta por la diferencia de
+  longitud; `AmountInput` tiene `onPaste` y `applyAmountPaste` usa la selección real, y un `.` tecleado sobre una selección
+  cuenta como decimal.
+- **Lockfile**: `pnpm-lock.yaml` se regeneró desde el de `main` con pnpm 10 y `minimumReleaseAge` para que agregar vitest
+  no reescriba el formato ni resuelva `tinyexec@1.5.0` (publicada el mismo día).

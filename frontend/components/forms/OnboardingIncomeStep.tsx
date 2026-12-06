@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import Input from '@/components/ui/Input';
+import AmountInput from '@/components/ui/AmountInput';
 import Button from '@/components/ui/Button';
 import { useSetMonthlyIncome } from '@/lib/hooks/useSetMonthlyIncome';
 import { useAccounts } from '@/lib/hooks/useAccounts';
@@ -135,16 +135,12 @@ export default function OnboardingIncomeStep({
         Es solo una referencia que se muestra junto a los ingresos del mes. Puedes cambiarlo
         después.
       </p>
-      <Input
+      <AmountInput
         ref={amountRef}
-        type="number"
-        inputMode="decimal"
         autoFocus
-        min={0}
-        step="0.01"
         aria-label="Ingreso mensual aproximado"
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={setValue}
         error={amountError ?? undefined}
         className="bg-background"
         placeholder={PLACEHOLDER_BY_CURRENCY[currency] ?? 'Ej. 3000000'}

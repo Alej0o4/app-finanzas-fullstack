@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { KIND_LABELS } from '@/components/funds/fundPresentation';
@@ -236,14 +237,11 @@ export default function FundFormModal({ fund, accounts, onClose, onCreated }: Fu
             className="bg-background"
           />
         ) : (
-          <Input
+          <AmountInput
             label="Meta"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
             value={targetAmount}
-            onChange={(e) => setTargetAmount(e.target.value)}
+            currency={currency}
+            onChange={setTargetAmount}
             error={errors.amount}
             className="bg-background"
           />

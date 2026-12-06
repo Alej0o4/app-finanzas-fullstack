@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
@@ -165,13 +166,13 @@ export default function EditTransactionModal({
           </button>
         </div>
 
-        <Input
+        <AmountInput
           ref={editAmountRef}
           label="Valor"
-          type="number"
           required
           value={editAmount}
-          onChange={(e) => setEditAmount(e.target.value)}
+          currency={accounts?.find((a) => String(a.id) === editAccountId)?.currency}
+          onChange={setEditAmount}
           error={editErrors.amount}
           className="bg-background"
         />

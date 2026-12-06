@@ -108,6 +108,7 @@ Uso recomendado:
 - Feedback inmediato en botones y acciones destructivas.
 - Formularios con labels pequeños, uppercased y espaciado claro.
 - Acciones destructivas siempre deben ser explícitas.
+- **Todo campo de dinero usa `AmountInput`** (`components/ui/AmountInput.tsx`), nunca `<Input type="number">`: muestra miles mientras se escribe y entrega el valor limpio. Los porcentajes y conteos no son dinero y siguen como `type="number"`.
 
 ## Reglas para pantallas de negocio
 

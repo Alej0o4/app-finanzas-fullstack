@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { useAccounts } from '@/lib/hooks/useAccounts';
@@ -179,14 +180,11 @@ export default function CdtFormModal({ cdt, onClose }: CdtFormModalProps) {
           </p>
         )}
 
-        <Input
+        <AmountInput
           label={`Capital (${currency})`}
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step="0.01"
           value={principal}
-          onChange={(e) => setPrincipal(e.target.value)}
+          currency={currency}
+          onChange={setPrincipal}
           error={errors.principal}
           className="bg-background"
         />
