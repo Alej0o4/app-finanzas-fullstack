@@ -308,6 +308,23 @@ dicen "Fase 35 (recurrentes)" son históricos y no se reescriben.
       hechos del código, mockup y puntos abiertos (numeración de fase: choca con 41/42 tentativas)
       en `.scratch/montos-y-detalle-analitica/grilling.md`. Siguiente paso: `/to-spec`.
 
+- [ ] **Ajustes de uso diario: dona, flujo de caja y presupuestos** *(`/grilling` cerrado 2026-12-17; spec
+      en `docs/specs/fase_43_spec.md`, pendiente `/analyze-spec` antes de implementar)* — cuatro
+      molestias halladas al probar la app, agrupadas en una sola etapa con el workflow completo.
+      **Fase 43**; al cerrarla, "págate primero" pasa a la 44 y el cierre de mes a la 45 (mismo
+      movimiento que hicieron las Fases 41/42; las menciones se renumeran al cerrar, no antes).
+      Solo frontend, sin migración.
+      1. **Recordar la configuración de la dona y del flujo de caja** (`type`, `neto`, `reference`,
+         `series`) en `localStorage`, por dispositivo; la URL explícita gana y lo guardado rellena lo
+         que falte al entrar.
+      2. **Presupuestos: solo categorías activas** (no ocultas), conservando la actual al editar.
+      3. **Tarjeta de presupuesto → detalle de la categoría** (mes visible y moneda del presupuesto),
+         con editar/borrar visibles en pantallas táctiles.
+      4. **Dona con referencia "ingreso total" y porcentajes > 100 %: no es un bug y no se cambia.**
+         El porcentaje es correcto (la dona reparte el anillo por proporción entre categorías y la
+         referencia solo cambia el denominador de la etiqueta); decisión del dueño 2026-12-17: dejarla
+         tal cual, sin aviso ni porción "Sin gastar".
+
 Ver también `docs/TODO.md` para deuda técnica y bugs confirmados no ligados a una fase específica.
 
 ---
