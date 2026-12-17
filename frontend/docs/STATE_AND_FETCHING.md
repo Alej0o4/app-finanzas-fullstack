@@ -368,6 +368,14 @@ usar `useQueryParamState` (ver sección de hooks). Ejemplos actuales de `useStat
 - edición inline en detalles por cuenta y categoría
 - `hiddenCategories` en analytics (decisión explícita: no es estado compartible)
 
+### Excepción acotada: preferencias de los gráficos de Analítica (Fase 43)
+
+La URL sigue siendo la fuente de verdad de la vista. Única excepción: `lib/chartPrefs.ts` guarda en
+`localStorage` (clave `oikos:analytics-chart-prefs:v1`) los ajustes `type`, `neto`, `reference` y
+`series` de la dona y el flujo, y los aplica **solo si la URL no trae esa clave** al entrar (y no si
+trae `detalle`). Cada cambio hecho desde la UI actualiza la preferencia; el período, la cuenta, la
+moneda y las categorías ocultas no se recuerdan. El almacenamiento es opcional: si falla, se ignora.
+
 ## Estado global de UI
 
 ### Zustand

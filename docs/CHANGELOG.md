@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 43: ajustes de uso diario — dona, flujo de caja y presupuestos (2026-12-17)
+
+Solo frontend, sin migración ni cambios de API. Spec `docs/specs/fase_43_spec.md`; decisiones D43-1 a D43-12 del `/grilling` del dueño.
+
+- **Preferencias de los gráficos:** `lib/chartPrefs.ts` (puro, con tests de vitest) guarda en `localStorage` `type`, `neto`, `reference` y `series`; la URL explícita gana, lo guardado rellena lo que falte al montar Analítica (una sola vez, no si la URL trae `detalle`) y cada cambio desde la UI actualiza la preferencia. Sin almacenamiento o con datos corruptos Analítica se comporta como antes.
+- **Presupuestos:** el selector del modal omite categorías ocultas (conserva la actual al editar) y la tarjeta entera lleva a `/categories/[id]` con el mes visible y la moneda del presupuesto; editar/borrar siguen aparte y visibles en móvil.
+- **Dona con referencia "ingreso total" y > 100 %:** revisada, **no es un bug** y no se cambia (el anillo se reparte por proporción; la referencia solo cambia el porcentaje).
+- **Renumeración:** "págate primero" pasa a la Fase 44 y el cierre de mes a la 45.
+- **Pendiente:** recorrido manual en el stack dev aislado (lista en "Testing Decisions" de la spec) y `/code-review`.
+
+---
+
 ## Fase 42: panel de detalle de Analítica (2026-12-05)
 
 Frontend y un endpoint nuevo de backend, sin migración ni cambio de modelos. Spec `docs/specs/fase_42_spec.md`; decisiones D-B1 a D-B15 del `/grilling` del dueño y D42-1 a D42-6 propuestas por el agente (a revisar por el dueño). Tocar una rebanada de la dona o una barra del flujo de caja abre un panel de detalle sobre la misma pantalla (drawer ≥768 px, bottom sheet en móvil) en vez de navegar a otra página: encabezado, tres cifras y los movimientos con los mismos filtros del gráfico. El estado vive en `?detalle=cat:<id>|bucket:<día|mes>`.

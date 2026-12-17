@@ -246,7 +246,7 @@ Tabla nueva `recurring_rules` (migración `a9c3d6e1f845`), servicio `app/service
   push de pendientes, guardar sugerencias descartadas y el pronóstico de caja 30/60/90 días.
 
 La **Fase 38 (CDT)** se completó el 2026-10-18 y la **Fase 39 (transferencias, QA-030, y CDT vinculado a cuentas)**
-el 2026-10-24. La **Fase 40 (dashboard navegable)** se completó el mismo día. El 2026-12-05 se insertaron y completaron dos molestias de uso diario: **Fase 41** (`AmountInput`, montos legibles) y **Fase 42** (panel de detalle de Analítica); lo que sigue después es la 43 (págate primero).
+el 2026-10-24. La **Fase 40 (dashboard navegable)** se completó el mismo día. El 2026-12-05 se insertaron y completaron dos molestias de uso diario: **Fase 41** (`AmountInput`, montos legibles) y **Fase 42** (panel de detalle de Analítica); El 2026-12-17 se completó la **Fase 43** (ajustes de uso diario: dona/flujo recordados y presupuestos); lo que sigue después es la 44 (págate primero).
 
 ## Fase 37 (antes 35): ingresos y gastos recurrentes
 
@@ -308,11 +308,10 @@ dicen "Fase 35 (recurrentes)" son históricos y no se reescriben.
       hechos del código, mockup y puntos abiertos (numeración de fase: choca con 41/42 tentativas)
       en `.scratch/montos-y-detalle-analitica/grilling.md`. Siguiente paso: `/to-spec`.
 
-- [ ] **Ajustes de uso diario: dona, flujo de caja y presupuestos** *(`/grilling` cerrado 2026-12-17; spec
-      en `docs/specs/fase_43_spec.md`, pendiente `/analyze-spec` antes de implementar)* — cuatro
+- [x] **Ajustes de uso diario: dona, flujo de caja y presupuestos** *(resuelto 2026-12-17, Fase 43 — ver `docs/CHANGELOG.md`)* *(spec en `docs/specs/fase_43_spec.md`)* — cuatro
       molestias halladas al probar la app, agrupadas en una sola etapa con el workflow completo.
-      **Fase 43**; al cerrarla, "págate primero" pasa a la 44 y el cierre de mes a la 45 (mismo
-      movimiento que hicieron las Fases 41/42; las menciones se renumeran al cerrar, no antes).
+      **Fase 43**; "págate primero" pasó a la 44 y el cierre de mes a la 45 (mismo
+      movimiento que hicieron las Fases 41/42).
       Solo frontend, sin migración.
       1. **Recordar la configuración de la dona y del flujo de caja** (`type`, `neto`, `reference`,
          `series`) en `localStorage`, por dispositivo; la URL explícita gana y lo guardado rellena lo
@@ -344,8 +343,8 @@ abajo siguen el orden de `docs/VISION_FINANZAS_RESPONSABLES.md` §4.
 | ✅ Hecho | **Gasto contra sobre** | **Fase 36, completada 2026-10-17.** `fund_id` en transacciones; `planned_expense` como desglose; sin tocar `ledger.py`. Deuda: presupuestos no distinguen lo planeado (D8), ver `docs/TODO.md`. |
 | ✅ Hecho | **Automatización de ingresos/gastos recurrentes** + calendario de cargos anuales | **Fase 37, completada 2026-10-18** (decisiones D1–D20 revisadas y mantenidas por el dueño). Propone y el dueño confirma; calendario 12 meses; sugerencias de cargos anuales. Queda: sobres sugeridos desde el calendario, pagar con sobre, push de pendientes (ver `docs/TODO.md`). El pronóstico de caja 30/60/90 días ya tiene su base. |
 | ✅ Hecho | **CDT** (capital, tasa E.A., vencimiento, interés causado, aviso) | **Fase 38, completada 2026-10-18** (D1–D16 del agente, a revisar por el dueño). Módulo independiente; no se mezcla con el fondo de emergencia. Desde la **Fase 39 (2026-10-24)** el CDT puede vincularse a cuentas: constituir y redimir mueven saldos vía transferencias y la ganancia entra como ingreso "Rendimientos". |
-| Media | **Págate primero** (reparto a sobres al registrar un ingreso) y tasa de ahorro | **Fase 43** (era 41). Necesita sobres probados. |
-| Media | **Cierre de mes con puntaje de cumplimiento** | **Fase 44** (era 42). Necesita jobs mensuales por zona del usuario. |
+| Media | **Págate primero** (reparto a sobres al registrar un ingreso) y tasa de ahorro | **Fase 44** (era 41; la 43 se usó para los ajustes de uso diario). Necesita sobres probados. |
+| Media | **Cierre de mes con puntaje de cumplimiento** | **Fase 45** (era 42). Necesita jobs mensuales por zona del usuario. |
 | Media | **Simulador "¿me lo puedo permitir?"**, **clasificación necesidad/deseo/ahorro**, **pronóstico de caja 30/60/90 días** | Backlog del enfoque de finanzas responsables; se evalúan tras sobres y recurrentes. |
 | Media | **Filtro por categoría** (dashboard/Analítica) | Separado de la Fase 29 el 2026-09-26 — el dueño quiere revisarlo más a fondo antes de decidir alcance (¿una o varias categorías? ¿qué gráficos filtra? interacción con "ocultar categoría" de la dona). `GET /transactions/` ya soporta `category_id`; `category-distribution`/`cashflow-series` todavía no. |
 | Media | **Reembolsos como gasto negativo en toda la app** | Sale de la Q15 del grilling de la Fase 31. Hoy un ingreso en una categoría de gasto (p. ej. los amigos devuelven su parte del restaurante) solo se netea en la dona de Analítica (`?neto=true`): la tarjeta del dashboard y los KPIs lo cuentan como ingreso, y los presupuestos y sus alertas cuentan el gasto completo. Tratarlo como gasto negativo toca 5–6 cálculos del backend y varios contratos — a definir en su propio `/grilling`. |

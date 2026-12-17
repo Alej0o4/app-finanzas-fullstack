@@ -38,6 +38,14 @@ import {
   validateDetalleParam,
   type DetalleTarget,
 } from '@/lib/analyticsDetail';
+import {
+  chartPrefsToApply,
+  getBrowserStorage,
+  normalizeChartPref,
+  readChartPrefs,
+  updateChartPrefs,
+  type ChartPrefs,
+} from '@/lib/chartPrefs';
 import AnalyticsSummary from '@/components/AnalyticsSummary';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -76,29 +84,26 @@ const validateRef = validateDateParam;
 // moneda preferida (ver `effectiveCurrency`), así que un link con `?currency=btl` no rompe la vista.
 const validateCurrency = (raw: string) => (/^[A-Z]{3}$/.test(raw) ? raw : '');
 
+// Fase 43 (D43-6): la whitelist de type/neto/reference/series vive en `lib/chartPrefs.ts` y la
+// comparten la URL y la preferencia guardada; estos validadores solo fijan el tipo de retorno.
 const validateSeriesMode = (raw: string): AnalyticsSeries =>
-  (['both', 'income', 'expense'] as const).includes(raw as AnalyticsSeries)
-    ? (raw as AnalyticsSeries)
-    : 'both';
+  normalizeChartPref('series', raw) as AnalyticsSeries;
 
 const validateCategoryType = (raw: string): CategoryType =>
-  (['expense', 'income'] as const).includes(raw as CategoryType)
-    ? (raw as CategoryType)
-    : 'expense';
+  normalizeChartPref('type', raw) as CategoryType;
 
 // Fase 19 §19.3: whitelist del denominador de porcentaje del donut (mismo criterio de
 // Fase 13 §13.6 que validateCategoryType). 'expense-total' = % de mis gastos (comportamiento
 // original); 'income-total' = % de mi ingreso total del período (Decisión 19.3.1/19.3.4).
 const validateReferenceMode = (raw: string): ReferenceMode =>
-  (['expense-total', 'income-total'] as const).includes(raw as ReferenceMode)
-    ? (raw as ReferenceMode)
-    : 'expense-total';
+  normalizeChartPref('reference', raw) as ReferenceMode;
 
 // Fase 42 (D42-6): `?detalle=cat:<id>` o `bucket:<YYYY-MM-DD|YYYY-MM>`. Un valor mal formado se
 // trata como ausente (`validateDetalleParam` devuelve ''); la URL no se reescribe.
 const validateDetalle = validateDetalleParam;
 
-const validateNeto = (raw: string): 'true' | 'false' => (raw === 'true' ? 'true' : 'false');
+const validateNeto = (raw: string): 'true' | 'false' =>
+  normalizeChartPref('neto', raw) as 'true' | 'false';
 
 // 'all' o un id numérico de cuenta como string; cualquier otro valor cae a 'all'.
 const validateAccountParam = (raw: string) => (raw === 'all' || /^\d+$/.test(raw) ? raw : 'all');
@@ -139,6 +144,20 @@ function AnalyticsPageContent() {
   // abrió ya no existe (D42-4).
   // Id de este montaje: el marcador de historial solo vale si lo lleva (ver closeDetalle).
   const [detalleSession] = useState(() => Math.random().toString(36).slice(2));
+  // Fase 43 (D43-3): al entrar, los ajustes de los gráficos que la URL no trae se rellenan con la
+  // preferencia guardada (la URL explícita gana; con `detalle` no se restaura nada). Una sola vez:
+  // el guard también cubre el doble efecto de React Strict Mode en desarrollo. Va en un único
+  // batch porque dos setters seguidos de `useQueryParamState` se pisarían.
+  const prefsRestoredRef = useRef(false);
+  useEffect(() => {
+    if (prefsRestoredRef.current) return;
+    prefsRestoredRef.current = true;
+    const updates = chartPrefsToApply(searchParams, readChartPrefs(getBrowserStorage()));
+    if (Object.keys(updates).length > 0) setAccountParams(updates);
+  }, [searchParams, setAccountParams]);
+  // D43-4: cada cambio hecho desde la UI se guarda aquí (no observando la URL), así elegir de
+  // nuevo el valor por defecto también queda recordado.
+  const saveChartPref = (patch: ChartPrefs) => updateChartPrefs(getBrowserStorage(), patch);
   const donutBoxRef = useRef<HTMLDivElement>(null);
   const cashflowBoxRef = useRef<HTMLDivElement>(null);
   // Fase de correcciones post-onboarding: antes analítica no tenía forma de elegir cuenta y
@@ -597,7 +616,10 @@ function AnalyticsPageContent() {
             isLoading={loadingTrends}
             isError={trendError}
             seriesMode={seriesMode}
-            onSeriesModeChange={setSeriesMode}
+            onSeriesModeChange={(mode) => {
+              saveChartPref({ series: mode });
+              setSeriesMode(mode);
+            }}
             periodType={dateRange.granularity}
             currency={effectiveCurrency}
             onBucketSelect={(dateLabel) => selectDetalle({ kind: 'bucket', label: dateLabel })}
@@ -611,17 +633,22 @@ function AnalyticsPageContent() {
             isFetching={fetchingCategories}
             isError={categoryError}
             categoryType={categoryType}
-            onCategoryTypeChange={(type) =>
-              setAccountParams({ type: type === 'expense' ? null : type, detalle: null })
-            }
+            onCategoryTypeChange={(type) => {
+              saveChartPref({ type });
+              setAccountParams({ type: type === 'expense' ? null : type, detalle: null });
+            }}
             netMode={netMode}
-            onNetModeChange={(net) =>
-              setAccountParams({ neto: net ? 'true' : null, detalle: null })
-            }
+            onNetModeChange={(net) => {
+              saveChartPref({ neto: net ? 'true' : 'false' });
+              setAccountParams({ neto: net ? 'true' : null, detalle: null });
+            }}
             hiddenCategories={hiddenCategories}
             onHiddenCategoriesChange={setHiddenCategories}
             referenceMode={referenceMode}
-            onReferenceModeChange={setReferenceMode}
+            onReferenceModeChange={(mode) => {
+              saveChartPref({ reference: mode });
+              setReferenceMode(mode);
+            }}
             totalIncomeForPeriod={totals.totalIncome}
             currency={effectiveCurrency}
             onCategorySelect={(categoryId) => selectDetalle({ kind: 'category', categoryId })}
