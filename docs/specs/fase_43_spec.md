@@ -83,7 +83,11 @@ Convención de IDs: **D43-n**.
   página, para evitar el problema de snapshots de `searchParams` ya documentado en el hook). Un
   valor guardado igual al valor por defecto no se escribe en la URL (regla existente de
   `useQueryParamState`). Se acepta un parpadeo: la primera petición puede salir con valores por
-  defecto antes de que se aplique lo guardado.
+  defecto antes de que se aplique lo guardado. **Excepción:** si la URL trae `detalle`, **no se
+  restaura nada**: un link con el panel abierto debe verse como se compartió (con una preferencia
+  de "ingresos" la categoría de un link de gastos no aparecería y el panel no abriría, sin aviso).
+  El efecto de restauración lleva un guard (`useRef`) para aplicarse **una sola vez**, también bajo
+  React Strict Mode en desarrollo, donde los efectos corren dos veces.
 - **D43-4 (Q3)** — La preferencia se **actualiza en cada cambio de ajuste desde la UI** (no en un
   efecto que observe la URL), de modo que elegir de nuevo el valor por defecto también queda
   guardado (historia 7) y que el efecto de restauración inicial no pueda pisar la preferencia con
@@ -98,7 +102,9 @@ Convención de IDs: **D43-n**.
 - **D43-6** — Los validadores de whitelist de `type`/`neto`/`reference`/`series` hoy viven dentro de
   la página de Analítica; se extraen al módulo de D43-5 (o se exportan desde donde ya vive su tipo)
   para que el valor guardado pase por **la misma whitelist** que la URL (historia 10). Sin cambio de
-  comportamiento de la URL.
+  comportamiento de la URL. Las listas permitidas se definen en `lib/` y los componentes
+  (`CategoryDonutChart`, `CashflowChart`) reutilizan sus tipos desde ahí o los importan con
+  `import type`; `lib/` no depende en runtime de `components/`.
 - **D43-7 (Q4)** — El selector de categoría del modal de presupuestos usa el helper compartido de
   visibilidad (`getVisibleCategories`) con tipo `expense`, `showAll` apagado y la categoría del
   presupuesto en edición como "actual". Efectos: al crear no aparecen ocultas; al editar se
@@ -112,16 +118,23 @@ Convención de IDs: **D43-n**.
 - **D43-9 (Q5)** — Si la categoría del presupuesto ya no existe en la lista ("Categoría eliminada"),
   la tarjeta **no** es enlace.
 - **D43-10 (Q5)** — Los botones de editar/borrar, hoy `opacity-0` hasta `hover`, quedan siempre
-  visibles en dispositivos sin hover (`@media (hover: none)`) y también al recibir foco de teclado
-  (`focus-within`). Sin cambio en escritorio con mouse.
+  visibles en móvil y también al recibir foco de teclado (`focus-within`). Se sigue el patrón que
+  ya usan `categories/page.tsx` y el detalle de categoría (`opacity-100 sm:opacity-0
+  sm:group-hover:opacity-100 sm:group-focus-within:opacity-100`), es decir, por ancho de pantalla y
+  no por `@media (hover: none)`, para no tener dos criterios para lo mismo. Sin cambio en escritorio
+  con mouse.
 - **D43-11 (Q6)** — **La dona no se modifica.** No se agrega aviso ni porción "Sin gastar", y no se
-  cambia el tipo de gráfico. El comportamiento queda documentado en esta spec y en
-  `frontend/docs/COMPONENTS_GUIDE.md` solo si ya hay una sección de la dona donde cabe una línea
-  (ver paso de docs).
+  cambia el tipo de gráfico. El comportamiento queda documentado en esta spec y con una línea en la
+  sección de `CategoryDonutChart` de `frontend/docs/COMPONENTS_GUIDE.md`: la referencia "Mi ingreso
+  total" solo cambia el denominador del porcentaje, el anillo siempre se reparte por proporción
+  entre las categorías visibles y los porcentajes pueden superar 100 %.
 - **D43-12 (Q7)** — Fase 43, solo frontend. Documentación de cierre: `docs/CHANGELOG.md`,
   `docs/ROADMAP.md` (tachar el pendiente abierto y renumerar págate primero → 44 y cierre de mes →
   45), `AGENTS.md` (la sección de "Las Fases 35 a 42…" y la mención de "Fase 43/44") y
-  `docs/VISION_FINANZAS_RESPONSABLES.md` (menciones de 43/44). Sin cambios en
+  `docs/VISION_FINANZAS_RESPONSABLES.md` (menciones de 43/44) y
+  `frontend/docs/STATE_AND_FETCHING.md` (nota: la URL sigue siendo la fuente de verdad de la vista;
+  la preferencia en `localStorage` solo rellena los ajustes de los gráficos que falten al entrar,
+  excepción acotada a la Fase 12 §12.1). Sin cambios en
   `backend/docs/API_REFERENCE.md` ni `frontend/docs/API_CONTRACT.md` (no cambia ningún contrato).
 
 ## Testing Decisions
@@ -133,7 +146,7 @@ Convención de IDs: **D43-n**.
   verifica a mano. *(Confirmar con el dueño que este es el seam esperado.)*
 - **Casos de la mezcla URL + preferencia**: URL vacía + preferencia completa → se aplican los cuatro
   no-default; URL con una clave presente → esa clave no se pisa y las demás sí; preferencia igual al
-  default → no se escribe nada; sin preferencia → no se escribe nada; valores guardados fuera de
+  default → no se escribe nada; sin preferencia → no se escribe nada; URL con `detalle` → no se escribe nada aunque haya preferencia; valores guardados fuera de
   whitelist → se descartan por clave sin afectar a las válidas; JSON corrupto / tipo inesperado →
   "sin preferencia"; almacenamiento que lanza → "sin preferencia" y la escritura no propaga el error.
 - **Casos de actualización**: cambiar un ajuste conserva los otros tres; elegir el valor por defecto
@@ -183,16 +196,18 @@ Convención de IDs: **D43-n**.
 3. [frontend] Cableado en la página de Analítica: efecto de restauración al montar (batch) y guardado
    en los cuatro puntos de cambio — D43-3, D43-4.
    Depende de: 1
-4. [frontend] [P] Modal de presupuestos con `getVisibleCategories` — D43-7.
-   Depende de: —  (toca `budgets/page.tsx`; no `[P]` con 5)
+4. [frontend] Modal de presupuestos con `getVisibleCategories` — D43-7.
+   Depende de: —  (toca `budgets/page.tsx`, igual que 5; puede correr en paralelo con 1–3, que tocan
+   otros archivos)
 5. [frontend] Tarjeta de presupuesto: enlace extendido, categoría eliminada sin enlace y botones
    visibles en táctil/foco — D43-8, D43-9, D43-10.
    Depende de: 4
 6. [verif] `/run-tests` (pytest, ruff, eslint, prettier, `pnpm test`) y prueba manual en dev aislado
    (lista de "Testing Decisions"); `/code-review`.
    Depende de: 2, 3, 5
-7. [docs] Nota de la dona (D43-11), `CHANGELOG.md`, `ROADMAP.md` (cerrar el pendiente y renumerar
-   43/44 → 44/45), `AGENTS.md`, `VISION_FINANZAS_RESPONSABLES.md`, `/analyze-spec` de cierre — D43-11,
+7. [docs] Línea de la dona en `COMPONENTS_GUIDE.md` (D43-11), nota de la excepción en
+   `STATE_AND_FETCHING.md`, `CHANGELOG.md`, `ROADMAP.md` (cerrar el pendiente y renumerar 43/44 →
+   44/45), `AGENTS.md`, `VISION_FINANZAS_RESPONSABLES.md`, `/analyze-spec` de cierre — D43-11,
    D43-12.
    Depende de: 6
 
@@ -207,3 +222,11 @@ Convención de IDs: **D43-n**.
 | Q5 | Tarjeta de presupuesto | Tarjeta entera clicable; categoría eliminada sin enlace; botones visibles en táctil (D43-8 a D43-10). |
 | Q6 | Dona con referencia al ingreso y > 100 % | **No cambiar**: funciona como se diseñó; solo documentar (D43-11). |
 | Q7 | Numeración y alcance | Fase 43, solo frontend, vitest de funciones puras; renumerar 44/45 al cerrar (D43-12). |
+
+## Ajustes del `/analyze-spec` (2026-12-17)
+
+Sin hallazgos CRÍTICO/ALTO. Incorporados antes de implementar: no restaurar si la URL trae `detalle`
+y guard de una sola ejecución (D43-3); tipos sin dependencia `lib/` → `components/` (D43-6); botones
+táctiles con el patrón existente por ancho de pantalla (D43-10); línea concreta en
+`COMPONENTS_GUIDE.md` (D43-11); nota de la excepción en `STATE_AND_FETCHING.md` (D43-12); caso de
+prueba de `detalle`; y se quitó el `[P]` ambiguo del paso 4.
