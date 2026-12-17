@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, PieChart, Edit2, Trash2, CalendarDays, Repeat } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,7 +22,14 @@ import Select from '@/components/ui/Select';
 import Label from '@/components/ui/Label';
 import PeriodNavigator from '@/components/PeriodNavigator';
 import { currentMonthInZone } from '@/lib/dates';
-import { compareMonth, formatMonthLabel, formatMonthParam, shiftMonth } from '@/lib/dateRanges';
+import {
+  categoryDetailHref,
+  compareMonth,
+  formatMonthLabel,
+  formatMonthParam,
+  shiftMonth,
+} from '@/lib/dateRanges';
+import { getVisibleCategories } from '@/lib/categoryVisibility';
 import type { CalendarMonth } from '@/lib/dateRanges';
 import { useTimezone } from '@/lib/hooks/useTimezone';
 import { useConfirmStore } from '@/store/useConfirmStore';
@@ -114,7 +122,16 @@ export default function BudgetsPage() {
   const { data: accounts } = useAccounts();
   const availableCurrencies = Array.from(new Set(accounts?.map((a) => a.currency) ?? []));
 
-  const expenseCategories = categories?.filter((c) => c.type === 'expense') || [];
+  // Fase 43 (D43-7): mismo criterio que el modal de transacciones — sin categorías ocultas
+  // ("oculta para mí", Fase 18). Al editar se conserva la categoría actual del presupuesto aunque
+  // ya esté oculta, para que el selector no arranque mostrando algo que no está entre las opciones.
+  // La lista de tarjetas no filtra por visibilidad: los presupuestos existentes siguen visibles.
+  const expenseCategories = getVisibleCategories(
+    categories,
+    'expense',
+    false,
+    editingBudget?.category_id
+  );
 
   const saveMutation = useMutation({
     mutationFn: async (budgetData: BudgetPayload) => {
@@ -278,7 +295,7 @@ export default function BudgetsPage() {
             return (
               <div
                 key={budget.id}
-                className="bg-surface border-border/70 hover:border-primary/30 group rounded-2xl border p-5 transition-colors"
+                className="bg-surface border-border/70 hover:border-primary/30 group relative rounded-2xl border p-5 transition-colors"
               >
                 <div className="mb-4 flex items-start justify-between">
                   <div className="flex items-center space-x-3">
@@ -287,7 +304,23 @@ export default function BudgetsPage() {
                     </div>
                     <div>
                       <h3 className="text-text font-medium">
-                        {category?.name || 'Categoría eliminada'}
+                        {category ? (
+                          // Fase 43 (D43-8): enlace extendido a toda la tarjeta (`after:inset-0`);
+                          // editar/borrar quedan por encima con `relative z-10`. La categoría
+                          // eliminada (D43-9) no es enlace.
+                          <Link
+                            href={categoryDetailHref(
+                              budget.category_id,
+                              selectedMonth,
+                              budget.currency
+                            )}
+                            className="focus-visible:after:ring-primary/60 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2"
+                          >
+                            {category.name}
+                          </Link>
+                        ) : (
+                          'Categoría eliminada'
+                        )}
                       </h3>
                       <p className="text-text-muted mt-0.5 flex items-center gap-1 text-xs">
                         <CalendarDays size={12} />
@@ -303,7 +336,7 @@ export default function BudgetsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="relative z-10 flex gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                     <button
                       onClick={() => openEditModal(budget)}
                       className="text-text-muted hover:text-primary p-1 transition-colors active:scale-95"
