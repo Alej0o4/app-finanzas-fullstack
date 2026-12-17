@@ -14,10 +14,11 @@
 Solo frontend, sin migración ni cambios de API. Spec `docs/specs/fase_43_spec.md`; decisiones D43-1 a D43-12 del `/grilling` del dueño.
 
 - **Preferencias de los gráficos:** `lib/chartPrefs.ts` (puro, con tests de vitest) guarda en `localStorage` `type`, `neto`, `reference` y `series`; la URL explícita gana, lo guardado rellena lo que falte al montar Analítica (una sola vez, no si la URL trae `detalle`) y cada cambio desde la UI actualiza la preferencia. Sin almacenamiento o con datos corruptos Analítica se comporta como antes.
-- **Presupuestos:** el selector del modal omite categorías ocultas (conserva la actual al editar) y la tarjeta entera lleva a `/categories/[id]` con el mes visible y la moneda del presupuesto; editar/borrar siguen aparte y visibles en móvil.
+- **Presupuestos:** el selector del modal omite categorías ocultas (conserva la actual al editar) y la tarjeta entera lleva a `/categories/[id]` con el mes visible y la moneda del presupuesto; editar/borrar siguen aparte y siempre visibles en dispositivos sin hover (`@media (hover: none)`).
 - **Dona con referencia "ingreso total" y > 100 %:** revisada, **no es un bug** y no se cambia (el anillo se reparte por proporción; la referencia solo cambia el porcentaje).
 - **Renumeración:** "págate primero" pasa a la Fase 44 y el cierre de mes a la 45.
-- **Pendiente:** recorrido manual en el stack dev aislado (lista en "Testing Decisions" de la spec) y `/code-review`.
+- **Revisión de código:** solo observaciones menores; se corrigió la visibilidad de editar/borrar en tablets sin hover y se documentó que un link no puede expresar "el valor por defecto" (la preferencia guardada lo rellena).
+- **Pendiente:** recorrido manual en el stack dev aislado (lista en "Testing Decisions" de la spec).
 
 ---
 

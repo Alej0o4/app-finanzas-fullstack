@@ -336,7 +336,7 @@ export default function BudgetsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="relative z-10 flex gap-2 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                  <div className="relative z-10 flex gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                     <button
                       onClick={() => openEditModal(budget)}
                       className="text-text-muted hover:text-primary p-1 transition-colors active:scale-95"

@@ -1,6 +1,6 @@
 # Fase 43 — Ajustes de uso diario: dona, flujo de caja y presupuestos
 
-**Estado**: spec redactada 2026-12-17 tras `/grilling` (Q1–Q7). Sin `[NEEDS CLARIFICATION]` abiertos.
+**Estado**: implementada 2026-12-17 (rama `worktree-ajustes-uso-dona-presupuestos`); pendiente el recorrido manual en el stack dev aislado. Spec redactada tras `/grilling` (Q1–Q7), sin `[NEEDS CLARIFICATION]` abiertos.
 **Numeración**: Fase 43. "Págate primero" pasa a la 44 y el cierre de mes a la 45 (mismo movimiento
 que hicieron las Fases 41/42); las menciones en `ROADMAP.md`, `AGENTS.md` y
 `VISION_FINANZAS_RESPONSABLES.md` se renumeran **al cerrar la fase**, no antes.
@@ -104,7 +104,11 @@ Convención de IDs: **D43-n**.
   para que el valor guardado pase por **la misma whitelist** que la URL (historia 10). Sin cambio de
   comportamiento de la URL. Las listas permitidas se definen en `lib/` y los componentes
   (`CategoryDonutChart`, `CashflowChart`) reutilizan sus tipos desde ahí o los importan con
-  `import type`; `lib/` no depende en runtime de `components/`.
+  `import type`; `lib/` no depende en runtime de `components/`. *Implementado con una desviación
+  (registrada tras el cierre):* los tipos `CategoryType`, `ReferenceMode` y `AnalyticsSeries` se
+  quedan en los componentes; en `lib/` solo viven las listas permitidas y `normalizeChartPref`, y
+  los validadores de la página castean su resultado. El objetivo (sin dependencia `lib/` →
+  `components/`) se cumple.
 - **D43-7 (Q4)** — El selector de categoría del modal de presupuestos usa el helper compartido de
   visibilidad (`getVisibleCategories`) con tipo `expense`, `showAll` apagado y la categoría del
   presupuesto en edición como "actual". Efectos: al crear no aparecen ocultas; al editar se
@@ -118,11 +122,11 @@ Convención de IDs: **D43-n**.
 - **D43-9 (Q5)** — Si la categoría del presupuesto ya no existe en la lista ("Categoría eliminada"),
   la tarjeta **no** es enlace.
 - **D43-10 (Q5)** — Los botones de editar/borrar, hoy `opacity-0` hasta `hover`, quedan siempre
-  visibles en móvil y también al recibir foco de teclado (`focus-within`). Se sigue el patrón que
-  ya usan `categories/page.tsx` y el detalle de categoría (`opacity-100 sm:opacity-0
-  sm:group-hover:opacity-100 sm:group-focus-within:opacity-100`), es decir, por ancho de pantalla y
-  no por `@media (hover: none)`, para no tener dos criterios para lo mismo. Sin cambio en escritorio
-  con mouse.
+  visibles en dispositivos sin hover (`@media (hover: none)`) y también al recibir foco de teclado
+  (`focus-within`). *Revisado tras el `/code-review`:* el `/analyze-spec` había propuesto seguir el
+  patrón por ancho de pantalla de `categories/page.tsx` (`sm:opacity-0`), pero en tablets de 640 px
+  o más sin hover (iPad) los botones quedaban ocultos y, con la tarjeta entera clicable, sin forma
+  de editar o borrar; por eso aquí se usa `hover: none`. Sin cambio en escritorio con mouse.
 - **D43-11 (Q6)** — **La dona no se modifica.** No se agrega aviso ni porción "Sin gastar", y no se
   cambia el tipo de gráfico. El comportamiento queda documentado en esta spec y con una línea en la
   sección de `CategoryDonutChart` de `frontend/docs/COMPONENTS_GUIDE.md`: la referencia "Mi ingreso
@@ -169,6 +173,9 @@ Convención de IDs: **D43-n**.
   sin porción "Sin gastar", sin otro gráfico.
 - Guardar preferencias en el servidor (`User`) o sincronizarlas entre dispositivos.
 - Recordar período, cuenta, moneda, rango personalizado o categorías ocultas desde la leyenda.
+- Poder expresar "el valor por defecto" en un link: el default nunca se escribe en la URL
+  (`useQueryParamState`), así que un link sin `reference`/`type`/`neto`/`series` toma la preferencia
+  guardada del dispositivo (limitación conocida de D43-3, hallada en el `/code-review`).
 - Aplicar la preferencia **antes** del primer render para eliminar el parpadeo inicial.
 - Preferencias de otros gráficos (dashboard, detalle de cuenta/categoría).
 - Ocultar/mostrar categorías (Fase 18) o la lógica de visibilidad en otras pantallas.
@@ -230,3 +237,11 @@ y guard de una sola ejecución (D43-3); tipos sin dependencia `lib/` → `compon
 táctiles con el patrón existente por ancho de pantalla (D43-10); línea concreta en
 `COMPONENTS_GUIDE.md` (D43-11); nota de la excepción en `STATE_AND_FETCHING.md` (D43-12); caso de
 prueba de `detalle`; y se quitó el `[P]` ambiguo del paso 4.
+
+## Cierre (2026-12-17)
+
+`/analyze-spec 43 cierre`: sin CRÍTICO/ALTO; registrada la desviación de D43-6 y actualizado el
+estado. `/code-review`: solo observaciones menores. Aceptadas sin cambio (ya decididas): parpadeo
+inicial (Q3), restauración en cada montaje (D43-3) y la combinación `neto=true` + `type=income`
+(sin efecto visible; ya era posible por URL). Corregido: D43-10 pasó a `@media (hover: none)` para
+tablets sin hover. Documentada: la limitación de no poder expresar el default en un link.
