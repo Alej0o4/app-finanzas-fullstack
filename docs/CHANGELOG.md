@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 44: el resumen semanal llega aunque el equipo esté apagado el lunes (2026-12-22)
+
+Backend y frontend, con migración (`f3b6d9a2c581`) y sin cambios de contratos de API. Spec `docs/specs/fase_44_spec.md`; D44-1 la decidió el dueño y D44-2 a D44-9 las propuso el agente (a revisar por el dueño).
+
+- **Causa (deducida del código, no verificada en producción):** el cron vivía en memoria y solo disparaba el lunes a las 07:00; con el portátil apagado o suspendido a esa hora, el aviso se perdía sin reintento.
+- **Backend:** el job corre al arrancar y cada hora, y manda el resumen de la semana cerrada a quien le falte, desde el lunes 07:00 en la zona del usuario. `users.last_weekly_summary_period` evita repetirlo aunque se borre el aviso; la migración la rellena con lo ya recibido.
+- **Frontend:** `PushSubscriptionSync` vuelve a registrar la suscripción push en cada carga; antes, una suscripción caducada no se renovaba nunca y el botón "Activar" no volvía a aparecer.
+- **Renumeración:** "págate primero" pasa a la Fase 45 y el cierre de mes a la 46.
+- **Pendiente:** confirmar en producción que llega el aviso y el push (lista en "Verificación en producción" de la spec).
+
+---
+
 ## Fase 43: ajustes de uso diario — dona, flujo de caja y presupuestos (2026-12-17)
 
 Solo frontend, sin migración ni cambios de API. Spec `docs/specs/fase_43_spec.md`; decisiones D43-1 a D43-12 del `/grilling` del dueño.

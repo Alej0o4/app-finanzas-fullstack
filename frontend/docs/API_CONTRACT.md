@@ -398,8 +398,10 @@ Todos requieren `Bearer` y devuelven los timestamps en ISO 8601.
 
 ### Push web (Fase 13 §13.2)
 
-Suscripción del navegador al canal de avisos. Los consumidores son
-`PushOptIn.tsx` (alta) y el service worker (recepción).
+Suscripción del navegador al canal de avisos. Los consumidores son `PushOptIn.tsx` (alta),
+`PushSubscriptionSync.tsx` (Fase 44: la vuelve a registrar en cada carga, porque el backend borra las
+que el push service da por caducadas) y el service worker (recepción). Los dos primeros usan
+`lib/pushSubscription.ts`.
 
 - `GET /api/v1/push/vapid-public-key` — **público** (sin auth; el SW lo consulta antes de
   tener tokens). Devuelve `{ "public_key": string }` en base64url. `503` si el backend no

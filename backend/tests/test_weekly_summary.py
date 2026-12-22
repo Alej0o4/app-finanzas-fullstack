@@ -79,6 +79,9 @@ def _crear_usuario(db, email: str, preferred_currency: str = "COP", weekly_enabl
         password_hash="no-usado",
         preferred_currency=preferred_currency,
         weekly_summary_enabled=weekly_enabled,
+        # Explícito (Fase 44, D44-6): el default lo pone el reloj real de la DB, no `freeze_time`, y
+        # el job no le manda el resumen a quien se registró después de cerrar la semana.
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
     db.add(user)
     db.flush()
@@ -409,3 +412,118 @@ class TestRunWeeklySummaryJob:
 
         assert len(_notificaciones_de(user_a_id, db_session)) == 1
         assert len(_notificaciones_de(user_b_id, db_session)) == 1
+
+
+class TestRecuperacionDelResumen:
+    """Fase 44: el resumen llega cuando la app está encendida, no solo el lunes a las 07:00."""
+
+    @pytest.fixture(autouse=True)
+    def _sesion_del_test(self, db_session, monkeypatch):
+        monkeypatch.setattr("app.core.weekly_summary.SessionLocal", lambda: db_session)
+
+    def _periodos(self, db, user_id: int) -> list[str]:
+        return [n.period_key for n in _notificaciones_de(user_id, db)]
+
+    def test_se_recupera_a_mitad_de_semana_y_solo_una_vez(self, db_session):
+        user_id = _user_id(_crear_usuario(db_session, "miercoles@test.com"))
+        with freeze_time(datetime(2026, 10, 7, 19, 23, tzinfo=BOGOTA)):  # miércoles
+            run_weekly_summary_job()
+            run_weekly_summary_job()
+        assert self._periodos(db_session, user_id) == ["2026-W40"]
+
+    def test_nada_antes_del_lunes_a_las_7_y_la_semana_siguiente_vuelve_a_salir(self, db_session):
+        user_id = _user_id(_crear_usuario(db_session, "lunes@test.com"))
+        with freeze_time(datetime(2026, 10, 5, 7, 0, tzinfo=BOGOTA)):
+            run_weekly_summary_job()
+        with freeze_time(datetime(2026, 10, 12, 6, 59, tzinfo=BOGOTA)):
+            run_weekly_summary_job()
+        assert self._periodos(db_session, user_id) == ["2026-W40"]
+        with freeze_time(datetime(2026, 10, 12, 7, 0, tzinfo=BOGOTA)):
+            run_weekly_summary_job()
+        assert self._periodos(db_session, user_id) == ["2026-W40", "2026-W41"]
+
+    @freeze_time(INSTANTE_DEL_CRON)
+    def test_un_aviso_borrado_no_reaparece(self, db_session):
+        user_id = _user_id(_crear_usuario(db_session, "borrado@test.com"))
+        run_weekly_summary_job()
+        db_session.query(models.Notification).filter(models.Notification.user_id == user_id).delete()
+        db_session.commit()
+        run_weekly_summary_job()
+        assert self._periodos(db_session, user_id) == []
+
+    @freeze_time(INSTANTE_DEL_CRON)
+    def test_si_el_aviso_ya_existia_se_corrige_la_marca(self, db_session):
+        user = _crear_usuario(db_session, "sin-marca@test.com")
+        user_id = _user_id(user)
+        db_session.add(
+            models.Notification(user_id=user_id, type="weekly_summary", title="t", body="previo", period_key="2026-W40")
+        )
+        db_session.commit()
+        run_weekly_summary_job()
+        assert [n.body for n in _notificaciones_de(user_id, db_session)] == ["previo"]
+        assert db_session.get(models.User, user_id).last_weekly_summary_period == "2026-W40"
+
+    @freeze_time(datetime(2026, 10, 7, 12, 0, tzinfo=BOGOTA))
+    def test_quien_se_registro_esta_semana_no_recibe_la_anterior(self, db_session):
+        nuevo = _crear_usuario(db_session, "nuevo@test.com")
+        nuevo.created_at = datetime(2026, 10, 5, 0, 0, tzinfo=BOGOTA)
+        del_domingo = _crear_usuario(db_session, "domingo@test.com")
+        del_domingo.created_at = datetime(2026, 10, 4, 23, 59, tzinfo=BOGOTA)
+        db_session.flush()
+        nuevo_id, domingo_id = nuevo.id, del_domingo.id
+        run_weekly_summary_job()
+        assert self._periodos(db_session, nuevo_id) == []
+        assert self._periodos(db_session, domingo_id) == ["2026-W40"]
+
+    # Lunes 06:00Z: en Madrid ya son las 08:00 y en Bogotá apenas la 01:00.
+    @freeze_time(datetime(2026, 10, 5, 6, 0, tzinfo=UTC))
+    def test_la_hora_de_envio_es_la_del_usuario(self, db_session):
+        madrid = _crear_usuario(db_session, "madrid@test.com")
+        madrid.timezone = "Europe/Madrid"
+        bogota = _crear_usuario(db_session, "bogota@test.com")
+        db_session.flush()
+        madrid_id, bogota_id = madrid.id, bogota.id
+        run_weekly_summary_job()
+        assert self._periodos(db_session, madrid_id) == ["2026-W40"]
+        assert self._periodos(db_session, bogota_id) == []
+
+    # Domingo del fin del horario de verano en Nueva York, 23:30: `ahora - 7 días` ya sería lunes 26.
+    @freeze_time(datetime(2026, 11, 2, 4, 30, tzinfo=UTC))
+    def test_el_cambio_de_horario_no_corre_la_semana(self, db_session):
+        user = _crear_usuario(db_session, "nuevayork@test.com")
+        user.timezone = "America/New_York"
+        db_session.flush()
+        user_id = user.id
+        run_weekly_summary_job()
+        assert self._periodos(db_session, user_id) == ["2026-W43"]  # 19 al 25 de octubre
+
+    # Domingo 23:30 en Bogotá; la semana 41 ya se recibió en una zona donde era lunes.
+    @freeze_time(datetime(2026, 10, 12, 4, 30, tzinfo=UTC))
+    def test_mudarse_al_oeste_no_repite_una_semana_vieja(self, db_session):
+        user = _crear_usuario(db_session, "mudanza@test.com")
+        user.last_weekly_summary_period = "2026-W41"
+        db_session.flush()
+        user_id = user.id
+        run_weekly_summary_job()
+        assert self._periodos(db_session, user_id) == []
+
+
+def test_el_job_corre_al_arrancar_cada_hora_y_sin_descartar_atrasos():
+    """D44-3: con el equipo apagado o suspendido el lunes a las 07:00 el job igual corre."""
+    from apscheduler.schedulers.background import BackgroundScheduler
+
+    from app.main import programar_resumen_semanal
+
+    scheduler = BackgroundScheduler()
+    antes = datetime.now(UTC)
+    programar_resumen_semanal(scheduler)
+    scheduler.start(paused=True)
+    try:
+        job = scheduler.get_job("weekly_summary")
+        assert antes <= job.next_run_time <= datetime.now(UTC)
+        assert job.misfire_grace_time is None
+        assert job.coalesce is True
+        siguiente = job.trigger.get_next_fire_time(None, datetime(2026, 10, 5, 11, 1, tzinfo=UTC))
+        assert siguiente == INSTANTE_DEL_CRON
+    finally:
+        scheduler.shutdown(wait=False)

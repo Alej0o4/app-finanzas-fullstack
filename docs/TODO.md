@@ -658,6 +658,12 @@ Deuda nueva de la Fase 39 (2026-10-24):
   en el grid de 3 columnas a 1280 px (L5).
 - [ ] `pnpm build` falla dentro de un worktree por `.next` de root (contenedor de dev); se usó `tsc --noEmit`.
 
+## 🟡 Deuda de la Fase 44 (resumen semanal recuperable, 2026-12-22)
+
+- [x] **El resumen del lunes no llegaba si el portátil estaba apagado o suspendido a las 07:00** — resuelto
+  2026-12-22 (Fase 44): el job corre al arrancar y cada hora. Falta confirmarlo en producción.
+- [ ] **Un push fallido no se reintenta** (p. ej. sin red al arrancar): el aviso queda solo en la bandeja.
+
 ## 🟢 Modularidad — revisar cuando el código duela al modificarlo
 
 - [ ] **Tween de hover duplicado en `CategoryDonutChart` y `CashflowChart`** *(2026-11-28, ver CHANGELOG "Dona de

@@ -85,11 +85,15 @@ def test_upgrade_mueve_la_medianoche_utc_a_las_17z_y_downgrade_la_devuelve(url_m
     engine = create_engine(url_migrable, poolclass=NullPool, **engine_kwargs_for_url(url_migrable))
     try:
         with Session(engine) as db:
-            user = models.User(email="x1@example.com", full_name="X1", password_hash="x")
-            db.add(user)
-            db.flush()
-            cuenta = models.Account(name="C", type="cash", currency="COP", user_id=user.id, balance=Decimal("123.45"))
-            cat = models.Category(name="Comida", type="expense", user_id=user.id)
+            # SQL crudo para `users`: el modelo ya tiene columnas posteriores a REV_ANTERIOR (Fase 44).
+            user_id = db.execute(
+                text(
+                    "INSERT INTO users (email, full_name, weekly_summary_enabled, email_verified) "
+                    "VALUES ('x1@example.com', 'X1', true, false) RETURNING id"
+                )
+            ).scalar_one()
+            cuenta = models.Account(name="C", type="cash", currency="COP", user_id=user_id, balance=Decimal("123.45"))
+            cat = models.Category(name="Comida", type="expense", user_id=user_id)
             db.add_all([cuenta, cat])
             db.flush()
             for descripcion, fecha in SEMBRADAS.items():
@@ -100,7 +104,7 @@ def test_upgrade_mueve_la_medianoche_utc_a_las_17z_y_downgrade_la_devuelve(url_m
                         type="expense",
                         description=descripcion,
                         date=fecha,
-                        user_id=user.id,
+                        user_id=user_id,
                         account_id=cuenta.id,
                         category_id=cat.id,
                         deleted_at=_utc(2026, 6, 1) if descripcion == "borrada" else None,

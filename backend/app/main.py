@@ -2,8 +2,10 @@ import logging
 import os
 import time
 import uuid
+from datetime import UTC, datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.schedulers.base import BaseScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -54,6 +56,25 @@ app = FastAPI(
 # (Fase 18 §18.1) — `api/users.py` también las necesita y un import desde `main.py`
 # crearía un ciclo (main importa routers, incluido users).
 scheduler = BackgroundScheduler()
+
+
+def programar_resumen_semanal(destino: BaseScheduler) -> None:
+    """Registra el job del resumen semanal: al arrancar y en cada hora en punto (Fase 44, D44-3).
+
+    La app corre en un portátil que no siempre está encendido el lunes a las 07:00, así que el job
+    no espera a esa hora: revisa seguido y `run_weekly_summary_job` decide a quién le falta el
+    resumen. `misfire_grace_time=None`: con el equipo suspendido, una ejecución atrasada corre igual
+    (el default la descarta si se pasa por más de 1 s)."""
+    destino.add_job(
+        run_weekly_summary_job,
+        trigger=CronTrigger(minute=0, timezone="UTC"),
+        next_run_time=datetime.now(UTC),
+        id="weekly_summary",
+        replace_existing=True,
+        misfire_grace_time=None,
+        coalesce=True,
+        max_instances=1,
+    )
 
 
 def seed_default_categories() -> None:
@@ -165,14 +186,7 @@ app.include_router(api_keys.router, prefix="/api/v1/api-keys", tags=["API keys"]
 @app.on_event("startup")
 def initialize_shared_data():
     seed_default_categories()
-    # Resumen semanal automático (Fase 14 §14.4): cada lunes 07:00 America/Bogota.
-    # BackgroundScheduler in-process, single worker (Decisión 14.4.1).
-    scheduler.add_job(
-        run_weekly_summary_job,
-        trigger=CronTrigger(day_of_week="mon", hour=7, minute=0, timezone="America/Bogota"),
-        id="weekly_summary",
-        replace_existing=True,
-    )
+    programar_resumen_semanal(scheduler)
     scheduler.start()
 
 
