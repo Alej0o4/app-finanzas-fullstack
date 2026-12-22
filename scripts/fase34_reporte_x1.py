@@ -11,7 +11,7 @@ Uso (desde la raíz, con el venv del backend):
     backend/venv/bin/python scripts/fase34_reporte_x1.py --url postgresql://u:p@127.0.0.1:5433/copia \
         --confirmo-copia
 
-Receta de copia desechable: ver "Override del operador" en AGENTS.md (Postgres tmpfs en :5433),
+Receta de copia desechable: ver "Override del operador" en docs/agents/entorno-y-tests.md (Postgres tmpfs en :5433),
 o restaurar un `pg_dump` en una base nueva. NO apuntar al stack compose por defecto, que es
 producción. Si la base ya está en `head`, el script lo dice y no compara nada (ya no hay "antes").
 """

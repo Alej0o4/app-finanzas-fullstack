@@ -106,7 +106,7 @@ def resultado_alembic_check(test_db_url: str, tmp_path_factory) -> tuple[str, su
     `alembic_version`, donde el `check` da un falso positivo).
 
     Si el rol no puede crear bases (Postgres con privilegios reducidos — un caso que ni el
-    contenedor de testcontainers ni la receta de `AGENTS.md` tienen) el test se **salta** con un
+    contenedor de testcontainers ni la receta de `docs/agents/entorno-y-tests.md` tienen) el test se **salta** con un
     motivo que nombra lo que falta, en vez de romper la corrida entera. La alternativa —esquemas
     vía `?options=-c search_path=…` en la URL— queda anotada como trabajo futuro para el día que
     aparezca ese rol (B9)."""

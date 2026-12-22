@@ -122,8 +122,8 @@ cambiados sin decisión que los explique, tests y docs faltantes.
   consciente.
 - Si cambió un contrato de API, actualizar **ambos** `backend/docs/API_REFERENCE.md` y
   `frontend/docs/API_CONTRACT.md`.
-- `backend/docs/BUSINESS_RULES.md` si cambió una regla, y `AGENTS.md` si cambió un hecho
-  operativo.
+- `backend/docs/BUSINESS_RULES.md` si cambió una regla, y `docs/agents/hechos-por-fase.md` con los
+  hechos operativos de la fase. `AGENTS.md` solo si cambió una regla que vale en toda tarea.
 - `graphify update .` si cambió código.
 
 ### 12. Push, PR y merge
