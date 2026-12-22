@@ -23,7 +23,7 @@ Uso (después de `alembic upgrade head`, desde la raíz, con el venv del backend
 
 Sin `--confirmo-copia` solo imprime el plan y no escribe nada. `--confirmo-copia` significa: "ya hice un
 `pg_dump` de esta base" (en producción) o "esto es una copia desechable". Probar primero contra una copia
-restaurada; ver "Override del operador" en AGENTS.md para una base desechable.
+restaurada; ver "Override del operador" en docs/agents/entorno-y-tests.md para una base desechable.
 """
 
 import argparse

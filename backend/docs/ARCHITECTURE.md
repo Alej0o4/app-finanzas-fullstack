@@ -12,14 +12,14 @@ La aplicación sigue una arquitectura simple por capas:
 
 ## Flujo de autenticación
 
-1. El usuario se registra en `/api/users/`.
+1. El usuario se registra en `/api/v1/users/`.
 2. La contraseña se hashea con bcrypt.
-3. El login en `/api/auth/login` verifica credenciales (rate limiting: 5 req/min).
-4. Se emite un JWT con `sub = user_id` (expira en 60 min).
+3. El login en `/api/v1/auth/login` verifica credenciales (rate limiting: 5 req/min).
+4. Se emite un JWT con `sub = user_id` (expira en 15 min).
 5. Se genera un refresh token opaco (expira en 30 días, almacenado hasheado en DB).
 6. Las rutas protegidas leen el token con `OAuth2PasswordBearer` y recuperan el usuario desde la base.
-7. `/api/auth/refresh` rota el refresh token y emite un nuevo JWT.
-8. `/api/auth/logout` revoca el refresh token.
+7. `/api/v1/auth/refresh` rota el refresh token y emite un nuevo JWT.
+8. `/api/v1/auth/logout` revoca el refresh token.
 
 ## Decisiones relevantes
 
@@ -33,7 +33,7 @@ La aplicación sigue una arquitectura simple por capas:
 - Los montos se modelan como `Decimal` en contratos y `Numeric(14, 2)` en persistencia para evitar precisión flotante.
 - Las categorías base del sistema se siembran al arrancar la aplicación.
 - Cada cuenta, transacción y presupuesto almacena su moneda (`currency` column, default "COP").
-- Preferencias de usuario: `preferred_currency`, `preferred_locale`, `preferred_theme`, `weekly_summary_enabled` y `timezone` (exponen en `GET/PATCH /api/users/me/preferences`).
+- Preferencias de usuario: `preferred_currency`, `preferred_locale`, `preferred_theme`, `weekly_summary_enabled` y `timezone` (exponen en `GET/PATCH /api/v1/users/me/preferences`).
 
 ## Zona horaria (Fase 34)
 
@@ -52,19 +52,16 @@ La aplicación sigue una arquitectura simple por capas:
 - **Gasto contra sobre (Fase 36).** `app/api/transactions.py` llama a `app/services/funds.py` (`bloquear_para_gasto`, `aplicar_gasto`, `reajustar_gasto`, `devolver_gasto`, `sincronizar_enlace`, `vinculos`) dentro de su propia transacción SQL; esas funciones no comitean y respetan el orden de locks transacción → sobre → cuentas. Funciones puras nuevas: `monto_a_aplicar` y `delta_reajuste`. Un gasto enlazado es un `withdrawal` con `transaction_id` en el libro (índice `ix_fund_entries_transaction_id`); `vinculos` lo resuelve en una sola consulta agrupada por `(transacción, sobre)` con `HAVING SUM < 0`. `dashboard.py` usa `funds.ids_transacciones_enlazadas` para `planned_expense`, y `promedio_gasto_mensual` excluye esas transacciones. Tests: `tests/test_funds_gasto.py` y `tests/test_funds_gasto_concurrency.py`. Spec: `docs/specs/fase_36_spec.md`.
 - `core/periods.mediodia_local` guarda `Fund.target_date` a las 12:00 locales (misma convención que una transacción de otro día).
 
-## Migraciones en runtime (sin Alembic)
+## Migraciones y arranque
 
-En cada arranque, `main.py` ejecuta:
-
-1. `_ensure_user_preference_columns()` — inspecciona columnas de `users` y agrega `preferred_currency`, `preferred_locale`, `preferred_theme` vía `ALTER TABLE ADD COLUMN` si no existen. Permite agregar preferencias nuevas sin romper la DB existente.
-2. `seed_default_categories()` — si la tabla `categories` está vacía, inserta las categorías base del sistema (gasto e ingreso).
-3. Migración de categorías legacy — renombra `"Otro (Gasto)"` → `"Otro"` y migra transacciones de `"Otro (Ingreso)"` a `"Otro"` con `type=income`.
+- Alembic gestiona el esquema (`backend/alembic/versions/`). El `CMD` de Docker corre `alembic upgrade head` antes de iniciar uvicorn; sin Docker se corre a mano desde `backend/`.
+- `tests/test_migrations.py` corre `alembic check` y falla si `models.py` y las migraciones divergen.
+- Al arrancar, `main.py` llama a `seed_default_categories()` para sembrar las categorías base del sistema.
 
 ## Limitaciones conocidas
 
 - No hay sistema de roles o permisos avanzados.
-- No hay migraciones automáticas con Alembic (`create_all()` en startup).
-- No hay logging estructurado ni observabilidad avanzada.
+- Hay logging JSON estructurado a stdout con request ID, pero no observabilidad avanzada.
 - La sesión de navegador usa cookies `httpOnly` + CSRF double-submit desde Fase 26 (antes: JWT en `localStorage`, vulnerable a XSS). Los clientes no-browser (API keys `oikos_pat_...`) siguen autenticando por header `Authorization: Bearer` sin cookies.
 - Las rutas agregadas del dashboard incluyen resumen, progreso de presupuestos, serie temporal de flujo de caja y distribución por categoría.
 

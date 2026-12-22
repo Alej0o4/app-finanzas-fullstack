@@ -53,6 +53,8 @@ propia de una herramienta (la auto-memoria de Claude Code, por ejemplo): van en 
   `ln -s ../../.agents/skills/<nombre> .claude/skills/<nombre>`.
 - Escribir las instrucciones sin nombres de herramientas de un agente concreto ("carga la skill
   X", no "call the Skill tool"; "si puedes lanzar subagentes…", no "use the Agent tool").
+- Donde una skill diga "call the Skill tool with X", en cualquier herramienta significa "carga y
+  sigue la skill X".
 - **Skills vendoreadas** (`grilling`, `to-spec`, `tdd`, `codebase-design`,
   `improve-codebase-architecture`, `setup-matt-pocock-skills`): fijadas en `skills-lock.json`
   desde `mattpocock/skills`. No editarlas; una actualización pisa los cambios. Las adaptaciones de

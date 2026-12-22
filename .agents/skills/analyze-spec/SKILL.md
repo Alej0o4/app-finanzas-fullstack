@@ -17,7 +17,7 @@ Read the whole spec. Then run these checks:
 
 1. **Open questions.** Any `[NEEDS CLARIFICATION: …]` left → the spec is not ready. List each one with its section.
 
-2. **Project invariants.** Read the sources, don't work from memory: `AGENTS.md` (Arquitectura + Convenciones transversales), `backend/docs/BUSINESS_RULES.md`, and `frontend/docs/STATE_AND_FETCHING.md` if the spec touches the frontend. Those files win over this list. At minimum check that the spec doesn't:
+2. **Project invariants.** Read the sources, don't work from memory: `AGENTS.md`, `docs/agents/arquitectura.md`, `backend/docs/BUSINESS_RULES.md`, and `frontend/docs/STATE_AND_FETCHING.md` if the spec touches the frontend. Those files win over this list. At minimum check that the spec doesn't:
    - use `float` for money (must be `Decimal` in schemas, `Numeric(14,2)` in models);
    - compute balances, budget progress, or dashboard aggregates in the frontend;
    - change `models.py` without an Alembic migration step (`/alembic-migration`);
@@ -44,7 +44,7 @@ Read the whole spec. Then run these checks:
 2. For each numbered decision: **implemented / partial / missing / deviated**, pointing at the file(s). A deviation isn't automatically wrong — Fase 28 added two exception classes mid-implementation for good reasons — but it must be recorded in the spec or the changelog entry.
 3. Files changed that no decision explains.
 4. Testing decisions without a corresponding test in the diff.
-5. Docs that should have moved and didn't: both API contract docs (if a contract changed), `backend/docs/BUSINESS_RULES.md` (if a rule changed), `docs/CHANGELOG.md` entry for the phase, `docs/ROADMAP.md` / `docs/TODO.md` items it closes, `AGENTS.md` if an operational fact changed.
+5. Docs that should have moved and didn't: both API contract docs (if a contract changed), `backend/docs/BUSINESS_RULES.md` (if a rule changed), `docs/CHANGELOG.md` entry for the phase, `docs/ROADMAP.md` / `docs/TODO.md` items it closes, `docs/agents/hechos-por-fase.md` if an operational fact changed (`AGENTS.md` only for rules that apply to every task).
 6. Suggest `/run-tests` if it hasn't been run on this branch — don't run it as part of this skill.
 
 ## Output
