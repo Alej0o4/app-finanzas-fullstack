@@ -32,18 +32,24 @@ docker compose logs -f backend
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-### Seed de datos de prueba
+Corre como proyecto aparte (`oikos-dev`), con su propia base y en los puertos `:3001` (frontend) y
+`:8001` (backend). En la máquina de despliegue, `docker compose` sin `-p oikos-dev` ni los dos `-f`
+apunta a **producción**.
+
+### Seed de datos de prueba (solo dev)
 
 ```sh
-docker compose exec backend python -c "from app.core.seed import run_seed; run_seed()"
+docker compose -p oikos-dev exec backend python -c "from app.core.seed import run_seed; run_seed()"
 # Credenciales: test@test.com / testpass123
 ```
 
-### Resetear base de datos
+### Resetear la base de datos (solo dev)
+
+Sin los dos `-f`, `down -v` borra el volumen de **producción**.
 
 ```sh
-docker compose down -v   # -v elimina el volumen de PostgreSQL
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v   # -v elimina el volumen de dev
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
 ## Despliegue sin Docker (alternativa)
@@ -55,6 +61,7 @@ python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 export DATABASE_URL="postgresql://oikos:oikos_secret@localhost:5432/oikos"
 export SECRET_KEY="tu-clave-secreta"
+alembic upgrade head
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Frontend
@@ -94,16 +101,12 @@ NEXT_PUBLIC_API_URL=https://tu-backend.com
 ## Riesgos operativos actuales
 
 - Precisión monetaria basada en `Decimal`/`Numeric` que debe mantenerse consistente entre backend y frontend.
-- Falta de observabilidad estructurada.
-- Falta de logging centralizado.
-- Falta de migraciones y rollback formal (usa `create_all()` en startup).
-- Backup manual del volumen PostgreSQL (ver docs/ROADMAP.md Fase 5).
+- Los logs son JSON estructurado a stdout, sin un servicio que los centralice.
+- Las migraciones de Alembic corren solas al arrancar el contenedor (`alembic upgrade head`): hacer un `pg_dump` antes de desplegar una.
+- Los backups los hace el servicio `backup` de `docker-compose.yml` (ver `docs/BACKUPS.md`).
 
 ## Checklist antes de escalar
 
 1. Configuración por entorno.
-2. Migraciones (Alembic).
-3. Observabilidad.
-4. Seguridad HTTP adicional (HTTPS, rate limiting generalizado).
-5. Pruebas de integración para transacciones y presupuestos.
-6. Backup automático del volumen PostgreSQL.
+2. Observabilidad.
+3. Seguridad HTTP adicional (HTTPS, rate limiting generalizado).
