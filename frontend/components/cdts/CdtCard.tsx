@@ -26,11 +26,20 @@ export default function CdtCard({ cdt, onEdit, onRedeem }: CdtCardProps) {
   const realized = Number(cdt.realized_interest ?? 0);
   const barTone = cdt.alert === 'matured' ? 'bg-danger' : 'bg-primary';
 
+  // Con transferencias vinculadas un redimido es historia de las cuentas: el servidor responde 409.
+  const isLinked = cdt.source_transfer_id != null || cdt.redeem_transfer_id != null;
+  const canDelete = isActive || !isLinked;
+  const deleteEffect = !isActive
+    ? 'No se mueve ningún saldo, pero pierdes el registro de lo que rindió.'
+    : isLinked
+      ? 'El capital vuelve a la cuenta de origen y el CDT deja de sumar a tu patrimonio.'
+      : 'No se mueve ningún saldo; deja de sumar a tu patrimonio.';
+
   const askDelete = () =>
     useConfirmStore
       .getState()
       .confirm(
-        `¿Eliminar el CDT "${cdt.name}"? Si tiene transferencias vinculadas se revierten los saldos de sus cuentas; si no, no se mueve ningún saldo. Deja de aparecer aquí${cdt.status === 'active' ? ' y de sumar a tu patrimonio' : ''}.`,
+        `¿Eliminar el CDT "${cdt.name}"? ${deleteEffect}`,
         () => deleteMutation.mutate(),
         'Eliminar'
       );
@@ -142,16 +151,22 @@ export default function CdtCard({ cdt, onEdit, onRedeem }: CdtCardProps) {
             </Button>
           </>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={askDelete}
-          loading={deleteMutation.isPending}
-          aria-label={`Eliminar el CDT ${cdt.name}`}
-        >
-          <Trash2 size={14} aria-hidden="true" />
-          Eliminar
-        </Button>
+        {canDelete ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={askDelete}
+            loading={deleteMutation.isPending}
+            aria-label={`Eliminar el CDT ${cdt.name}`}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            Eliminar
+          </Button>
+        ) : (
+          <p className="text-text-muted text-xs">
+            No se puede eliminar: sus transferencias son parte del historial de tus cuentas.
+          </p>
+        )}
       </div>
     </li>
   );

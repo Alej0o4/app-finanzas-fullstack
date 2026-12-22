@@ -642,6 +642,11 @@ Deuda consciente (spec `docs/specs/fase_38_spec.md`; D1–D16 sin `/grilling`, a
 - [x] **Redención con retorno a una cuenta** — resuelto en la Fase 39 (2026-10-24): redimir con cuenta de destino
   crea la transferencia y el ingreso "Rendimientos".
 
+- [x] **Los CDT redimidos ocupan la vista de `/cdts`** — resuelto (2026-12-22, flujo corto): ocultos por defecto
+  con el interruptor "Mostrar redimidos (N)", como los archivados en Sobres. Sin estado "archivado" aparte
+  (decisión del dueño). Además, un redimido con transferencias vinculadas ya no muestra "Eliminar" (el servidor
+  siempre respondía `409`) y la confirmación dice qué pasa con los saldos en cada caso.
+
 Deuda nueva de la Fase 39 (2026-10-24):
 
 - [ ] **El ingreso "Rendimientos" de una redención es una `Transaction` común**, editable y borrable por separado,

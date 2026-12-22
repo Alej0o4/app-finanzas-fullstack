@@ -10,6 +10,7 @@ import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
+import Switch from '@/components/ui/Switch';
 import { useCdts } from '@/lib/hooks/useCdts';
 import type { Cdt } from '@/types/api';
 
@@ -18,6 +19,8 @@ type ModalState = { mode: 'create' } | { mode: 'edit'; cdt: Cdt } | { mode: 'red
 
 export default function CdtsPage() {
   const [modal, setModal] = useState<ModalState | null>(null);
+  // Apagado por defecto, como "Mostrar archivados" en Sobres: "redimido" ya es el estado final de un CDT.
+  const [showRedeemed, setShowRedeemed] = useState(false);
   const { data, isLoading, isError, refetch } = useCdts();
 
   // La lista ya viene ordenada del servidor (vigentes por vencimiento, redimidos por fecha desc);
@@ -131,6 +134,14 @@ export default function CdtsPage() {
           </section>
 
           {redeemed.length > 0 && (
+            <Switch
+              label={`Mostrar redimidos (${redeemed.length})`}
+              checked={showRedeemed}
+              onChange={(e) => setShowRedeemed(e.target.checked)}
+            />
+          )}
+
+          {showRedeemed && redeemed.length > 0 && (
             <section aria-labelledby="cdt-redeemed-title" className="space-y-3">
               <h2 id="cdt-redeemed-title" className="text-text text-lg font-bold">
                 Redimidos
