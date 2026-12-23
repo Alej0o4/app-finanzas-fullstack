@@ -974,7 +974,8 @@ en curso con categoría de ingreso. `404` si la transacción es ajena o no exist
 ### `POST /api/v1/funds/split` (Fase 47)
 
 Body `{transaction_id, items: [{fund_id, amount}]}` (1-100 sobres, sin repetir, `amount` > 0). Crea un aporte por sobre,
-todos o ninguno, y devuelve las `FundEntryResponse`. No mueve la cuenta ni guarda el ingreso en las entradas. Errores:
+todos o ninguno, y responde `204`. No mueve la cuenta ni guarda el ingreso en las entradas. Header opcional
+`Idempotency-Key`: repetir la clave con el mismo reparto da `204` sin aportar otra vez; con otros montos, `409`. Errores:
 `422` si la transacción no se puede repartir, si la suma supera el ingreso o si un sobre es de otra cuenta; `404`
 transacción o sobre ajenos; `409` sobre archivado.
 

@@ -9,6 +9,7 @@ sin leer el reloj ni construir `datetime` naive — `core/periods.py` es el úni
 aritmética) y la lógica con DB abajo.
 """
 
+import hashlib
 from datetime import date, datetime
 from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
@@ -639,26 +640,39 @@ def proponer_reparto(db: Session, user: models.User, transaction_id: int, ahora:
     return {"transaction_id": tx.id, "currency": tx.currency, "income": tx.amount, "items": items}
 
 
-def repartir(db: Session, user: models.User, transaction_id: int, items, ahora: datetime) -> list[models.FundEntry]:
-    """Un aporte por sobre, todos o ninguno (D47-12). Locks: transacción → sobres por id (D47-13)."""
+def repartir(
+    db: Session, user: models.User, transaction_id: int, items, ahora: datetime, clave: str | None = None
+) -> None:
+    """Un aporte por sobre, todos o ninguno (D47-12). Locks: transacción → sobres por id (D47-13).
+    `clave` (Idempotency-Key) evita aportar dos veces si se reintenta tras perder la respuesta: el
+    lock de la transacción serializa los reintentos, así que basta consultarla después de tomarlo."""
     tx = obtener_propio(db, models.Transaction, user.id, transaction_id, _MSG_INGRESO_NO_EXISTE, bloquear=True)
+    items = sorted(items, key=lambda i: i.fund_id)
+    if clave is not None:
+        contenido = f"split:{tx.id}:" + ",".join(f"{i.fund_id}={i.amount:.2f}" for i in items)
+        huella = hashlib.sha256(contenido.encode()).hexdigest()
+        previa = (
+            db.query(models.IdempotencyKey)
+            .filter(models.IdempotencyKey.user_id == user.id, models.IdempotencyKey.key == clave)
+            .first()
+        )
+        if previa is not None:
+            if previa.request_hash != huella:
+                raise ConflictError("Este reparto ya se registró con otros montos. Revisa tus sobres.")
+            return
+        db.add(models.IdempotencyKey(user_id=user.id, key=clave, request_hash=huella, transaction_id=tx.id))
     if not _es_repartible(db, user, tx, ahora):
         raise ValidationError("Solo se puede repartir un ingreso del mes en curso.")
     if sum((i.amount for i in items), Decimal("0.00")) > tx.amount:
         raise ValidationError("El reparto no puede superar el ingreso.")
-    entradas = []
-    for item in sorted(items, key=lambda i: i.fund_id):
+    for item in items:
         fund = _obtener(db, user.id, item.fund_id, bloquear=True)
         if fund.status != "active":
             raise ConflictError(f"El sobre «{fund.name}» está archivado.")
         if fund.account_id != tx.account_id:
             raise ValidationError(f"El sobre «{fund.name}» no está en la cuenta de este ingreso.")
-        entradas.append(_entrada_manual(fund, user, "contribution", item.amount, None, ahora))
-    db.add_all(entradas)
+        db.add(_entrada_manual(fund, user, "contribution", item.amount, None, ahora))
     db.commit()
-    for entrada in entradas:
-        db.refresh(entrada)
-    return entradas
 
 
 def archivar(db: Session, user: models.User, fund_id: int, ahora: datetime) -> dict:

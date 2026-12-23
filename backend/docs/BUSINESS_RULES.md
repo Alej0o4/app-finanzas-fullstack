@@ -365,6 +365,23 @@ Spec: `docs/specs/fase_35_spec.md`; dirección en `docs/VISION_FINANZAS_RESPONSA
   ser **negativo** y eso **no bloquea nada** (no se impide gastar ni aportar): se informa. El flujo
   mensual sigue siendo la cifra principal del dashboard.
 
+## Págate primero (Fase 47)
+
+Spec: `docs/specs/fase_47_spec.md`.
+
+- **Aporte mensual fijo** (`funds.monthly_contribution`, opcional): solo sin `target_date` (`422` con los dos). La cuota
+  del mes es `min(aporte − neto manual del mes, lo que falta para la meta)`. El neto manual son aportes menos retiros,
+  **sin** los gastos pagados con el sobre: usar el fondo de emergencia no infla la cuota.
+- Un sobre con aporte mensual nunca está "pagado": si se vacía, hay que reponerlo.
+- **Reparto de un ingreso:** propone los sobres activos de la cuenta del ingreso con cuota pendiente, hasta agotarlo:
+  fondo de emergencia, con fecha (la más cercana primero), sin fecha. Toda la cuota pendiente, no una fracción por ingreso.
+- Solo reparte un ingreso **del mes en curso** (zona del usuario) con categoría de ingreso. En una categoría de gasto es un
+  reembolso. Un recurrente confirmado con fecha de un mes anterior tampoco propone.
+- Confirmar crea un aporte por sobre, todos o ninguno, sin mover la cuenta. La suma no puede superar el ingreso (`422`).
+  Locks: transacción → sobres por id. Los aportes no guardan el ingreso: borrarlo no los deshace.
+- **Tasa de ahorro** (`savings_rate`): (ingresos − gastos) / ingresos del mes, moneda preferida y las mismas cuentas del
+  balance. `null` sin ingresos; puede ser negativa. Un gasto pagado con sobre cuenta como gasto.
+
 ## Gasto contra sobre (Fase 36)
 
 Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).

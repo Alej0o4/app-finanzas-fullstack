@@ -1,6 +1,6 @@
 # Fase 47 — "Págate primero"
 
-> **Estado:** aprobada por el dueño (2026-12-23).
+> **Estado:** aprobada por el dueño (2026-12-23), implementada (2026-12-23).
 > **Rama:** `fase-47-pagate-primero`. Con migración (una columna) y cambios en la API.
 > **Origen:** `docs/VISION_FINANZAS_RESPONSABLES.md` §2.6.
 
@@ -57,7 +57,8 @@
   `items: []`. Transacción ajena, inexistente o borrada: `404`.
 - **D47-12 — `POST /funds/split`.** Body `{transaction_id, items: [{fund_id, amount}]}`. Crea un `contribution` por sobre, o
   ninguno. `422` si el ingreso no califica, si la suma lo supera, si un sobre se repite o si es de otra cuenta; `404` si es
-  ajeno; `409` si está archivado. Acepta sobres de la cuenta que no estaban en la propuesta. Devuelve las entradas creadas.
+  ajeno; `409` si está archivado. Acepta sobres de la cuenta que no estaban en la propuesta. Responde `204`. Acepta
+  `Idempotency-Key`: repetir la clave con el mismo reparto no aporta otra vez; con otros montos, `409`.
 - **D47-13 — Locks.** Transacción → sobres por id. Compatible con transacción → sobre → cuentas.
 - **D47-14 — Sin vínculo.** Los aportes no guardan el ingreso: borrarlo no los deshace. Si la cuenta queda corta, sale el
   aviso de "sobre sin respaldo".
@@ -132,3 +133,13 @@ Los tests ejercitan la API, como los de sobres; la asignación por prioridad, ad
 | ¿Quién recibe primero si no alcanza? | El fondo de emergencia (D47-10). |
 
 Las demás las propuso el agente y el dueño las aprobó con el plan el 2026-12-23.
+
+## Desviaciones y hallazgos de la implementación
+
+Los cuatro salieron de la revisión de código:
+
+- **Idempotencia en `POST /funds/split`:** si se perdía la respuesta, reintentar aportaba dos veces. Reutiliza
+  `idempotency_keys`, sin otra migración. Por eso responde `204` y no las entradas.
+- **Cola en el store:** confirmar dos ingresos recurrentes seguidos perdía la primera propuesta.
+- **Propuesta vacía o fallida:** se quita de la cola; antes el diálogo podía salir mucho después.
+- **Cierre bloqueado durante el envío:** cerrar con la petición en curso ocultaba si había funcionado.

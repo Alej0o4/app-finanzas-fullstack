@@ -205,7 +205,7 @@ class TestPropuesta:
     def test_el_segundo_ingreso_propone_lo_que_falta(self, crear_sobre, crear_tx, proponer, repartir):
         a, b = crear_sobre(monthly_contribution="100.00"), crear_sobre(monthly_contribution="50.00")
         tx = crear_tx()
-        assert repartir(tx, (a["id"], "100.00"), (b["id"], "20.00")).status_code == 200
+        assert repartir(tx, (a["id"], "100.00"), (b["id"], "20.00")).status_code == 204
         assert proponer(crear_tx()) == [(b["id"], D("30"), D("30"))]
 
     def test_ingresos_que_no_proponen(self, crear_sobre, crear_tx, proponer, repartir, comida):
@@ -259,11 +259,10 @@ class TestRepartir:
         a, sin_plan = crear_sobre(monthly_contribution="100.00"), crear_sobre()
         tx = crear_tx("500.00")
         r = repartir(tx, (sin_plan["id"], "400.00"), (a["id"], "100.00"))
-        assert r.status_code == 200, r.text
-        assert {(e["fund_id"], e["type"], e["transaction_id"], e["period"]) for e in r.json()} == {
-            (a["id"], "contribution", None, "2026-03"),
-            (sin_plan["id"], "contribution", None, "2026-03"),
-        }
+        assert r.status_code == 204, r.text
+        for s in (a, sin_plan):
+            (entrada,) = leer(s)["entries"]
+            assert (entrada["type"], entrada["transaction_id"], entrada["period"]) == ("contribution", None, "2026-03")
         assert D(str(leer(a)["balance"])) == D("100")
         assert D(str(leer(sin_plan)["balance"])) == D("400")
         saldo = client.get(f"/api/v1/accounts/{cuenta['id']}", headers=auth_headers).json()["balance"]
@@ -273,7 +272,7 @@ class TestRepartir:
         self, client, auth_headers, crear_sobre, crear_tx, repartir, leer
     ):
         s, tx = crear_sobre(), crear_tx()
-        assert repartir(tx, (s["id"], "100.00")).status_code == 200
+        assert repartir(tx, (s["id"], "100.00")).status_code == 204
         assert client.delete(f"{TX}{tx['id']}", headers=auth_headers).status_code == 200
         assert D(str(leer(s)["balance"])) == D("100")
 
@@ -303,7 +302,19 @@ class TestRepartir:
         assert repartir(tx, (a["id"], "0")).status_code == 422
         assert repartir(tx, (a["id"], "10.00"), (a["id"], "10.00")).status_code == 422
         assert repartir(tx, (a["id"], "60.00"), (b["id"], "40.01")).status_code == 422
-        assert repartir(tx, (a["id"], "60.00"), (b["id"], "40.00")).status_code == 200
+        assert repartir(tx, (a["id"], "60.00"), (b["id"], "40.00")).status_code == 204
+
+    def test_reintentar_con_la_misma_clave_no_aporta_dos_veces(
+        self, auth_headers, crear_sobre, crear_tx, repartir, leer
+    ):
+        s, tx = crear_sobre(), crear_tx("100.00")
+        h = auth_headers | {"Idempotency-Key": "reparto-1"}
+        # Un intento rechazado no gasta la clave.
+        assert repartir(tx, (s["id"], "100.01"), headers=h).status_code == 422
+        for _ in range(2):
+            assert repartir(tx, (s["id"], "80.00"), headers=h).status_code == 204
+        assert repartir(tx, (s["id"], "70.00"), headers=h).status_code == 409
+        assert D(str(leer(s)["balance"])) == D("80")
 
 
 class TestTasaDeAhorro:

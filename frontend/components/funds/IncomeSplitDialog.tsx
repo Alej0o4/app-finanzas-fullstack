@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import AmountInput from '@/components/ui/AmountInput';
 import Button from '@/components/ui/Button';
@@ -15,12 +15,21 @@ import type { SplitProposal } from '@/types/api';
 /** "Págate primero" (Fase 47): tras guardar un ingreso, propone repartirlo en los sobres de su
  *  cuenta. Si la propuesta falla o viene vacía no se muestra nada: el ingreso ya quedó guardado. */
 export default function IncomeSplitDialog() {
-  const transactionId = useIncomeSplitStore((s) => s.transactionId);
-  const close = useIncomeSplitStore((s) => s.close);
-  const { data: proposal } = useSplitProposal(transactionId);
+  const transactionId = useIncomeSplitStore((s) => s.queue[0] ?? null);
+  const dismiss = useIncomeSplitStore((s) => s.dismiss);
+  const { data: proposal, isError } = useSplitProposal(transactionId);
+  const nothingToOffer = isError || proposal?.items.length === 0;
 
-  if (transactionId === null || !proposal || proposal.items.length === 0) return null;
-  return <SplitForm key={transactionId} proposal={proposal} onClose={close} />;
+  // Sin esto el ingreso quedaría en la cola y el diálogo saldría mucho después, al volver a montar
+  // el layout con un sobre nuevo.
+  useEffect(() => {
+    if (transactionId !== null && nothingToOffer) dismiss(transactionId);
+  }, [transactionId, nothingToOffer, dismiss]);
+
+  if (transactionId === null || nothingToOffer || !proposal) return null;
+  return (
+    <SplitForm key={transactionId} proposal={proposal} onClose={() => dismiss(transactionId)} />
+  );
 }
 
 function SplitForm({ proposal, onClose }: { proposal: SplitProposal; onClose: () => void }) {
@@ -28,6 +37,12 @@ function SplitForm({ proposal, onClose }: { proposal: SplitProposal; onClose: ()
   const mutation = useSplitIncome();
   // `isPending` llega con el siguiente render: el ref cierra la ventana del doble clic.
   const inFlight = useRef(false);
+  // Una por diálogo: reintentar tras perder la respuesta no aporta dos veces.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // Con el envío en curso no se cierra: se perdería el aviso de si funcionó o no.
+  const requestClose = () => {
+    if (!inFlight.current) onClose();
+  };
   const [amounts, setAmounts] = useState<Record<number, string>>(() =>
     Object.fromEntries(
       items.map((i) => [i.fund_id, Number(i.amount) > 0 ? String(Number(i.amount)) : ''])
@@ -58,6 +73,7 @@ function SplitForm({ proposal, onClose }: { proposal: SplitProposal; onClose: ()
     inFlight.current = true;
     mutation.mutate(
       {
+        idempotencyKey,
         transaction_id: proposal.transaction_id,
         items: items
           .map((i) => ({ fund_id: i.fund_id, amount: Number(amounts[i.fund_id]) }))
@@ -75,7 +91,7 @@ function SplitForm({ proposal, onClose }: { proposal: SplitProposal; onClose: ()
   };
 
   return (
-    <ModalShell isOpen onClose={onClose} title="Reparte este ingreso">
+    <ModalShell isOpen onClose={requestClose} title="Reparte este ingreso">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <p className="text-text-muted text-sm">
           Aparta primero lo de tus sobres. Ingreso:{' '}
@@ -123,7 +139,13 @@ function SplitForm({ proposal, onClose }: { proposal: SplitProposal; onClose: ()
         )}
 
         <div className="mt-6 flex gap-3">
-          <Button type="button" variant="ghost" onClick={onClose} className="flex-1">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={requestClose}
+            disabled={mutation.isPending}
+            className="flex-1"
+          >
             Ahora no
           </Button>
           <Button

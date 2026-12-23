@@ -101,8 +101,12 @@ export function useSplitIncome() {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateFunds();
   return useMutation({
-    mutationFn: async (payload: SplitPayload) =>
-      (await api.post('funds/split', payload)).data as FundEntry[],
+    mutationFn: async ({
+      idempotencyKey,
+      ...payload
+    }: SplitPayload & { idempotencyKey: string }) => {
+      await api.post('funds/split', payload, { headers: { 'Idempotency-Key': idempotencyKey } });
+    },
     onSuccess: () => {
       invalidate();
       queryClient.invalidateQueries({ queryKey: queryKeys.funds.details() });

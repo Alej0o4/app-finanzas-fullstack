@@ -58,7 +58,8 @@ def _disparar(trabajos) -> list[int]:
     return resultados
 
 
-def _repartir(client, headers, tx: int, sobres: list[int]):
+def _repartir(client, headers, tx: int, sobres: list[int], clave: str | None = None):
+    headers = headers | ({"Idempotency-Key": clave} if clave else {})
     items = [{"fund_id": f, "amount": "10.00"} for f in sobres]
     return lambda: client.post(f"{URL}split", json={"transaction_id": tx, "items": items}, headers=headers)
 
@@ -67,7 +68,7 @@ def test_repartos_cruzados_no_se_interbloquean(real_client, preparar):
     h, ingreso, sobre = preparar("reparto-cruzado@example.com")
     a, b = sobre(), sobre()
     trabajos = [_repartir(real_client, h, ingreso(), [a, b] if i % 2 else [b, a]) for i in range(6)]
-    assert _disparar(trabajos) == [200] * 6
+    assert _disparar(trabajos) == [204] * 6
     for f in (a, b):
         assert Decimal(str(real_client.get(f"{URL}{f}", headers=h).json()["balance"])) == Decimal("60.00")
 
@@ -80,7 +81,14 @@ def test_reparto_contra_borrado_de_un_sobre_es_todo_o_nada(real_client, preparar
             [_repartir(real_client, h, ingreso(), [a, b]), lambda b=b: real_client.delete(f"{URL}{b}", headers=h)]
         )
         assert borrado == 204
-        assert reparto in (200, 404)
+        assert reparto in (204, 404)
         saldo = Decimal(str(real_client.get(f"{URL}{a}", headers=h).json()["balance"]))
-        assert saldo == (Decimal("10.00") if reparto == 200 else Decimal("0"))
+        assert saldo == (Decimal("10.00") if reparto == 204 else Decimal("0"))
         assert real_session.query(models.FundEntry).filter(models.FundEntry.fund_id == b).count() == 0
+
+
+def test_reintentos_simultaneos_con_la_misma_clave_aportan_una_vez(real_client, preparar):
+    h, ingreso, sobre = preparar("reparto-clave@example.com")
+    tx, a = ingreso(), sobre()
+    assert _disparar([_repartir(real_client, h, tx, [a], "misma") for _ in range(6)]) == [204] * 6
+    assert Decimal(str(real_client.get(f"{URL}{a}", headers=h).json()["balance"])) == Decimal("10.00")

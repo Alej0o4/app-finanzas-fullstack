@@ -4202,7 +4202,9 @@ export interface operations {
   repartir_ingreso_api_v1_funds_split_post: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'Idempotency-Key'?: string | null;
+      };
       path?: never;
       cookie?: never;
     };
@@ -4213,13 +4215,11 @@ export interface operations {
     };
     responses: {
       /** @description Successful Response */
-      200: {
+      204: {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          'application/json': components['schemas']['FundEntryResponse'][];
-        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {
