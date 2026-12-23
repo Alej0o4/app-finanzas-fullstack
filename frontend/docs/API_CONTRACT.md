@@ -280,6 +280,8 @@ months: number }`: `average` es `null` (y `months` 0) cuando no hay movimientos 
   ícono real de la categoría (misma fuente que `BudgetProgress.category_icon`), `null` si la
   categoría no tiene uno asignado (el caso común de las creadas por el usuario vía
   `POST /categories/`).
+  Desde Fase 45 cada fila incluye `rest_total`: la suma de `total` de las filas que le siguen (`0` en la
+  última). Una lista recortada en N filas lee el de la fila N para mostrar "otras categorías".
 
 **Navegación por mes del dashboard (Fase 29):**
 
@@ -611,6 +613,7 @@ Para el progreso de presupuestos, el backend devuelve valores listos para pintar
 - `category_name`
 - `amount_limit`
 - `spent`
+- `remaining` (Fase 45) — `amount_limit - spent`, calculado por el backend; negativo si el gasto pasó del límite.
 - `percentage`
 - `currency` (Fase 11 §11.1) — moneda real del presupuesto; `spent` y `amount_limit` viven en esta moneda. `BudgetRing` la usa para formatear en vez de la moneda preferida global.
 

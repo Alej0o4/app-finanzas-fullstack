@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Tags } from 'lucide-react';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { categoryDetailHref } from '@/lib/dateRanges';
 import type { CalendarMonth, DateRange } from '@/lib/dateRanges';
 import type { CategoryDistributionItem } from '@/types/api';
 import CategoryBreakdownBars from '@/components/charts/CategoryBreakdownBars';
+import SectionCard from '@/components/ui/SectionCard';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 
 interface CategoryBreakdownSectionProps {
@@ -79,16 +79,11 @@ export default function CategoryBreakdownSection({
   });
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Tags className="text-primary" size={20} />
-          <h2 className="text-text font-sans text-xl font-bold">Gastos por Categoría</h2>
-        </div>
-        {/* Q4 / User Story 22: con una sola moneda los chips no se renderizan — un control
-            con una única opción es ruido, y el mensaje de "sin gastos" alcanza para explicar
-            por qué no hay nada que cambiar. */}
-        {currencyOptions.length > 1 && (
+    <SectionCard
+      title="Gastos por categoría"
+      action={
+        // Con una sola moneda los chips no se renderizan (Q4 / User Story 22).
+        currencyOptions.length > 1 && (
           <SegmentedControl
             options={currencyOptions.map((value) => ({ value, label: value }))}
             value={currency}
@@ -97,9 +92,9 @@ export default function CategoryBreakdownSection({
             onChange={(next) => setSelectedCurrency(next === preferredCurrency ? null : next)}
             ariaLabel="Moneda de los gastos por categoría"
           />
-        )}
-      </div>
-
+        )
+      }
+    >
       <CategoryBreakdownBars
         data={data}
         isLoading={isLoading || !enabled}
@@ -107,12 +102,14 @@ export default function CategoryBreakdownSection({
         onRetry={() => refetch()}
         currency={currency}
         emptyMessage={emptyMessage}
+        maxRows={5}
+        bare
         getRowHref={
           detailMonth
             ? (item) => categoryDetailHref(item.category_id, detailMonth, currency)
             : undefined
         }
       />
-    </div>
+    </SectionCard>
   );
 }

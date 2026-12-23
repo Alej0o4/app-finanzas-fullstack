@@ -1291,6 +1291,7 @@ Devuelve el progreso de los presupuestos del mes consultado, por defecto el mes 
 - `category_icon` (string | null, Fase 24 §24.4)
 - `amount_limit`
 - `spent`
+- `remaining` (Fase 45, aditivo) — `amount_limit - spent`; negativo si el gasto pasó del límite
 - `percentage`
 - `currency` — moneda del presupuesto (`Budget.currency`); `spent` solo suma los gastos
   de esa misma moneda (Fase 11 §11.1)
@@ -1414,6 +1415,7 @@ Salida:
   (`Category.icon`, el mismo campo que ya expone `BudgetProgress.category_icon`);
   `null` para categorías sin ícono asignado
 - `total` — cuando `neto=true`, representa el gasto neto
+- `rest_total` (Fase 45, aditivo) — suma de `total` de las filas que siguen a esta en la respuesta; `0` en la última
 
 ### `GET /api/v1/dashboard/category-monthly-average` (Fase 42)
 

@@ -16,11 +16,17 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import NetWorthLine from '@/components/cdts/NetWorthLine';
 import SummaryCard from '@/components/ui/SummaryCard';
 import Skeleton from '@/components/ui/Skeleton';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Link from 'next/link';
-import type { Account, BalanceByCurrency, CreateAccountPayload } from '@/types/api';
+import type {
+  Account,
+  BalanceByCurrency,
+  DashboardSummary,
+  CreateAccountPayload,
+} from '@/types/api';
 
 const accountTypeTranslations: Record<string, string> = {
   cash: 'Efectivo',
@@ -61,6 +67,16 @@ export default function AccountsPage() {
   } = useQuery<BalanceByCurrency[]>({
     queryKey: queryKeys.accounts.summary(),
     queryFn: async () => (await api.get('accounts/summary')).data,
+  });
+
+  // Fase 45 (D45-2): patrimonio total, antes en el dashboard. Misma key que el mes en curso de allá.
+  const {
+    data: monthSummary,
+    isError: monthSummaryError,
+    refetch: refetchMonthSummary,
+  } = useQuery<DashboardSummary>({
+    queryKey: queryKeys.dashboard.summary(),
+    queryFn: async () => (await api.get('dashboard/summary')).data,
   });
 
   const createAccountMutation = useMutation({
@@ -259,6 +275,19 @@ export default function AccountsPage() {
           </SummaryCard>
         )}
       </div>
+
+      {monthSummaryError && (
+        <QueryErrorState
+          message="No se pudo cargar tu patrimonio total."
+          onRetry={() => refetchMonthSummary()}
+        />
+      )}
+      {monthSummary && (
+        <NetWorthLine
+          summary={monthSummary}
+          preferredCurrency={user?.preferred_currency || 'COP'}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {sortedAccounts.map((account) => (

@@ -145,7 +145,7 @@ anterior hasta que llega el nuevo, en vez de volver a los skeletons. Aplica a:
 
 - `dashboardSummary` y `budgets-progress` (`app/(dashboard)/page.tsx`);
 - `dashboard-category-breakdown` (`components/charts/CategoryBreakdownSection.tsx`);
-- "Últimas 5 del mes" vía `useTransactions` (`components/transactions/RecentTransactionsSection.tsx`).
+- "Últimos movimientos" vía `useTransactions` (`components/transactions/RecentTransactionsSection.tsx`).
 
 Con `keepPreviousData`, `isLoading` solo es `true` en la carga inicial; si un componente
 necesita distinguir "dato del mes anterior en pantalla", leer `isPlaceholderData` (el dashboard
@@ -251,7 +251,7 @@ del calendario y `monthly_commitment` llegan del backend.
 - **Toasts en el hook, no en `mutate(..., { onSuccess })`:** al confirmar/saltar/borrar, la fila o tarjeta se
   desmonta al refrescar la lista y TanStack no ejecuta los callbacks por-llamada de un observer
   desmontado (el toast no salía). Por eso `skip`, `confirm` y `delete` notifican desde `useMutation`.
-- La tarjeta del dashboard (`PendingRecurringCard`) lee `recurring.pending()`, así que se refresca sola con
+- La tarjeta del dashboard (`ReviewStrip`) lee `recurring.pending()`, así que se refresca sola con
   cualquier acción de la página `/recurring`.
 
 ### CDT (Fase 38)
@@ -259,7 +259,7 @@ del calendario y `monthly_commitment` llegan del backend.
 Una sola key, `cdts.all()` (`['cdts']`), para la lista con sus `totals`; el hook es `useCdts` en
 `lib/hooks/useCdts.ts` (más `useCreateCdt`, `useUpdateCdt`, `useRedeemCdt`, `useDeleteCdt`). La lectura usa
 `staleTime: 0` (interés y alerta dependen de "hoy") y trae todos los CDT sin filtro: la página `/cdts` los parte
-por `status` y la tarjeta del dashboard (`DueCdtCard`) comparte la misma entrada de caché. El frontend no calcula
+por `status` y la tarjeta del dashboard (`ReviewStrip`) comparte la misma entrada de caché. El frontend no calcula
 interés, valores, días ni totales.
 
 - **Toda mutación de CDT** (crear, editar, redimir, borrar) invalida `cdts.all()` y, desde la Fase 39 (un CDT
@@ -267,7 +267,7 @@ interés, valores, días ni totales.
   presupuestos y Analítica (`useInvalidateCdts` reutiliza `useInvalidateAfterTransfer`). Editar y redimir
   invalidan también en error (un `409` por CDT ya redimido se arregla re-leyendo).
 - El toast de borrar vive en el hook (la tarjeta se desmonta al refrescar la lista).
-- El dashboard muestra `net_worth` (`NetWorthLine`) y el conteo de CDT con `alert != 'ok'` (`DueCdtCard`).
+- `/accounts` muestra `net_worth` (`NetWorthLine`, con la query `dashboard.summary()` del mes en curso) y el dashboard, el conteo de CDT con `alert != 'ok'` (`ReviewStrip`).
 
 ### Transferencias y movimientos (Fase 39)
 

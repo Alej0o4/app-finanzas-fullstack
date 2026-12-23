@@ -10,6 +10,7 @@ import { useTimezone } from '@/lib/hooks/useTimezone';
 import { useCategories } from '@/lib/hooks/useCategories';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import EmptyState from '@/components/ui/EmptyState';
+import SectionCard from '@/components/ui/SectionCard';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
 import PlannedBadge from '@/components/funds/PlannedBadge';
@@ -20,14 +21,14 @@ interface RecentTransactionsSectionProps {
   range: Pick<DateRange, 'start_date' | 'end_date'>;
   /** Fase 34 F1: `false` hasta que se conoce la zona del usuario (el rango depende de ella). */
   enabled?: boolean;
-  /** Nombre del mes en minúscula (`"agosto"`): título, subtítulo y mensajes lo nombran. */
+  /** Nombre del mes en minúscula (`"agosto"`): lo usan los mensajes de vacío y de error. */
   monthName: string;
   /** Link a `/transactions` filtrado al mes completo (trae `preset=custom`, H5). */
   viewAllHref: string;
 }
 
 /**
- * "Últimas 5 del mes" del dashboard (Fase 29 §F5.5).
+ * "Últimos movimientos" del dashboard: los 5 más recientes del mes visible (Fase 29 §F5.5).
  *
  * Antes era un `useQuery` inline contra `queryKeys.dashboard.recentTransactions()`, que solo se
  * invalidaba al crear transacciones (H8): editar o borrar dejaba la lista vieja. Ahora usa
@@ -67,21 +68,15 @@ export default function RecentTransactionsSection({
   );
 
   return (
-    <div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-text font-sans text-xl font-bold">Últimas 5 de {monthName}</h2>
-          <p className="text-text-muted mt-1 text-sm">Movimientos registrados en {monthName}.</p>
-        </div>
-        <Link
-          href={viewAllHref}
-          className="text-primary hover:text-primary-dark shrink-0 text-sm font-medium transition-colors"
-        >
-          Ver todas
+    <SectionCard
+      title="Últimos movimientos"
+      action={
+        <Link href={viewAllHref} className="text-primary hover:text-primary/80 text-sm font-medium">
+          Ver todos
         </Link>
-      </div>
-
-      <div className="bg-surface border-border/70 shadow-background/20 overflow-hidden rounded-3xl border shadow-sm">
+      }
+    >
+      <div className="-mx-5 -mb-5 sm:-mx-6 sm:-mb-6">
         {isLoading || !enabled ? (
           <div className="divide-border/40 divide-y">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -126,6 +121,11 @@ export default function RecentTransactionsSection({
                     </div>
                     <p className="text-text-muted mt-0.5 flex items-center gap-2 text-xs">
                       {formatDateLabel(tx.date, config.locale, displayTimezone)}
+                      {tx.description && categoryNames.get(tx.category_id) && (
+                        <span className="hidden truncate sm:inline">
+                          · {categoryNames.get(tx.category_id)}
+                        </span>
+                      )}
                       {tx.fund_id != null && <PlannedBadge className="inline-flex sm:hidden" />}
                     </p>
                   </div>
@@ -144,6 +144,6 @@ export default function RecentTransactionsSection({
           </div>
         )}
       </div>
-    </div>
+    </SectionCard>
   );
 }

@@ -308,6 +308,7 @@ def obtener_progreso_presupuestos(
                 "category_icon": cat_icon,
                 "amount_limit": presupuesto.amount_limit,
                 "spent": gastado,
+                "remaining": presupuesto.amount_limit - gastado,
                 "percentage": round(porcentaje, 2),
                 "currency": presupuesto.currency,
             }
@@ -500,9 +501,22 @@ def obtener_distribucion_categorias(
             .all()
         )
 
-    return [
-        {"category_id": r.category_id, "category_name": r.name, "category_icon": r.icon, "total": r.total} for r in rows
-    ]
+    # Fase 45 (D45-5): cada fila trae cuánto suman las que le siguen, para que una lista recortada
+    # muestre "otras categorías" sin sumar en el cliente.
+    resto = sum((Decimal(r.total) for r in rows), Decimal("0.00"))
+    distribucion = []
+    for r in rows:
+        resto -= Decimal(r.total)
+        distribucion.append(
+            {
+                "category_id": r.category_id,
+                "category_name": r.name,
+                "category_icon": r.icon,
+                "total": r.total,
+                "rest_total": resto,
+            }
+        )
+    return distribucion
 
 
 MESES_VENTANA_PROMEDIO = 6
