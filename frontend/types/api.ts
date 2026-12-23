@@ -98,15 +98,13 @@ export interface DashboardSummary {
   /**
    * Mes UTC `"YYYY-MM"` de la transacción más antigua del usuario, o `null` si no tiene
    * ninguna (Fase 29, Q9). Es el límite inferior del `◀` del dashboard. Va sobre todas las
-   * cuentas, no solo las destacadas, porque gobierna la página entera.
+   * cuentas.
    */
   first_transaction_month: string | null;
   /**
    * Monedas distintas con gasto en el mes consultado, sobre TODAS las cuentas (Fase 29, B7).
-   * Alimenta los chips de moneda de "Gastos por categoría" — que filtran las barras, y las
-   * barras cuentan todas las cuentas, a diferencia de `monthly_expense_by_currency`, que solo
-   * suma las destacadas. La preferida solo aparece si tiene gasto en el mes; el frontend la
-   * suma igual a las opciones.
+   * Alimenta los chips de moneda de "Gastos por categoría" — que filtran las barras. La
+   * preferida solo aparece si tiene gasto en el mes; el frontend la suma igual a las opciones.
    */
   expense_currencies: string[];
   /**

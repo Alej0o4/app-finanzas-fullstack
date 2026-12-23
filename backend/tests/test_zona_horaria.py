@@ -50,9 +50,7 @@ def _rango_mes(mes: int) -> dict:
 
 
 def _sembrar(client, headers, make_account, make_category, items) -> dict:
-    # `highlighted`: el resumen del dashboard solo cuenta las cuentas destacadas si hay alguna
-    # (la cuenta por defecto del registro ya lo es).
-    cuenta = make_account(headers, balance="1000.00", highlighted=True)
+    cuenta = make_account(headers, balance="1000.00")
     categoria = make_category(headers, name="Comida", type="expense")
     for instante, monto in items:
         response = client.post(

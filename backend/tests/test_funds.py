@@ -317,8 +317,8 @@ class TestDisponibleReal:
         assert self._por_moneda(resumen["accounts_total"])["COP"] == D("1500.00")
         assert self._por_moneda(resumen["committed"])["COP"] == D("500.00")
         assert self._por_moneda(resumen["free_to_spend"])["COP"] == D("1000.00")
-        # `balances` sigue filtrando por destacadas: no cambia con los sobres
-        assert self._por_moneda(resumen["balances"])["COP"] == D("1000.00")
+        # `balances` no cambia con los sobres
+        assert self._por_moneda(resumen["balances"])["COP"] == D("1500.00")
 
     def test_retirar_devuelve_el_disponible(self, client, auth_headers, cuenta, crear_sobre):
         fondo = crear_sobre(cuenta["id"])

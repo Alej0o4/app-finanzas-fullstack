@@ -75,12 +75,8 @@
   toda cuenta cuadra con discrepancia `0.00`. Eso establece una línea de base limpia hacia
   adelante, pero **no detecta desviaciones que ya hayan ocurrido antes de la migración** — no
   existe un snapshot histórico del saldo para auditar el pasado.
-- `highlighted` marca una cuenta como destacada para el dashboard. Si no hay cuentas destacadas,
-  el dashboard muestra todas. Desde Fase 29 el filtro aplica **solo a los agregados de
-  `GET /dashboard/summary`** (`balances`, `monthly_income_by_currency`,
-  `monthly_expense_by_currency`); las barras de `category-distribution`, el `spent` de los
-  presupuestos y los campos `first_transaction_month` / `expense_currencies` del summary usan
-  todas las cuentas (ver la sección "Dashboard").
+- `highlighted` marca una cuenta como destacada y solo la sube en la lista de `/accounts`. No filtra
+  ningún total: todas las cifras del dashboard suman todas las cuentas.
 
 - **Validación de nombre (QA-028):** `name` debe tener 1–100 caracteres tras `strip` —
   `"   "` → `422`. El validador `nombre_sin_espacios` en `schemas/common.py` lo aplica en
@@ -527,13 +523,11 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   vale `"actual"` desde esta fase (antes tenía dos bases, `"declared"` en el mes en curso y
   `"actual"` en uno cerrado). En cualquier caso solo cuenta la moneda preferida: no hay
   conversión de moneda en ningún punto.
-- El filtro de cuentas destacadas y el resto de las cuentas usan universos distintos **dentro
-  del mismo dashboard** (ver la sección "Cuentas"). Es una inconsistencia conocida, no una
-  decisión redondeada, y está registrada en `docs/TODO.md`.
+- Todas las cifras de `GET /dashboard/summary` (balance, ingresos, gastos, planeado, tasa de ahorro
+  y disponible) suman **todas** las cuentas, igual que las barras y los presupuestos.
 - `first_transaction_month` (mes, en la zona del usuario, de la transacción más antigua, sobre todas las cuentas) e
   `expense_currencies` (monedas con gasto en el mes, sobre todas las cuentas) existen para que
-  el frontend navegue el mes y ofrezca el selector de moneda sin recalcular nada; ninguno de
-  los dos está restringido a las cuentas destacadas.
+  el frontend navegue el mes y ofrezca el selector de moneda sin recalcular nada.
 - **Promedio mensual por categoría** (`GET /dashboard/category-monthly-average`, Fase 42, D42-1):
   promedio de una categoría en los hasta **6 meses calendario completos anteriores** al mes (en la
   zona del usuario) que contiene `period_start`; ese mes y los posteriores nunca entran. Misma

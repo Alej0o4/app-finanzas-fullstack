@@ -320,8 +320,7 @@ class TestRepartir:
 class TestTasaDeAhorro:
     @pytest.fixture
     def cuenta(self, make_account, auth_headers):
-        # El registro crea una cuenta destacada: el balance y la tasa solo cuentan las destacadas.
-        return make_account(auth_headers, balance="1000000.00", highlighted=True)
+        return make_account(auth_headers, balance="1000000.00")
 
     @pytest.fixture
     def tasa(self, client, auth_headers):

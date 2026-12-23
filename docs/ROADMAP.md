@@ -283,8 +283,8 @@ dicen "Fase 35 (recurrentes)" son históricos y no se reescriben.
       propaga (Fase 20); depende de que se resuelva primero el `disabled_client` de arriba.
 - [ ] **Evaluar reemplazar Lucide** por otra librería de íconos (Fase 12) — cambio de ~20
       archivos para un beneficio principalmente estético, sin prioridad.
-- [ ] **Deuda aceptada de las Fases 29–31**, sin fecha: filtro de cuentas destacadas
-      inconsistente entre `summary` y el resto (decisión de producto), mes/semana en UTC frente a
+- [ ] **Deuda aceptada de las Fases 29–31**, sin fecha: ~~filtro de cuentas destacadas
+      inconsistente entre `summary` y el resto~~ (resuelto 2026-12-23: suman todas), mes/semana en UTC frente a
       hora Bogotá (incluye la fecha por defecto del modal, que propone el día siguiente después
       de las 19:00) y `GET /budgets/?month=&year=` en meses cerrados (con efecto de escritura; el caso de períodos inválidos es QA-023, en curso).
 - [x] **Apagar la recurrencia de un presupuesto desde la UI** *(resuelto 2026-10-03, flujo corto — `docs/specs/corto_recurrencia_presupuestos_spec.md`)* (hallado al revisar el PR #11,

@@ -70,7 +70,7 @@ El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api
 ### Cuentas
 
 - `GET /api/v1/accounts/`
-- `GET /api/v1/accounts/summary` — saldo total por moneda de **TODAS** las cuentas del usuario, sin filtro de destacadas (Fase 11 §11.5). Devuelve `BalanceByCurrency[]`. Es distinto de `GET /dashboard/summary`, cuyo array `balances` sí filtra por cuentas destacadas cuando existen; este endpoint alimenta el encabezado de `accounts/page.tsx`, cuya lista tampoco filtra, para que el total coincida con las tarjetas listadas.
+- `GET /api/v1/accounts/summary` — saldo total por moneda de **TODAS** las cuentas del usuario (Fase 11 §11.5). Devuelve `BalanceByCurrency[]`. Alimenta el encabezado de `accounts/page.tsx`, para que el total coincida con las tarjetas listadas.
 - `GET /api/v1/accounts/{account_id}`
 - `GET /api/v1/accounts/{account_id}/monthly-summary` (Fase 17 §17.1.2, Decisión 17.1.2,
   actualizado Fase 30 B2) — saldo/balance del mes de **una sola cuenta**, derivado de sus
@@ -591,8 +591,8 @@ En el dashboard, el progreso de presupuesto llega ya calculado desde el backend,
 
 El frontend asume:
 
-- `balances` (`BalanceByCurrency[]`) — saldos por moneda de las cuentas **destacadas** (o todas si no hay destacadas). Desde Fase 11 §11.3 el dashboard ya no renderiza este array como card "Balance Total": esa vista vive en `/accounts` vía `GET /accounts/summary`, que no filtra por destacadas. **No depende del mes consultado** (Fase 29): sigue siendo el saldo actual de las cuentas, no un saldo histórico del mes que se está mirando.
-- `monthly_income_by_currency` / `monthly_expense_by_currency` (`BalanceByCurrency[]`) — del mes consultado, también solo sobre cuentas destacadas.
+- `balances` (`BalanceByCurrency[]`) — saldos por moneda de **todas** las cuentas. Desde Fase 11 §11.3 el dashboard ya no renderiza este array como card "Balance Total": esa vista vive en `/accounts` vía `GET /accounts/summary`. **No depende del mes consultado** (Fase 29): sigue siendo el saldo actual de las cuentas, no un saldo histórico del mes que se está mirando.
+- `monthly_income_by_currency` / `monthly_expense_by_currency` (`BalanceByCurrency[]`) — del mes consultado, sobre **todas** las cuentas. `highlighted` no filtra ningún campo del resumen.
 - `savings_rate` (`number | null`, Fase 47) — porcentaje del ingreso real del mes que no se gastó, a un decimal, en la moneda preferida. `null` sin ingresos; puede ser negativo.
 - `monthly_flow_balance` (`number`, Fase 11 §11.3; Fase 29; reescrito Fase 31 — Decisión B9,
   Q9) — en la moneda preferida, calculado por el backend: **siempre** ingresos reales
@@ -606,7 +606,7 @@ El frontend asume:
   falta (el rótulo es siempre "Balance de \<mes\>"), pero el campo se conserva sin default —
   un cliente que lo siga leyendo ve siempre `'actual'`, nunca un campo ausente.
 - `first_transaction_month` (`string | null`, Fase 29) — mes `"YYYY-MM"` (en la zona del usuario, Fase 34) de la transacción más antigua del usuario, sobre todas las cuentas. Es el límite inferior del `◀`; `null` = usuario sin transacciones, la navegación no tiene hacia dónde ir.
-- `expense_currencies` (`string[]`, Fase 29) — monedas con gasto en el mes consultado, sobre **todas** las cuentas (no solo las destacadas), con la preferida primero. Alimenta los chips de moneda de "Gastos por categoría": las barras que el chip filtra cuentan todas las cuentas, así que el universo tiene que ser ese. La moneda preferida solo aparece si tiene gasto en el mes, y el frontend la suma igual a las opciones para que el chip nunca quede sin nada que mostrar.
+- `expense_currencies` (`string[]`, Fase 29) — monedas con gasto en el mes consultado, sobre **todas** las cuentas, con la preferida primero. Alimenta los chips de moneda de "Gastos por categoría". La moneda preferida solo aparece si tiene gasto en el mes, y el frontend la suma igual a las opciones para que el chip nunca quede sin nada que mostrar.
 
 - `planned_expense` (`BalanceByCurrency[]`, Fase 36) — de `monthly_expense_by_currency`, lo **planeado** (gastos pagados con un sobre; monto total de la transacción), mismo universo de cuentas. **Desglose, no resta nada**: el gasto, el balance de flujo, los presupuestos y Analítica cuentan el total. Una moneda sin planeado no aparece. `GET /dashboard/cashflow-series` trae su par, `planned_expense: string` (parte de `total_expense`), para el KPI de Analítica.
 - `accounts_total`, `committed`, `free_to_spend` (`BalanceByCurrency[]`, Fase 35) — **disponible real**: saldo de **todas** las cuentas, lo apartado en sobres activos y la diferencia, con la misma lista de monedas y la preferida primero. Foto de **hoy** (no depende del mes consultado). `free_to_spend` **puede ser negativo** (estás usando dinero apartado): la UI lo explica, no bloquea nada. El flujo mensual sigue siendo la cifra principal; esto es una cifra secundaria.

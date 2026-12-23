@@ -475,7 +475,8 @@ Entrada:
   `422` de Pydantic, `detail` en lista.
 - `currency`: código de moneda ISO 4217 de 3 letras mayúsculas (default `"COP"`). Formato
   `^[A-Z]{3}$` — `"zzzzzz"`, `""`, `"cop"`, `"XX"` → `422`.
-- `highlighted`: si la cuenta es destacada (default `false`).
+- `highlighted`: si la cuenta es destacada (default `false`). Solo ordena la lista de cuentas; no
+  afecta ningún total.
 
 Salida:
 
@@ -490,8 +491,7 @@ Salida:
 
 ### `GET /api/v1/accounts/summary`
 
-Saldo total por moneda de TODAS las cuentas del usuario, agrupado por moneda. A diferencia
-de `GET /api/v1/dashboard/summary`, **no** filtra por cuentas destacadas — el total coincide
+Saldo total por moneda de TODAS las cuentas del usuario, agrupado por moneda. El total coincide
 con la suma de todas las tarjetas listadas en la vista de cuentas (Fase 11 §11.5).
 
 Salida: array de `{currency, total}`.
@@ -1283,23 +1283,20 @@ Devuelve (`DashboardSummary`):
   falta, pero el campo se conserva sin default (un cliente que lo siga leyendo ve siempre
   `"actual"`, nunca un campo ausente).
 - `first_transaction_month` (Fase 29): mes `"YYYY-MM"` (en la zona del usuario, Fase 34) de la transacción más antigua del
-  usuario, o `null` si no tiene ninguna. Va sobre **todas** las cuentas (no solo las
-  destacadas) porque gobierna la página entera del dashboard, y respeta el borrado lógico. Es
+  usuario, o `null` si no tiene ninguna. Va sobre **todas** las cuentas y respeta el borrado lógico. Es
   el límite inferior de la navegación por mes del frontend.
 - `expense_currencies` (Fase 29): monedas distintas con gasto (`type == "expense"`) en el mes
   consultado, sobre **todas** las cuentas, con la preferida primero y el resto alfabético.
-  Es un universo deliberadamente distinto al de `monthly_expense_by_currency` (que solo suma
-  las cuentas destacadas): alimenta el selector de moneda del frontend, que filtra las barras
-  de `category-distribution`, y esas cuentan todas las cuentas. La preferida **no** se agrega
+  Son las mismas monedas de `monthly_expense_by_currency`; alimenta el selector de moneda del
+  frontend, que filtra las barras de `category-distribution`. La preferida **no** se agrega
   si no tiene gasto en el mes.
 
 - `accounts_total`, `committed`, `free_to_spend` (Fase 35, **disponible real**): tres arrays de
   `{currency, total}` con la **misma lista de monedas** (unión de las monedas de cuentas y de
-  sobres, preferida primero). `accounts_total` = Σ saldo de **todas** las cuentas (no solo las
-  destacadas), `committed` = Σ saldos de los sobres **activos** y `free_to_spend` =
+  sobres, preferida primero). `accounts_total` = Σ saldo de **todas** las cuentas, `committed` = Σ saldos de los sobres **activos** y `free_to_spend` =
   `accounts_total − committed`. **Pueden ser negativos** (`free_to_spend < 0` = estás usando
   dinero apartado; el backend no bloquea nada). Son una foto de **hoy**: no dependen de
-  `year`/`month`. Sin conversión entre monedas. `balances` (cuentas destacadas) no cambia.
+  `year`/`month`. Sin conversión entre monedas. `balances` no cambia.
 - `pending_recurring`, `free_this_month` (Fase 46, **libre este mes**): dos arrays con las mismas monedas y orden que
   `free_to_spend`. `pending_recurring` = ocurrencias sin resolver de las reglas de **gasto** activas hasta fin de mes
   (zona del usuario), incluidas todas las vencidas; lo que se paga con un sobre activo cuenta solo por lo que le falte
@@ -1310,12 +1307,9 @@ Devuelve (`DashboardSummary`):
   `accounts_total + cdt_total`. Foto de hoy (ignoran `year`/`month`). **No alteran** `free_to_spend`,
   `committed` ni `balances`: el CDT no es dinero disponible.
 
-Universo de cuentas: `balances`, `monthly_income_by_currency` y `monthly_expense_by_currency`
-solo incluyen cuentas marcadas como destacadas (`highlighted=true`); si no hay destacadas,
-incluyen todas. Es el único agregado del dashboard con ese filtro — las barras de
-`category-distribution` y el `spent` de `budgets-progress` cuentan **todas** las cuentas
-(inconsistencia conocida, registrada en `docs/TODO.md`; `first_transaction_month` y
-`expense_currencies` también van sobre todas).
+Universo de cuentas: **todas** las del usuario, en todos los campos, igual que
+`category-distribution` y `budgets-progress`. `highlighted` no filtra nada (hasta 2026-12-23
+`balances` y los agregados del mes sumaban solo las destacadas).
 
 ### `GET /api/v1/dashboard/budgets-progress`
 
