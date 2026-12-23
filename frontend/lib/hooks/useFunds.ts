@@ -8,6 +8,8 @@ import type {
   Fund,
   FundDetail,
   FundEntry,
+  SplitPayload,
+  SplitProposal,
   UpdateFundPayload,
 } from '@/types/api';
 
@@ -76,6 +78,39 @@ export function useFundMovement(id: string | number, kind: 'contributions' | 'wi
     mutationFn: async (payload: { amount: number; note?: string }) =>
       (await api.post(`funds/${id}/${kind}`, payload)).data as FundEntry,
     onSuccess: () => invalidate(id),
+  });
+}
+
+/** Reparto propuesto de un ingreso recién guardado (Fase 47). Se pide una vez por ingreso: refrescarla
+ *  con el diálogo abierto cambiaría los montos que se están editando. */
+export function useSplitProposal(transactionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.funds.splitProposal(transactionId),
+    enabled: transactionId !== null,
+    queryFn: async () =>
+      (await api.get('funds/split-proposal', { params: { transaction_id: transactionId } }))
+        .data as SplitProposal,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** Aporta a varios sobres de una vez: todos o ninguno (Fase 47, D47-16). */
+export function useSplitIncome() {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateFunds();
+  return useMutation({
+    mutationFn: async ({
+      idempotencyKey,
+      ...payload
+    }: SplitPayload & { idempotencyKey: string }) => {
+      await api.post('funds/split', payload, { headers: { 'Idempotency-Key': idempotencyKey } });
+    },
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: queryKeys.funds.details() });
+    },
   });
 }
 

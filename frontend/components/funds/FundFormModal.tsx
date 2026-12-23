@@ -51,18 +51,25 @@ export default function FundFormModal({ fund, accounts, onClose, onCreated }: Fu
     fund?.target_months ? String(fund.target_months) : '6'
   );
   const [targetDate, setTargetDate] = useState(fund?.target_date ?? '');
+  const savedMonthly =
+    fund && fund.monthly_contribution !== null ? String(Number(fund.monthly_contribution)) : '';
+  const [monthly, setMonthly] = useState(savedMonthly);
   const [errors, setErrors] = useState<{
     name?: string;
     account?: string;
     amount?: string;
     months?: string;
     date?: string;
+    monthly?: string;
     form?: string;
   }>({});
 
   const usesMonths = kind === 'emergency' && goalMode === 'months';
   // A4: un gasto anual sin vencimiento no es un gasto anual.
   const dateRequired = kind === 'annual_expense';
+  // Fase 47 (D47-2): con fecha, la cuota la calcula el plan; el aporte fijo solo aplica sin ella.
+  const usesMonthly = !dateRequired && !targetDate;
+  const effectiveMonthly = usesMonthly ? monthly : '';
   // La moneda del sobre es la de su cuenta y no se elige; al editar solo caben cuentas de la
   // misma moneda (el backend responde 422 si no).
   // El fondo de emergencia solo cuenta dinero líquido: el backend rechaza (422) una tarjeta de
@@ -95,6 +102,8 @@ export default function FundFormModal({ fund, accounts, onClose, onCreated }: Fu
     if (targetDate && dateChanged && targetDate < today) {
       next.date = 'La fecha debe ser hoy o posterior.';
     }
+    const monthlyError = validateAmountText(effectiveMonthly, { allowEmpty: true });
+    if (monthlyError) next.monthly = monthlyError;
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -119,6 +128,9 @@ export default function FundFormModal({ fund, accounts, onClose, onCreated }: Fu
         payload.target_amount = Number(targetAmount);
       }
       if (dateChanged) payload.target_date = targetDate || null;
+      if (effectiveMonthly !== savedMonthly) {
+        payload.monthly_contribution = effectiveMonthly ? Number(effectiveMonthly) : null;
+      }
       if (Object.keys(payload).length === 0) return onClose();
       updateMutation.mutate(payload, {
         onSuccess: () => {
@@ -134,6 +146,7 @@ export default function FundFormModal({ fund, accounts, onClose, onCreated }: Fu
     if (usesMonths) payload.target_months = Number(targetMonths);
     else payload.target_amount = Number(targetAmount);
     if (targetDate) payload.target_date = targetDate;
+    if (effectiveMonthly) payload.monthly_contribution = Number(effectiveMonthly);
     createMutation.mutate(payload, {
       onSuccess: (created) => {
         toast.success('Sobre creado');
@@ -267,6 +280,23 @@ export default function FundFormModal({ fund, accounts, onClose, onCreated }: Fu
             </button>
           )}
         </div>
+
+        {usesMonthly && (
+          <div>
+            <AmountInput
+              label="Aporte mensual (opcional)"
+              value={monthly}
+              currency={currency}
+              onChange={setMonthly}
+              error={errors.monthly}
+              className="bg-background"
+            />
+            <p className="text-text-muted mt-1 text-xs">
+              Se propone cada mes al registrar un ingreso en esta cuenta. Con fecha objetivo se
+              calcula solo.
+            </p>
+          </div>
+        )}
 
         {errors.form && (
           <p role="alert" className="text-danger text-sm">

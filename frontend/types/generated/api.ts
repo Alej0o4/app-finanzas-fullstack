@@ -565,6 +565,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/funds/split-proposal': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Proponer Reparto */
+    get: operations['proponer_reparto_api_v1_funds_split_proposal_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/funds/split': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Repartir Ingreso */
+    post: operations['repartir_ingreso_api_v1_funds_split_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/funds/{fund_id}': {
     parameters: {
       query?: never;
@@ -1715,6 +1749,8 @@ export interface components {
       planned_expense: components['schemas']['BalanceByCurrency'][];
       /** Monthly Flow Balance */
       monthly_flow_balance: string;
+      /** Savings Rate */
+      savings_rate: number | null;
       /**
        * Monthly Flow Basis
        * @deprecated
@@ -1756,6 +1792,8 @@ export interface components {
       target_months?: number | null;
       /** Target Date */
       target_date?: string | null;
+      /** Monthly Contribution */
+      monthly_contribution?: number | string | null;
     };
     /** FundDetailResponse */
     FundDetailResponse: {
@@ -1777,6 +1815,8 @@ export interface components {
       target_months?: number | null;
       /** Target Date */
       target_date?: string | null;
+      /** Monthly Contribution */
+      monthly_contribution?: string | null;
       /** Progress Pct */
       progress_pct?: number | null;
       /** Remaining */
@@ -1875,6 +1915,8 @@ export interface components {
       target_months?: number | null;
       /** Target Date */
       target_date?: string | null;
+      /** Monthly Contribution */
+      monthly_contribution?: string | null;
       /** Progress Pct */
       progress_pct?: number | null;
       /** Remaining */
@@ -1914,7 +1956,7 @@ export interface components {
     /**
      * FundUpdate
      * @description Actualización parcial (`model_fields_set`): solo cambian los campos enviados. No se puede
-     *     cambiar `kind` ni la moneda. Enviar `target_date: null` quita la fecha.
+     *     cambiar `kind` ni la moneda. Enviar `target_date: null` o `monthly_contribution: null` los quita.
      */
     FundUpdate: {
       /** Name */
@@ -1927,6 +1969,8 @@ export interface components {
       target_months?: number | null;
       /** Target Date */
       target_date?: string | null;
+      /** Monthly Contribution */
+      monthly_contribution?: number | string | null;
     };
     /**
      * GoogleLoginRequest
@@ -2268,6 +2312,46 @@ export interface components {
        * Format: email
        */
       email: string;
+    };
+    /** SplitCreate */
+    SplitCreate: {
+      /** Transaction Id */
+      transaction_id: number;
+      /** Items */
+      items: components['schemas']['SplitItem'][];
+    };
+    /** SplitItem */
+    SplitItem: {
+      /** Fund Id */
+      fund_id: number;
+      /** Amount */
+      amount: number | string;
+    };
+    /**
+     * SplitProposal
+     * @description Reparto propuesto de un ingreso (Fase 47). `items` vacío = no hay nada que proponer.
+     */
+    SplitProposal: {
+      /** Transaction Id */
+      transaction_id: number;
+      /** Currency */
+      currency: string;
+      /** Income */
+      income: string;
+      /** Items */
+      items: components['schemas']['SplitProposalItem'][];
+    };
+    /** SplitProposalItem */
+    SplitProposalItem: {
+      /** Fund Id */
+      fund_id: number;
+      /** Name */
+      name: string;
+      kind: components['schemas']['FundKind'];
+      /** Suggested */
+      suggested: string;
+      /** Amount */
+      amount: string;
     };
     /** SuggestionResponse */
     SuggestionResponse: {
@@ -4071,6 +4155,71 @@ export interface operations {
         content: {
           'application/json': components['schemas']['FundResponse'];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  proponer_reparto_api_v1_funds_split_proposal_get: {
+    parameters: {
+      query: {
+        /** @description Ingreso recién registrado */
+        transaction_id: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SplitProposal'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  repartir_ingreso_api_v1_funds_split_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'Idempotency-Key'?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SplitCreate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

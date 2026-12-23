@@ -15,9 +15,15 @@ const PACE_STYLES: Record<FundPace, { label: string; className: string }> = {
 
 /** D10 (Fase 36): sobre activo, vaciado por gastos enlazados. Presentación de campos del backend
  *  (`balance`, `linked_expenses_count`). El backend no cambió `pace` ni `required_contribution`: la UI
- *  oculta el atraso y el aporte sugerido de un sobre pagado (chip, barra y `FundProgress`). */
+ *  oculta el atraso y el aporte sugerido de un sobre pagado (chip, barra y `FundProgress`).
+ *  Con aporte mensual nunca está "pagado": si se vacía, hay que reponerlo (Fase 47, D47-5). */
 export function isFundPaid(fund: Fund): boolean {
-  return fund.status === 'active' && Number(fund.balance) === 0 && fund.linked_expenses_count > 0;
+  return (
+    fund.status === 'active' &&
+    fund.monthly_contribution === null &&
+    Number(fund.balance) === 0 &&
+    fund.linked_expenses_count > 0
+  );
 }
 
 /** Chip de estado del sobre: "Pagado" (D10) o, si no, el ritmo. */

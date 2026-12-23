@@ -213,6 +213,13 @@ Los hooks de mutación de `lib/hooks/useFunds.ts` invalidan siempre:
 el detalle ya no existe y, con la página aún montada, refetchearlo (o quitarlo del caché) daría un 404
 visible. La página de detalle navega a `/funds` tras borrar.
 
+**Repartir un ingreso (Fase 47).** Guardar o confirmar un ingreso llama a `useIncomeSplitStore.getState().offer(id)`;
+`IncomeSplitDialog`, montado en el layout del dashboard, pide `funds.splitProposal(id)` → `['fund-split', id]` y se abre si
+hay algo que proponer. Vive en un store porque debe sobrevivir al cierre del formulario y a la redirección desde
+`/capture`. Es una cola: se atiende un ingreso a la vez, y uno sin nada que proponer
+se descarta. La key queda fuera de `['funds']` a propósito: una invalidación no debe cambiar los montos que se editan.
+`useSplitIncome` invalida `funds.all()`, `funds.details()` y `dashboard.summary()`.
+
 Crear/editar/borrar una **cuenta** ya invalida `dashboard.summary()`, que es lo que refresca
 `free_to_spend`; no hace falta invalidar `funds` salvo que cambie el respaldo (`backing_shortfall`),
 que se refresca al volver a la pantalla de sobres.

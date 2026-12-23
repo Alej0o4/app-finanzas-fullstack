@@ -26,6 +26,9 @@ class DashboardSummary(BaseModel):
     # de esta fase era `Decimal | None` con dos bases distintas según el mes — ver
     # `monthly_flow_basis` abajo.
     monthly_flow_balance: Decimal
+    # 🆕 Fase 47 (D47-17): % del ingreso real del mes que no se gastó, a un decimal, con las mismas
+    # cifras de `monthly_flow_balance`. `null` sin ingresos; puede ser negativo. Sin default.
+    savings_rate: float | None
     # 🆕 Fase 29 (Decisiones B2/B6) — SIN default a propósito. `obtener_resumen` devuelve
     # un dict plano, no una instancia de este schema, así que un default aquí no
     # "protegería" al handler: lo ocultaría en silencio. Sin default, si el handler dejara

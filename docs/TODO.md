@@ -619,6 +619,14 @@ Deuda consciente, acordada en el `/grilling` (spec `docs/specs/fase_36_spec.md`)
 - [ ] **Selector en edición con cuenta distinta.** Al cambiar la cuenta de un gasto enlazado desde la web el
   modal lo desvincula (manda `fund_id: null`); solo un cliente API ve el `409`.
 
+## 🟡 Deuda de la Fase 47 (págate primero, 2026-12-23)
+
+- [ ] **"Ahora no" no se puede deshacer:** para volver a la propuesta hay que aportar sobre por sobre desde `/funds`.
+- [ ] **Un recurrente de un mes anterior no propone reparto:** el salario del 30 confirmado el 1 queda con fecha del mes
+  pasado. Revisar si pasa seguido en el uso real.
+- [ ] **Repartir dos veces el mismo ingreso** por la API es posible con claves de idempotencia distintas: los aportes no
+  guardan de qué ingreso salieron.
+
 ## 🟡 Deuda de la Fase 46 (libre este mes, 2026-12-23)
 
 - [ ] **Un recurrente pagado a mano se resta dos veces** hasta saltar la ocurrencia: la app no relaciona un gasto

@@ -47,6 +47,8 @@ from app.schemas.funds import (
     FundResponse,
     FundStatus,
     FundUpdate,
+    SplitCreate,
+    SplitProposal,
 )
 from app.schemas.notifications import NotificationResponse, NotificationType, UnreadCountResponse
 from app.schemas.push import (
@@ -168,6 +170,8 @@ __all__ = [
     "RecurringUpdate",
     "RefreshRequest",
     "ResendVerificationRequest",
+    "SplitCreate",
+    "SplitProposal",
     "SuggestionResponse",
     "TokenResponse",
     "TransactionBase",

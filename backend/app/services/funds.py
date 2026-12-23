@@ -9,6 +9,7 @@ sin leer el reloj ni construir `datetime` naive — `core/periods.py` es el úni
 aritmética) y la lógica con DB abajo.
 """
 
+import hashlib
 from datetime import date, datetime
 from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
@@ -26,6 +27,7 @@ CENTAVO = Decimal("0.01")
 MESES_PROMEDIO = 3  # D3: meses completos que promedian el gasto del fondo de emergencia
 KINDS_META_FIJA = {"annual_expense", "goal"}
 _MSG_NO_EXISTE = "El sobre no existe o no tienes permisos."
+_MSG_INGRESO_NO_EXISTE = "El ingreso no existe o no tienes permisos."
 _MSG_EMERGENCIA_CREDITO = (
     "El fondo de emergencia solo cuenta dinero líquido: no se puede respaldar con una tarjeta de crédito."
 )
@@ -59,6 +61,35 @@ def proxima_cuota(restante: Decimal | None, meses: int | None) -> Decimal | None
     if restante is None or meses is None or restante <= 0 or meses <= 1:
         return None
     return aporte_requerido(restante, meses - 1)
+
+
+def cuota_fija(aporte: Decimal, aportado: Decimal, restante: Decimal | None) -> Decimal | None:
+    """Lo que falta este mes de un aporte mensual fijo (Fase 47 D47-3), topado por lo que falta para
+    la meta (`None` = sin meta calculable, sin tope). `None` si no hay nada que aportar."""
+    falta = aporte - aportado
+    if restante is not None:
+        falta = min(falta, restante)
+    return falta if falta > 0 else None
+
+
+def prioridad_reparto(sobre: dict) -> tuple:
+    """Orden del reparto de un ingreso (D47-10): emergencia, con fecha (la más cercana primero),
+    sin fecha."""
+    if sobre["kind"] == "emergency":
+        return (0, date.min, sobre["id"])
+    if sobre["target_date"] is not None:
+        return (1, sobre["target_date"], sobre["id"])
+    return (2, date.min, sobre["id"])
+
+
+def asignar(ingreso: Decimal, cuotas: list[Decimal]) -> list[Decimal]:
+    """Reparte `ingreso` entre `cuotas` en orden, hasta agotarlo (D47-10)."""
+    montos = []
+    for cuota in cuotas:
+        monto = min(cuota, ingreso)
+        montos.append(monto)
+        ingreso -= monto
+    return montos
 
 
 def ritmo(saldo: Decimal, meta: Decimal | None, creado: date, objetivo: date | None, hoy: date) -> str | None:
@@ -129,17 +160,19 @@ def _saldos(db: Session, fund_ids: list[int]) -> dict[int, Decimal]:
     return {fund_id: total for fund_id, total in filas}
 
 
-def _netos_del_periodo(db: Session, fund_ids: list[int], periodo: str) -> dict[int, Decimal]:
-    """Neto (aportes - retiros) de cada sobre en el período `YYYY-MM` dado."""
+def _netos_del_periodo(
+    db: Session, fund_ids: list[int], periodo: str, *, solo_manuales: bool = False
+) -> dict[int, Decimal]:
+    """Neto (aportes - retiros) de cada sobre en el período `YYYY-MM` dado. `solo_manuales` deja
+    fuera las entradas de gastos pagados con el sobre (Fase 47 D47-3)."""
     if not fund_ids:
         return {}
-    filas = (
-        db.query(models.FundEntry.fund_id, func.sum(models.FundEntry.amount))
-        .filter(models.FundEntry.fund_id.in_(fund_ids), models.FundEntry.period == periodo)
-        .group_by(models.FundEntry.fund_id)
-        .all()
+    consulta = db.query(models.FundEntry.fund_id, func.sum(models.FundEntry.amount)).filter(
+        models.FundEntry.fund_id.in_(fund_ids), models.FundEntry.period == periodo
     )
-    return {fund_id: total for fund_id, total in filas}
+    if solo_manuales:
+        consulta = consulta.filter(models.FundEntry.transaction_id.is_(None))
+    return {fund_id: total for fund_id, total in consulta.group_by(models.FundEntry.fund_id).all()}
 
 
 def _enlaces(
@@ -283,6 +316,10 @@ def _respuesta(
     sugerido = max(cuota - neto_mes, Decimal("0.00")) if cuota is not None else None
     if sugerido is not None and sugerido <= 0:
         sugerido = None
+    proxima = proxima_cuota(restante, meses)
+    if fund.monthly_contribution is not None:  # Fase 47: excluyente con la fecha objetivo
+        sugerido = cuota_fija(fund.monthly_contribution, neto_mes, restante)
+        proxima = cuota_fija(fund.monthly_contribution, Decimal("0.00"), restante)
     es_emergencia = fund.kind == "emergency"
     return {
         "id": fund.id,
@@ -295,11 +332,12 @@ def _respuesta(
         "target_amount": meta,
         "target_months": fund.target_months,
         "target_date": objetivo,
+        "monthly_contribution": fund.monthly_contribution,
         "progress_pct": progreso(saldo, meta),
         "remaining": restante,
         "months_remaining": meses,
-        "required_contribution": sugerido if restante else None,
-        "next_month_contribution": proxima_cuota(restante, meses),
+        "required_contribution": sugerido if restante or restante is None else None,
+        "next_month_contribution": proxima,
         "pace": ritmo(saldo, meta, dia_local(fund.created_at, tz), objetivo, hoy) if fund.created_at else None,
         "monthly_expense_avg": promedio if es_emergencia else None,
         "runway_months": runway(saldo, promedio) if es_emergencia else None,
@@ -323,7 +361,11 @@ def _construir(db: Session, user: models.User, fondos: list[models.Fund], ahora:
     )
     ids = {f.id for f in fondos} | {f.id for f in activos}
     saldos = _saldos(db, list(ids))
-    netos = _netos_del_periodo(db, [f.id for f in fondos], f"{hoy.year:04d}-{hoy.month:02d}")
+    periodo = f"{hoy.year:04d}-{hoy.month:02d}"
+    netos = _netos_del_periodo(db, [f.id for f in fondos if f.monthly_contribution is None], periodo)
+    netos |= _netos_del_periodo(
+        db, [f.id for f in fondos if f.monthly_contribution is not None], periodo, solo_manuales=True
+    )
     apartado: dict[int, Decimal] = {}
     for f in activos:
         apartado[f.account_id] = apartado.get(f.account_id, Decimal("0.00")) + saldos.get(f.id, Decimal("0.00"))
@@ -421,8 +463,14 @@ def _validar_fecha_objetivo(objetivo: date, hoy: date) -> None:
         raise ValidationError("La fecha objetivo no puede ser anterior a hoy.")
 
 
+def _validar_aporte_sin_fecha(aporte: Decimal | None, objetivo: date | datetime | None) -> None:
+    if aporte is not None and objetivo is not None:
+        raise ValidationError("Un sobre lleva fecha objetivo o aporte mensual, no los dos.")
+
+
 def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
     tz = get_zoneinfo(user.timezone)
+    _validar_aporte_sin_fecha(datos.monthly_contribution, datos.target_date)
     cuenta = _cuenta_del_usuario(db, user.id, datos.account_id)
     _validar_cuenta_para_tipo(datos.kind.value, cuenta)
     if datos.target_date is not None:
@@ -436,6 +484,7 @@ def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
         target_amount=datos.target_amount,
         target_months=datos.target_months,
         target_date=mediodia_local(datos.target_date, tz) if datos.target_date else None,
+        monthly_contribution=datos.monthly_contribution,
         status="active",
     )
     db.add(fund)
@@ -494,6 +543,10 @@ def actualizar(db: Session, user: models.User, fund_id: int, datos, ahora: datet
             _validar_fecha_objetivo(datos.target_date, dia_local(ahora, tz))
             fund.target_date = mediodia_local(datos.target_date, tz)
 
+    if "monthly_contribution" in enviados:
+        fund.monthly_contribution = datos.monthly_contribution
+    _validar_aporte_sin_fecha(fund.monthly_contribution, fund.target_date)
+
     db.commit()
     db.refresh(fund)
     return _construir(db, user, [fund], ahora)[0]
@@ -504,21 +557,11 @@ def _saldo_bloqueado(db: Session, fund_id: int) -> Decimal:
     return _saldos(db, [fund_id]).get(fund_id, Decimal("0.00"))
 
 
-def registrar_movimiento(
-    db: Session, user: models.User, fund_id: int, tipo: str, monto: Decimal, nota: str | None, ahora: datetime
+def _entrada_manual(
+    fund: models.Fund, user: models.User, tipo: str, monto: Decimal, nota: str | None, ahora: datetime
 ) -> models.FundEntry:
-    """Aporte (`contribution`) o retiro (`withdrawal`). Toma el row-lock del sobre antes de
-    leer el saldo, así dos retiros concurrentes no pueden dejarlo en negativo (B6)."""
-    tz = get_zoneinfo(user.timezone)
-    fund = _obtener(db, user.id, fund_id, bloquear=True)
-    if fund.status != "active":
-        raise ConflictError("El sobre está archivado.")
-    if tipo == "withdrawal":
-        saldo = _saldo_bloqueado(db, fund.id)
-        if monto > saldo:
-            raise ValidationError(f"El sobre solo tiene {saldo} apartado.")
-    hoy = dia_local(ahora, tz)
-    entrada = models.FundEntry(
+    hoy = dia_local(ahora, get_zoneinfo(user.timezone))
+    return models.FundEntry(
         fund_id=fund.id,
         user_id=user.id,
         amount=monto if tipo == "contribution" else -monto,
@@ -527,10 +570,109 @@ def registrar_movimiento(
         period=f"{hoy.year:04d}-{hoy.month:02d}",
         note=nota,
     )
+
+
+def registrar_movimiento(
+    db: Session, user: models.User, fund_id: int, tipo: str, monto: Decimal, nota: str | None, ahora: datetime
+) -> models.FundEntry:
+    """Aporte (`contribution`) o retiro (`withdrawal`). Toma el row-lock del sobre antes de
+    leer el saldo, así dos retiros concurrentes no pueden dejarlo en negativo (B6)."""
+    fund = _obtener(db, user.id, fund_id, bloquear=True)
+    if fund.status != "active":
+        raise ConflictError("El sobre está archivado.")
+    if tipo == "withdrawal":
+        saldo = _saldo_bloqueado(db, fund.id)
+        if monto > saldo:
+            raise ValidationError(f"El sobre solo tiene {saldo} apartado.")
+    entrada = _entrada_manual(fund, user, tipo, monto, nota, ahora)
     db.add(entrada)
     db.commit()
     db.refresh(entrada)
     return entrada
+
+
+# --------------------------------------------------------------------------------------
+# Reparto de un ingreso, "Págate primero" (Fase 47). Los aportes no guardan el ingreso (D47-14).
+# --------------------------------------------------------------------------------------
+def _es_repartible(db: Session, user: models.User, tx: models.Transaction, ahora: datetime) -> bool:
+    """D47-7: ingreso del mes en curso (zona del usuario) en una categoría de ingreso. En una
+    categoría de gasto es un reembolso."""
+    if tx.type != "income":
+        return False
+    tz = get_zoneinfo(user.timezone)
+    dia, hoy = dia_local(tx.date, tz), dia_local(ahora, tz)
+    if (dia.year, dia.month) != (hoy.year, hoy.month):
+        return False
+    return db.query(models.Category.type).filter(models.Category.id == tx.category_id).scalar() == "income"
+
+
+def _esta_pagado(sobre: dict) -> bool:
+    """D47-5/D47-8: vaciado por sus gastos y sin aporte mensual (igual que `isFundPaid` en la UI)."""
+    return sobre["balance"] == 0 and sobre["linked_expenses_count"] > 0 and sobre["monthly_contribution"] is None
+
+
+def proponer_reparto(db: Session, user: models.User, transaction_id: int, ahora: datetime) -> dict:
+    tx = obtener_propio(db, models.Transaction, user.id, transaction_id, _MSG_INGRESO_NO_EXISTE)
+    items: list[dict] = []
+    if _es_repartible(db, user, tx, ahora):
+        fondos = (
+            db.query(models.Fund)
+            .filter(
+                models.Fund.user_id == user.id,
+                models.Fund.account_id == tx.account_id,
+                models.Fund.status == "active",
+            )
+            .all()
+        )
+        sobres = [s for s in _construir(db, user, fondos, ahora) if s["required_contribution"] and not _esta_pagado(s)]
+        sobres.sort(key=prioridad_reparto)
+        montos = asignar(tx.amount, [s["required_contribution"] for s in sobres])
+        items = [
+            {
+                "fund_id": s["id"],
+                "name": s["name"],
+                "kind": s["kind"],
+                "suggested": s["required_contribution"],
+                "amount": monto,
+            }
+            for s, monto in zip(sobres, montos, strict=True)
+        ]
+    return {"transaction_id": tx.id, "currency": tx.currency, "income": tx.amount, "items": items}
+
+
+def repartir(
+    db: Session, user: models.User, transaction_id: int, items, ahora: datetime, clave: str | None = None
+) -> None:
+    """Un aporte por sobre, todos o ninguno (D47-12). Locks: transacción → sobres por id (D47-13).
+    `clave` (Idempotency-Key) evita aportar dos veces si se reintenta tras perder la respuesta: el
+    lock de la transacción serializa los reintentos, así que basta consultarla después de tomarlo."""
+    tx = obtener_propio(db, models.Transaction, user.id, transaction_id, _MSG_INGRESO_NO_EXISTE, bloquear=True)
+    items = sorted(items, key=lambda i: i.fund_id)
+    if clave is not None:
+        contenido = f"split:{tx.id}:" + ",".join(f"{i.fund_id}={i.amount:.2f}" for i in items)
+        huella = hashlib.sha256(contenido.encode()).hexdigest()
+        previa = (
+            db.query(models.IdempotencyKey)
+            .filter(models.IdempotencyKey.user_id == user.id, models.IdempotencyKey.key == clave)
+            .first()
+        )
+        if previa is not None:
+            if previa.request_hash != huella:
+                raise ConflictError("Este reparto ya se registró con otros montos. Revisa tus sobres.")
+            return
+        db.add(models.IdempotencyKey(user_id=user.id, key=clave, request_hash=huella, transaction_id=tx.id))
+    if not _es_repartible(db, user, tx, ahora):
+        raise ValidationError("Solo se puede repartir un ingreso del mes en curso.")
+    if sum((i.amount for i in items), Decimal("0.00")) > tx.amount:
+        raise ValidationError("El reparto no puede superar el ingreso.")
+    for item in items:
+        fund = _obtener(db, user.id, item.fund_id, bloquear=True)
+        if fund.status != "active":
+            raise ConflictError(f"El sobre «{fund.name}» está archivado.")
+        if fund.account_id != tx.account_id:
+            raise ValidationError(f"El sobre «{fund.name}» no está en la cuenta de este ingreso.")
+        db.add(_entrada_manual(fund, user, "contribution", item.amount, None, ahora))
+    db.commit()
 
 
 def archivar(db: Session, user: models.User, fund_id: int, ahora: datetime) -> dict:

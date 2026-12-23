@@ -9,6 +9,17 @@
 
 ---
 
+## Fase 47: págate primero (2026-12-23)
+
+Backend y frontend, con migración (`b7e2f4a9c318`, una columna aditiva). Spec `docs/specs/fase_47_spec.md`; las decisiones de producto las tomó el dueño y aprobó el resto con el plan.
+
+- **Reparte este ingreso:** al guardar un ingreso, o confirmar uno recurrente, un diálogo propone cuánto apartar en los sobres de esa cuenta. Montos editables y "Ahora no".
+- **Prioridad:** fondo de emergencia, sobres con fecha (la más cercana primero) y sobres sin fecha.
+- **Aporte mensual:** campo opcional en los sobres sin fecha objetivo, para que también tengan cuota.
+- **Tasa de ahorro:** "Ahorraste el 23 % de tus ingresos" bajo el balance del mes.
+
+---
+
 ## Fase 46: libre este mes, filtros de transacciones y moneda del dashboard (2026-12-23)
 
 Backend y frontend, con migración (`a9d4c7e2b516`, dos columnas aditivas). Spec `docs/specs/fase_46_spec.md`; decisiones revisadas y aprobadas por el dueño.

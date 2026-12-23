@@ -209,7 +209,10 @@ interés E.A. compuesto base 365, bruto, calculado por el backend; aviso de venc
 - El interés causado se muestra como rendimiento **informativo** y solo se registra como ingreso al
   redimir (no se meten ingresos que todavía no existen en el flujo).
 
-### 2.6 "Págate primero" — *Fase 47*
+### 2.6 "Págate primero" — *Fase 47* ✅ implementada 2026-12-23
+
+> Resuelto con el dueño (`docs/specs/fase_47_spec.md`): diálogo tras guardar el ingreso, solo sobres de esa cuenta,
+> aporte mensual fijo para los sobres sin fecha y el fondo de emergencia primero. Lo de abajo es el texto original.
 
 **Qué es.** Al registrar un ingreso, la app propone el reparto a los sobres (emergencia,
 provisiones, metas) **antes** de mostrar el resto como dinero libre. Suma la **tasa de ahorro**
@@ -262,7 +265,7 @@ Fase 39  Transferencias + CDT vinculado ✅ implementada 2026-10-24 (cierra QA-0
    │
 Fase 46  Libre este mes                ✅ implementada 2026-12-23 (descuenta los recurrentes del mes)
    │
-Fase 47  Págate primero                (necesita sobres probados)
+Fase 47  Págate primero                ✅ implementada 2026-12-23
    │
 Fase 48  Cierre de mes + puntaje       (necesita jobs mensuales y datos de todo lo anterior)
 ```

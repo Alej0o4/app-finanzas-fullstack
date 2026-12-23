@@ -2,10 +2,11 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import DomainError
 from app.core.security import get_current_user
 from app.models import models
 from app.schemas import schemas
@@ -34,6 +35,31 @@ def crear_sobre(
     current_user: models.User = Depends(get_current_user),
 ):
     return servicio.crear(db, current_user, datos, _ahora())
+
+
+# Antes de `/{fund_id}`: si no, "split-proposal" se leería como un id (422).
+@router.get("/split-proposal", response_model=schemas.SplitProposal)
+def proponer_reparto(
+    transaction_id: int = Query(..., description="Ingreso recién registrado"),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    return servicio.proponer_reparto(db, current_user, transaction_id, _ahora())
+
+
+@router.post("/split", status_code=status.HTTP_204_NO_CONTENT)
+def repartir_ingreso(
+    datos: schemas.SplitCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=255),
+):
+    try:
+        servicio.repartir(db, current_user, datos.transaction_id, datos.items, _ahora(), idempotency_key)
+    except DomainError:
+        db.rollback()  # todo o nada: descarta los aportes y la clave ya agregados
+        raise
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{fund_id}", response_model=schemas.FundDetailResponse)

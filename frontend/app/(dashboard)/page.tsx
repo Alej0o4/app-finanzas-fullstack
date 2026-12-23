@@ -32,6 +32,15 @@ import { monthTransactionsHref } from '@/lib/dateRanges';
 import { hourInZone } from '@/lib/dates';
 import type { BudgetProgress, DashboardSummary } from '@/types/api';
 
+/** Tasa de ahorro del mes (Fase 47, D47-18), calculada por el backend. */
+const savingsCaption = (rate: number | null): string | undefined => {
+  if (rate === null) return undefined;
+  const pct = Math.abs(rate).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+  if (rate > 0) return `Ahorraste el ${pct} % de tus ingresos`;
+  if (rate < 0) return `Gastaste un ${pct} % más de lo que ingresaste`;
+  return 'Gastaste todo lo que ingresaste';
+};
+
 /** Determina el saludo según la hora en la zona del usuario (Fase 30 F6, Fase 34 F7). */
 const getGreeting = (hours: number): string => {
   if (hours >= 5 && hours < 12) return 'Buenos días';
@@ -362,7 +371,15 @@ function DashboardScreen() {
               </Button>
             </div>
           ) : (
-            <SummaryCard label={flowLabel} size="lg" elevated secondaryStats={secondaryStats}>
+            <SummaryCard
+              label={flowLabel}
+              size="lg"
+              elevated
+              secondaryStats={secondaryStats}
+              caption={
+                summary && !summaryIsStale ? savingsCaption(summary.savings_rate) : undefined
+              }
+            >
               {summaryIsStale || flowBalanceValue === undefined ? (
                 <Skeleton className="h-9 w-48 sm:h-10" />
               ) : (

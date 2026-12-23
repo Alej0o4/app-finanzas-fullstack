@@ -30,6 +30,8 @@ class FundCreate(BaseModel):
     target_months: int | None = Field(None, ge=1, le=60)
     # Día elegido, interpretado en la zona del usuario (D9).
     target_date: date | None = None
+    # Fase 47: aporte mensual fijo, solo sin `target_date` (con fecha, la cuota la calcula el plan).
+    monthly_contribution: Decimal | None = Field(None, gt=0, decimal_places=2, max_digits=MAX_DIGITS_MONEY)
 
     @field_validator("name", mode="after")
     @classmethod
@@ -50,13 +52,14 @@ class FundCreate(BaseModel):
 
 class FundUpdate(BaseModel):
     """Actualización parcial (`model_fields_set`): solo cambian los campos enviados. No se puede
-    cambiar `kind` ni la moneda. Enviar `target_date: null` quita la fecha."""
+    cambiar `kind` ni la moneda. Enviar `target_date: null` o `monthly_contribution: null` los quita."""
 
     name: str | None = Field(None, min_length=1, max_length=100)
     account_id: int | None = None
     target_amount: Decimal | None = Field(None, gt=0, decimal_places=2, max_digits=MAX_DIGITS_MONEY)
     target_months: int | None = Field(None, ge=1, le=60)
     target_date: date | None = None
+    monthly_contribution: Decimal | None = Field(None, gt=0, decimal_places=2, max_digits=MAX_DIGITS_MONEY)
 
     @field_validator("name", mode="after")
     @classmethod
@@ -115,6 +118,8 @@ class FundResponse(BaseModel):
     target_amount: Decimal | None = None
     target_months: int | None = None
     target_date: date | None = None
+    # Fase 47: aporte mensual fijo, o `null`. Con él, `required_contribution` es lo que falta este mes.
+    monthly_contribution: Decimal | None = None
     progress_pct: float | None = None
     remaining: Decimal | None = None
     months_remaining: int | None = None
@@ -131,6 +136,40 @@ class FundResponse(BaseModel):
     linked_expenses_count: int = 0
     linked_expenses_total: Decimal = Decimal("0.00")
     created_at: datetime | None = None
+
+
+class SplitProposalItem(BaseModel):
+    fund_id: int
+    name: str
+    kind: FundKind
+    suggested: Decimal  # cuota del mes que falta por aportar
+    amount: Decimal  # lo que se propone de este ingreso; 0 si no alcanzó
+
+
+class SplitProposal(BaseModel):
+    """Reparto propuesto de un ingreso (Fase 47). `items` vacío = no hay nada que proponer."""
+
+    transaction_id: int
+    currency: str
+    income: Decimal
+    items: list[SplitProposalItem]
+
+
+class SplitItem(BaseModel):
+    fund_id: int
+    amount: Decimal = Field(..., gt=0, decimal_places=2, max_digits=MAX_DIGITS_MONEY)
+
+
+class SplitCreate(BaseModel):
+    transaction_id: int
+    items: list[SplitItem] = Field(..., min_length=1, max_length=100)
+
+    @field_validator("items", mode="after")
+    @classmethod
+    def _sin_repetidos(cls, v: list[SplitItem]) -> list[SplitItem]:
+        if len({i.fund_id for i in v}) != len(v):
+            raise ValueError("Cada sobre puede aparecer una sola vez.")
+        return v
 
 
 class FundDetailResponse(FundResponse):
