@@ -411,7 +411,7 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   toman `FOR UPDATE` de la regla como primera consulta (orden regla → cuentas), así dos confirmaciones
   concurrentes no duplican y `confirm` vs `DELETE` no deja nada a medias.
 - **Confirmar = transacción normal:** moneda de la cuenta, `ledger.registrar_impacto`, alertas de presupuesto
-  después del `commit` (un fallo del motor no revierte). Sin `fund_id`.
+  después del `commit` (un fallo del motor no revierte). Si la regla tiene sobre, el gasto queda enlazado a él.
 - **Esquema inmutable:** `frequency`, `start_date` y `type` no se editan (`422`). Reanudar salta a la primera
   ocurrencia `>= hoy`; pausar no toca `next_date`. Pausada: fuera de pendientes y calendario, `confirm`/`skip`
   `409`, y cuenta como "ya recurrente" para las sugerencias.
@@ -421,8 +421,16 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - **Cambio de cuenta:** una regla solo se mueve a una cuenta de la misma moneda (`422`).
 - **Límites:** hasta 100 reglas por usuario; `start_date` entre un año atrás y 10 años adelante; `name` <= 100.
 - **Cifras existentes intactas:** `monthly_equivalent` y `monthly_commitment` son informativos; no entran en
-  `free_to_spend`, flujo, presupuestos ni Analítica. Borrar la regla no toca transacciones ya confirmadas.
-- **Borrado de usuario:** `delete_user_cascade` borra sus reglas antes de cuentas y categorías.
+  `free_to_spend`, flujo, presupuestos ni Analítica. Lo que falta por pagar este mes sí tiene cifra propia (abajo). Borrar la regla no toca transacciones ya confirmadas.
+- **Borrado de usuario:** `delete_user_cascade` borra sus reglas antes de sobres, cuentas y categorías.
+- **Libre este mes (Fase 46):** `free_this_month = free_to_spend − pending_recurring`, por moneda. `pending_recurring`
+  suma las ocurrencias sin resolver de las reglas de gasto activas desde `next_date` hasta fin de mes (zona del usuario),
+  con todas las vencidas y sin el tope de 12 de `/pending`. `free_to_spend` no cambia de definición.
+- **Regla pagada con un sobre (Fase 46):** `fund_id` opcional, solo gastos y sobre activo de la misma cuenta. Lo pendiente
+  resta `max(0, ocurrencias − saldo)`, sumando por sobre. Confirmar aplica `min(monto, saldo)`; con el sobre archivado o
+  vacío registra el gasto sin enlace, nunca lo bloquea. Un sobre con reglas no cambia de cuenta (`409`); borrarlo las deja
+  sin sobre; mover la regla de cuenta exige soltarlo (`422`).
+- **Locks (Fase 46):** regla → sobre → cuenta, también al crear o editar la regla y al borrar el sobre.
 
 ## CDT (Fase 38)
 

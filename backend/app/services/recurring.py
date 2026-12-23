@@ -35,6 +35,7 @@ from app.core.periods import (
 )
 from app.core.timezones import get_zoneinfo
 from app.models import models
+from app.services import funds as funds_service
 from app.services import ledger
 from app.services.ownership import obtener_propio
 
@@ -201,6 +202,7 @@ def _respuesta(regla: models.RecurringRule, cuenta: models.Account | None, categ
         "start_date": regla.start_date,
         "next_date": regla.next_date,
         "status": regla.status,
+        "fund_id": regla.fund_id,
         "monthly_equivalent": equivalente_mensual(regla.amount, regla.frequency),
         "is_annual": regla.frequency == "yearly",
         "is_due": regla.status == "active" and cuenta is not None and categoria_ok and regla.next_date <= hoy,
@@ -243,6 +245,8 @@ def listar(db: Session, user: models.User, ahora: datetime) -> list[dict]:
 
 def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
     hoy = dia_local(ahora, get_zoneinfo(user.timezone))
+    if datos.fund_id is not None:  # locks: sobre → cuenta (Fase 46, D46-8)
+        funds_service.bloquear_para_gasto(db, user, datos.fund_id, account_id=datos.account_id, tipo=datos.type.value)
     cuenta = _cuenta_del_usuario(db, user.id, datos.account_id, bloquear=True)
     _categoria_del_usuario(db, user.id, datos.category_id)
     if datos.start_date < sumar_meses(hoy, -12):
@@ -263,6 +267,7 @@ def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
         start_date=datos.start_date,
         next_date=datos.start_date,
         status="active",
+        fund_id=datos.fund_id,
     )
     db.add(regla)
     db.flush()
@@ -279,6 +284,14 @@ def actualizar(db: Session, user: models.User, rule_id: int, datos, ahora: datet
         regla.name = datos.name
     if "amount" in enviados and datos.amount is not None:
         regla.amount = datos.amount
+    # Fase 46 (D46-6, D46-9): el sobre resultante tiene que ser de la cuenta resultante. Se valida
+    # (y bloquea) antes que la cuenta, y solo si algo cambió: un enlace a un sobre ya archivado no
+    # impide editar lo demás.
+    fondo_id = datos.fund_id if "fund_id" in enviados else regla.fund_id
+    cuenta_id = datos.account_id if datos.account_id is not None else regla.account_id
+    if fondo_id is not None and (fondo_id != regla.fund_id or cuenta_id != regla.account_id):
+        funds_service.bloquear_para_gasto(db, user, fondo_id, account_id=cuenta_id, tipo=regla.type)
+    regla.fund_id = fondo_id
     if "account_id" in enviados and datos.account_id is not None and datos.account_id != regla.account_id:
         nueva = _cuenta_del_usuario(db, user.id, datos.account_id, bloquear=True)
         actual = db.query(models.Account).filter(models.Account.id == regla.account_id).first()
@@ -330,6 +343,26 @@ def pendientes(db: Session, user: models.User, ahora: datetime) -> list[dict]:
     return salida
 
 
+def por_pagar_este_mes(db: Session, user: models.User, ahora: datetime) -> dict[str, Decimal]:
+    """Gastos recurrentes sin resolver hasta el último día del mes en curso, por moneda (Fase 46,
+    D46-1, D46-2). Incluye todas las vencidas, sin el tope de 12 de `pendientes`. Lo que se paga con
+    un sobre activo resta solo lo que le falte al sobre, sumando por sobre para que dos reglas no
+    usen el mismo saldo (D46-7)."""
+    hoy = dia_local(ahora, get_zoneinfo(user.timezone))
+    hasta = hoy.replace(day=ultimo_dia_mes(hoy.year, hoy.month))
+    grupos: dict[tuple[str, int | None], Decimal] = defaultdict(lambda: Decimal("0.00"))
+    for regla, cuenta in _reglas_vigentes(db, user):
+        if regla.type == "expense":
+            fechas = ocurrencias_en(regla.start_date, regla.frequency, regla.next_date, hasta, TOPE_PROYECCION)
+            grupos[(cuenta.currency, regla.fund_id)] += regla.amount * len(fechas)
+    saldos = funds_service.saldos_activos(db, user.id, {f for _, f in grupos if f is not None})
+    cero = Decimal("0.00")
+    total: dict[str, Decimal] = defaultdict(lambda: cero)
+    for (moneda, fondo_id), monto in grupos.items():
+        total[moneda] += max(cero, monto - saldos.get(fondo_id, cero))
+    return dict(total)
+
+
 def _validar_ocurrencia(regla: models.RecurringRule, ocurrencia: date, hoy: date) -> None:
     """D9: solo se resuelve la ocurrencia más antigua, y solo si ya venció."""
     if regla.status != "active":
@@ -348,7 +381,7 @@ def confirmar(
     db: Session, user: models.User, rule_id: int, ocurrencia: date, monto: Decimal | None, ahora: datetime
 ) -> models.Transaction:
     """Crea la transacción de la ocurrencia, mueve el saldo y avanza `next_date` (D8). Orden de
-    locks: regla → cuenta (D20). El caller comitea y luego evalúa las alertas de presupuesto."""
+    locks: regla → sobre → cuenta (D20, Fase 46 D46-8). El caller comitea y luego evalúa las alertas de presupuesto."""
     tz = get_zoneinfo(user.timezone)
     hoy = dia_local(ahora, tz)
     regla = _obtener(db, user.id, rule_id, bloquear=True)
@@ -357,6 +390,9 @@ def confirmar(
     _categoria_del_usuario(db, user.id, regla.category_id)
 
     importe = monto if monto is not None else regla.amount
+    fondo = None
+    if regla.fund_id is not None:
+        fondo = funds_service.bloquear_para_recurrente(db, user, regla.fund_id, account_id=cuenta.id)
     transaccion = models.Transaction(
         amount=importe,
         type=regla.type,
@@ -369,6 +405,8 @@ def confirmar(
     )
     db.add(transaccion)
     db.flush()
+    if fondo is not None:
+        funds_service.aplicar_gasto(db, user, fondo, transaccion.id, importe, ahora)
     ledger.registrar_impacto(db, cuenta.id, regla.type, importe)
     _avanzar(regla)
     return transaccion

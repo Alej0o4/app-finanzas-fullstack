@@ -57,11 +57,15 @@ export function useRecurringSuggestions() {
   });
 }
 
-/** Crear, editar, pausar, saltar o borrar solo cambian lo recurrente (reglas, pendientes,
- *  calendario y sugerencias, todos bajo el prefijo `['recurring']`). */
+/** Crear, editar, pausar, saltar o borrar cambian lo recurrente (reglas, pendientes, calendario y
+ *  sugerencias, todos bajo el prefijo `['recurring']`) y "Libre este mes" del dashboard (Fase 46). */
 function useInvalidateRecurring() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.recurring.all() });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.recurring.all() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() }),
+    ]);
 }
 
 export function useCreateRecurring() {

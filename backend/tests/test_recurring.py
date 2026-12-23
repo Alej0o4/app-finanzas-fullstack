@@ -714,7 +714,8 @@ class TestSugerencias:
 
 
 class TestContratoSinCambios:
-    """T10: tener reglas no cambia ninguna cifra existente."""
+    """T10: tener reglas no cambia ninguna cifra existente. Las dos de la Fase 46 (D46-3) sí dependen
+    de las reglas, por definición."""
 
     def test_dashboard_y_presupuestos_no_cambian(self, client, crear_regla, auth_headers, cuenta, cat_gasto):
         client.post(
@@ -736,4 +737,6 @@ class TestContratoSinCambios:
         client.get(f"{URL}pending", headers=auth_headers).raise_for_status()
         client.get(f"{URL}calendar", headers=auth_headers).raise_for_status()
         despues = {r: client.get(r, headers=auth_headers).json() for r in rutas}
+        for resumen in (antes[rutas[0]], despues[rutas[0]]):
+            del resumen["pending_recurring"], resumen["free_this_month"]
         assert despues == antes

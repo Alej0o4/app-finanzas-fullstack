@@ -11,7 +11,10 @@ import { fundSpendNotice } from '@/lib/fundSpendNotice';
 import { useMovements } from '@/lib/hooks/useTransactions';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
-import TransactionFilters, { type DatePreset } from '@/components/transactions/TransactionFilters';
+import TransactionFilters, {
+  type DatePreset,
+  type TypeFilter,
+} from '@/components/transactions/TransactionFilters';
 import TransactionList from '@/components/transactions/TransactionList';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
 import Skeleton from '@/components/ui/Skeleton';
@@ -20,6 +23,11 @@ import { useDeleteTransfer } from '@/lib/hooks/useTransfers';
 import { Repeat } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import type { Movement, Transaction, Transfer, UpdateTransactionPayload } from '@/types/api';
+import {
+  normalizeCategoryParam,
+  selectedCategoryIds,
+  toggleCategoryParam,
+} from '@/lib/categoryFilter';
 import { currentCalendarPeriodRange } from '@/lib/dateRanges';
 import { todayInZone } from '@/lib/dates';
 import { useTimezone } from '@/lib/hooks/useTimezone';
@@ -53,6 +61,9 @@ const validatePreset = (raw: string): DatePreset =>
 
 const validateIdOrAll = (raw: string) => (raw === 'all' || /^\d+$/.test(raw) ? raw : 'all');
 
+const validateType = (raw: string): TypeFilter =>
+  raw === 'income' || raw === 'expense' ? raw : 'all';
+
 const validateFlag = (raw: string) => (raw === '1' ? '1' : '');
 
 const validateDateParam = (raw: string) => (/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '');
@@ -68,8 +79,9 @@ function TransactionsPageContent() {
   const [categoryFilter, setCategoryFilter] = useQueryParamState(
     'category',
     'all',
-    validateIdOrAll
+    normalizeCategoryParam
   );
+  const [typeFilter, setTypeFilter] = useQueryParamState('type', 'all', validateType);
   const [accountFilter, setAccountFilter] = useQueryParamState('account', 'all', validateIdOrAll);
   // Fase 39: `?notransfers=1` oculta las transferencias (include_transfers=false).
   const [hideTransfersParam, setHideTransfersParam] = useQueryParamState(
@@ -143,16 +155,25 @@ function TransactionsPageContent() {
   const dateRangeInverted = Boolean(startDate && endDate && startDate > endDate);
 
   const params = useMemo(() => {
-    const p: Record<string, string | number | boolean> = { skip, limit: PAGE_SIZE };
+    const p: Record<string, string | number | boolean | number[]> = { skip, limit: PAGE_SIZE };
 
     if (startDateParam) p.start_date = startDateParam;
     if (endDateParam) p.end_date = endDateParam;
-    if (categoryFilter !== 'all') p.category_id = Number(categoryFilter);
+    if (categoryFilter !== 'all') p.category_id = selectedCategoryIds(categoryFilter).map(Number);
+    if (typeFilter !== 'all') p.type = typeFilter;
     if (accountFilter !== 'all') p.account_id = Number(accountFilter);
     if (hideTransfers) p.include_transfers = false;
 
     return p;
-  }, [skip, startDateParam, endDateParam, categoryFilter, accountFilter, hideTransfers]);
+  }, [
+    skip,
+    startDateParam,
+    endDateParam,
+    categoryFilter,
+    typeFilter,
+    accountFilter,
+    hideTransfers,
+  ]);
 
   const { data, isFetching, isError, error, refetch } = useMovements(params, {
     enabled: !dateRangeInverted && timezoneReady,
@@ -232,6 +253,7 @@ function TransactionsPageContent() {
       start: null,
       end: null,
       category: null,
+      type: null,
       account: null,
       preset: null,
       notransfers: null,
@@ -337,6 +359,7 @@ function TransactionsPageContent() {
         startDate={startDate}
         endDate={endDate}
         accountFilter={accountFilter}
+        typeFilter={typeFilter}
         categoryFilter={categoryFilter}
         accounts={accounts}
         categories={categories}
@@ -353,9 +376,13 @@ function TransactionsPageContent() {
           resetPagination();
           setAccountFilter(value);
         }}
-        onCategoryFilterChange={(value) => {
+        onTypeFilterChange={(value) => {
           resetPagination();
-          setCategoryFilter(value);
+          setTypeFilter(value);
+        }}
+        onCategoryToggle={(option) => {
+          resetPagination();
+          setCategoryFilter(toggleCategoryParam(categoryFilter, option));
         }}
         onClearFilters={clearFilters}
         hideTransfers={hideTransfers}
@@ -371,6 +398,13 @@ function TransactionsPageContent() {
       ) : (
         <TransactionList
           items={allItems}
+          filtered={
+            typeFilter !== 'all' ||
+            categoryFilter !== 'all' ||
+            accountFilter !== 'all' ||
+            datePreset !== 'all' ||
+            hideTransfers
+          }
           accounts={accounts}
           categories={categories}
           total={total}

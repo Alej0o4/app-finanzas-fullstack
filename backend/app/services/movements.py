@@ -30,7 +30,7 @@ def listar(
     user: models.User,
     *,
     account_id: int | None,
-    category_id: int | None,
+    category_ids: list[int] | None,
     tipo: str | None,
     busqueda: str | None,
     start_date: str | None,
@@ -49,8 +49,8 @@ def listar(
     ).where(T.user_id == user.id, T.deleted_at.is_(None))
     if account_id is not None:
         tx = tx.where(T.account_id == account_id)
-    if category_id is not None:
-        tx = tx.where(T.category_id == category_id)
+    if category_ids:
+        tx = tx.where(T.category_id.in_(category_ids))
     if tipo is not None:
         tx = tx.where(T.type == tipo)
     if busqueda:
@@ -62,7 +62,7 @@ def listar(
 
     partes = [tx]
     # category_id / tipo / texto no aplican a una transferencia: la excluyen (B4).
-    if include_transfers and category_id is None and tipo is None and not busqueda:
+    if include_transfers and not category_ids and tipo is None and not busqueda:
         tr = select(
             cast(literal_column("'transfer'"), String).label("kind"), F.id.label("id"), F.date.label("date")
         ).where(F.user_id == user.id)

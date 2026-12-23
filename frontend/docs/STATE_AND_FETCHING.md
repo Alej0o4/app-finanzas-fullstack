@@ -241,7 +241,8 @@ de "hoy" y de resolver en orden, así que se re-leen al montar la página y la t
 El frontend no proyecta fechas ni suma montos: `is_next`, `is_due`, `monthly_equivalent`, los totales
 del calendario y `monthly_commitment` llegan del backend.
 
-- **Crear / editar / pausar-reanudar / saltar / borrar regla:** solo `invalidateQueries(recurring.all())`.
+- **Crear / editar / pausar-reanudar / saltar / borrar regla:** `recurring.all()` y `dashboard.summary()` (Fase 46: mueven "Libre este mes"). Borrar un
+  sobre invalida también `recurring.all()`, porque deja sus reglas sin sobre.
   Saltar también invalida en error (un `409` por ocurrencia ya resuelta se arregla re-leyendo).
 - **Confirmar una ocurrencia** (`useConfirmRecurring`) crea una transacción normal y mueve el saldo, así
   que además de `recurring` invalida lo mismo que crear una transacción: `transactions`, `accounts`,

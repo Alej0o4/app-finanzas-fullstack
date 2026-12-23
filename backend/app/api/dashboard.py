@@ -27,6 +27,7 @@ from app.models import models
 from app.schemas import schemas
 from app.services import cdt as cdt_service
 from app.services import funds as funds_service
+from app.services import recurring as recurring_service
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -233,12 +234,25 @@ def obtener_resumen(
     # activos; no depende del mes consultado ni de las cuentas destacadas.
     disponibilidad = funds_service.disponibilidad(db, current_user.id, preferred_currency)
 
+    # Fase 46 (D46-1): lo que queda del disponible real tras los recurrentes que faltan este mes.
+    por_pagar = recurring_service.por_pagar_este_mes(db, current_user, ahora)
+    pendientes = [
+        {"currency": f["currency"], "total": por_pagar.get(f["currency"], Decimal("0.00"))}
+        for f in disponibilidad["free_to_spend"]
+    ]
+    libre = [
+        {"currency": f["currency"], "total": f["total"] - p["total"]}
+        for f, p in zip(disponibilidad["free_to_spend"], pendientes, strict=True)
+    ]
+
     # Fase 38 (D5): patrimonio = cuentas + CDT vigentes. Solo suma campos nuevos.
     patrimonio = cdt_service.patrimonio(db, current_user, ahora, preferred_currency, disponibilidad["accounts_total"])
 
     return {
         **disponibilidad,
         **patrimonio,
+        "pending_recurring": pendientes,
+        "free_this_month": libre,
         "balances": balances,
         "monthly_income_by_currency": income,
         "monthly_expense_by_currency": expense,

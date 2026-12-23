@@ -34,6 +34,8 @@ class RecurringCreate(BaseModel):
     frequency: RecurringFrequency
     # Día de calendario en la zona del usuario; ancla del calendario (D4, D5).
     start_date: date
+    # Sobre con el que se paga (Fase 46, D46-6): solo gastos y de la misma cuenta.
+    fund_id: int | None = None
 
     @field_validator("name", mode="after")
     @classmethod
@@ -51,6 +53,8 @@ class RecurringUpdate(BaseModel):
     amount: Decimal | None = Field(None, gt=0, decimal_places=2, max_digits=MAX_DIGITS_MONEY)
     account_id: int | None = None
     category_id: int | None = None
+    # Ausente conserva el sobre; `null` lo quita (Fase 46, D46-6).
+    fund_id: int | None = None
     status: RecurringStatus | None = None
 
     @field_validator("name", mode="after")
@@ -82,6 +86,7 @@ class RecurringResponse(BaseModel):
     start_date: date
     next_date: date
     status: RecurringStatus
+    fund_id: int | None = None
     monthly_equivalent: Decimal
     is_annual: bool
     # Activa y con la próxima ocurrencia vencida (`next_date <= hoy` en la zona del usuario).

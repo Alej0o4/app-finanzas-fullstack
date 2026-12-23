@@ -47,6 +47,11 @@ class DashboardSummary(BaseModel):
     accounts_total: list[BalanceByCurrency]
     committed: list[BalanceByCurrency]
     free_to_spend: list[BalanceByCurrency]
+    # 🆕 Fase 46 (D46-1 a D46-3): gastos recurrentes sin resolver hasta fin de mes (menos lo que ya
+    # cubre su sobre) y `free_this_month = free_to_spend - pending_recurring`. Foto de HOY, con las
+    # mismas monedas y el mismo orden que `free_to_spend`.
+    pending_recurring: list[BalanceByCurrency]
+    free_this_month: list[BalanceByCurrency]
     # 🆕 Fase 38 (D5): CDT vigentes (capital + interés causado a hoy) y patrimonio total
     # `net_worth = accounts_total + cdt_total`, por moneda. Foto de HOY, sin default (dict plano).
     # El CDT no entra en `committed` ni en `free_to_spend`.

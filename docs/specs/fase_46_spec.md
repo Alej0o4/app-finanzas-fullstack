@@ -1,6 +1,6 @@
 # Fase 46 — "Libre este mes", filtros de transacciones y moneda del dashboard
 
-> **Estado:** aprobada por el dueño (2026-12-23), en implementación.
+> **Estado:** aprobada por el dueño (2026-12-23), implementada (2026-12-23).
 > **Rama:** `fase-46-disponible-filtros-moneda`. Con migración (dos columnas) y cambios en la API.
 > **Origen:** tres molestias de uso diario que reportó el dueño, revisadas punto por punto el 2026-12-23.
 > La cuarta (barra de 1.000 COP en el flujo de caja) va aparte, en `fix/barra-minima-flujo-caja`.

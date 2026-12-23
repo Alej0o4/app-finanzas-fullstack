@@ -49,7 +49,8 @@ cd frontend && pnpm build                                           # único typ
 - Una transferencia no es flujo: no cuenta en KPI, dona, presupuestos ni Analítica.
 - Un CDT suma al patrimonio, pero no a `free_to_spend`, `committed` ni al fondo de emergencia, que
   solo cuentan dinero líquido.
-- Las reglas recurrentes proponen; el dueño confirma o salta cada ocurrencia.
+- Las reglas recurrentes proponen; el dueño confirma o salta cada ocurrencia. Las que faltan este mes
+  se restan en `free_this_month`, no en `free_to_spend`.
 - La dona puede mostrar más de 100 % con la referencia "ingreso total": es el diseño, no un bug.
 
 ## Límites

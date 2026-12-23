@@ -115,6 +115,10 @@ export interface DashboardSummary {
   accounts_total: BalanceByCurrency[];
   committed: BalanceByCurrency[];
   free_to_spend: BalanceByCurrency[];
+  /** Fase 46: gastos recurrentes sin resolver hasta fin de mes, menos lo que cubre su sobre. */
+  pending_recurring: BalanceByCurrency[];
+  /** Fase 46: `free_to_spend - pending_recurring`, del backend. Puede ser negativo. */
+  free_this_month: BalanceByCurrency[];
   /** Fase 36 (D9): parte de `monthly_expense_by_currency` que corresponde a gastos enlazados a
    *  un sobre ("planeado"). Es un desglose: no se resta ni cambia el total. */
   planned_expense: BalanceByCurrency[];
@@ -335,6 +339,8 @@ export interface RecurringRule {
   /** Próxima ocurrencia no resuelta. */
   next_date: string;
   status: RecurringStatus;
+  /** Sobre con el que se paga (Fase 46). */
+  fund_id: number | null;
   /** Costo mensualizado calculado por el backend (semanal x52/12, anual /12). */
   monthly_equivalent: number | string;
   is_annual: boolean;
@@ -353,6 +359,7 @@ export interface CreateRecurringPayload {
   category_id: number;
   frequency: RecurringFrequency;
   start_date: string;
+  fund_id: number | null;
 }
 
 /** `frequency`, `start_date` y `type` NO se editan: enviarlos es 422. */
@@ -361,6 +368,8 @@ export interface UpdateRecurringPayload {
   amount?: number;
   account_id?: number;
   category_id?: number;
+  /** Ausente lo conserva; `null` lo quita. */
+  fund_id?: number | null;
   status?: RecurringStatus;
 }
 
@@ -494,6 +503,7 @@ export interface PreferencesUpdatePayload {
   preferred_locale?: string;
   preferred_theme?: string;
   weekly_summary_enabled?: boolean;
+  show_other_currencies?: boolean;
   /** Fase 34 §B4 — nombre IANA válido; inválida → 422. No toca movimientos, solo reagrupa. */
   timezone?: string;
   /** Fase 22 §22.1 (Decisiones A2/A5) — instrucción por-request: además de actualizar la
@@ -507,6 +517,8 @@ export interface UserPreferences {
   preferred_locale: string;
   preferred_theme: string;
   weekly_summary_enabled: boolean;
+  /** Fase 46: si el dashboard muestra otras monedas además de la preferida. */
+  show_other_currencies: boolean;
 }
 
 export interface CreateTransactionPayload {

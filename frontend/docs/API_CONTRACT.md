@@ -352,18 +352,18 @@ Una transferencia mueve dinero entre dos cuentas propias y **no es flujo** (ni g
 - `POST /api/v1/transfers/` / `PUT /api/v1/transfers/{id}` — body `{ from_account_id, to_account_id, amount_out, amount_in? | exchange_rate?, date?, description? }`. Monedas distintas: exactamente uno de `amount_in` | `exchange_rate` (COP por 1 unidad extranjera, solo pares con COP; sin COP exige `amount_in`). Misma moneda: sin `exchange_rate`.
 - Respuesta `Transfer`: `id`, `from_account_id`, `to_account_id`, `cdt_id`, `cdt_name`, `amount_out`, `currency_out`, `amount_in`, `currency_in`, `exchange_rate` (tasa implícita o `null`), `date`, `description`, `warnings[]` (solo POST/PUT: `{ code: 'BELOW_COMMITTED', account_id, currency, committed, balance_after }`).
 - `DELETE /api/v1/transfers/{id}` → `204`. Las transferencias con `cdt_id` no se editan ni borran (`409`): se administran desde el CDT. `/transfers` no acepta `cdt_id`.
-- `GET /api/v1/movements/` — feed mixto paginado `{ items, total, page, page_size }`; cada item trae `kind: 'transaction' | 'transfer'` (los ids se repiten entre tipos: key `kind-id`). Query: `skip`, `limit`, `start_date`, `end_date`, `account_id`, `include_transfers` (default `true`), `category_id`, `type`, `search` (los tres últimos excluyen transferencias). `/transactions` lista desde aquí; los KPI siguen en los endpoints de siempre.
+- `GET /api/v1/movements/` — feed mixto paginado `{ items, total, page, page_size }`; cada item trae `kind: 'transaction' | 'transfer'` (los ids se repiten entre tipos: key `kind-id`). Query: `skip`, `limit`, `start_date`, `end_date`, `account_id`, `include_transfers` (default `true`), `category_id` (repetible, sin corchetes: `useMovements` fija `paramsSerializer`), `type`, `search` (los tres últimos excluyen transferencias). `/transactions` lista desde aquí; los KPI siguen en los endpoints de siempre.
 
 ### Recurrentes (Fase 37)
 
 Una regla propone una transacción cuando vence una ocurrencia; el dueño la confirma o la salta. Fechas = días `YYYY-MM-DD` en la zona del usuario. El backend calcula todo (próxima fecha, pendientes, calendario, costo mensualizado, sugerencias). Detalle en `backend/docs/API_REFERENCE.md` ("Recurrentes").
 
 - `GET /api/v1/recurring/` — `RecurringRule[]` (activas y pausadas).
-- `POST /api/v1/recurring/` — body `{ name, type, amount, account_id, category_id, frequency, start_date }`. `404` cuenta/categoría ajena; `422` monto, `start_date` fuera de rango o tope de 100 reglas.
-- `PUT /api/v1/recurring/{id}` — parcial: `name`, `amount`, `account_id`, `category_id`, `status` (`active`/`paused`). Enviar `frequency`, `start_date` o `type` es `422`.
+- `POST /api/v1/recurring/` — body `{ name, type, amount, account_id, category_id, frequency, start_date, fund_id? }` (`fund_id`: sobre con el que se paga, Fase 46; solo gastos y de la misma cuenta). `404` cuenta/categoría ajena; `422` monto, `start_date` fuera de rango o tope de 100 reglas.
+- `PUT /api/v1/recurring/{id}` — parcial: `name`, `amount`, `account_id`, `category_id`, `status` (`active`/`paused`), `fund_id` (`null` lo quita; mover de cuenta exige cambiarlo o quitarlo, `422`). Enviar `frequency`, `start_date` o `type` es `422`.
 - `DELETE /api/v1/recurring/{id}` → `204`.
 - `GET /api/v1/recurring/pending` — `PendingOccurrence[]`; solo la ocurrencia con `is_next` es accionable.
-- `POST /api/v1/recurring/{id}/confirm` — body `{ occurrence_date, amount? }` → `Transaction`. `409` si no es la próxima, no venció o la regla está pausada; `404` regla/cuenta/categoría.
+- `POST /api/v1/recurring/{id}/confirm` — body `{ occurrence_date, amount? }` → `Transaction` (enlazada al sobre de la regla si está activo y tiene saldo). `409` si no es la próxima, no venció o la regla está pausada; `404` regla/cuenta/categoría.
 - `POST /api/v1/recurring/{id}/skip` — body `{ occurrence_date }` → `RecurringRule`. Mismos `409`.
 - `GET /api/v1/recurring/calendar` — `{ months: [{ month, items, totals }], monthly_commitment: [{ currency, amount }] }` (12 meses).
 - `GET /api/v1/recurring/suggestions` — `RecurringSuggestion[]`; no hay endpoint de "aceptar": el formulario prellena `POST /recurring/` con `frequency: 'yearly'`.
@@ -475,9 +475,10 @@ Reglas de consumo:
 - `preferred_locale`: string
 - `preferred_theme`: string
 - `weekly_summary_enabled`: boolean (Fase 14 §14.6.1; opt-out, default `true`)
+- `show_other_currencies`: boolean (Fase 46; default `false`): si el dashboard muestra otras monedas
 - `timezone`: string (Fase 34 §B4, default `"America/Bogota"`)
 
-`PATCH /api/v1/users/me/preferences` acepta campos opcionales: `preferred_currency`, `preferred_locale`, `preferred_theme`, `weekly_summary_enabled`, `timezone` (nombre IANA válido; inexistente → `422` con `detail` string; cambiarla no modifica ningún movimiento guardado, solo reagrupa períodos — al guardar hay que invalidar todas las queries que dependen de fechas).
+`PATCH /api/v1/users/me/preferences` acepta campos opcionales: `preferred_currency`, `preferred_locale`, `preferred_theme`, `weekly_summary_enabled`, `show_other_currencies`, `timezone` (nombre IANA válido; inexistente → `422` con `detail` string; cambiarla no modifica ningún movimiento guardado, solo reagrupa períodos — al guardar hay que invalidar todas las queries que dependen de fechas).
 
 Además acepta `apply_to_default_account?: boolean` (Fase 22 §22.1, Decisión A5) — instrucción
 por-request, no se persiste: cuando es `true` junto con `preferred_currency`, el backend
@@ -606,6 +607,7 @@ El frontend asume:
 
 - `planned_expense` (`BalanceByCurrency[]`, Fase 36) — de `monthly_expense_by_currency`, lo **planeado** (gastos pagados con un sobre; monto total de la transacción), mismo universo de cuentas. **Desglose, no resta nada**: el gasto, el balance de flujo, los presupuestos y Analítica cuentan el total. Una moneda sin planeado no aparece. `GET /dashboard/cashflow-series` trae su par, `planned_expense: string` (parte de `total_expense`), para el KPI de Analítica.
 - `accounts_total`, `committed`, `free_to_spend` (`BalanceByCurrency[]`, Fase 35) — **disponible real**: saldo de **todas** las cuentas, lo apartado en sobres activos y la diferencia, con la misma lista de monedas y la preferida primero. Foto de **hoy** (no depende del mes consultado). `free_to_spend` **puede ser negativo** (estás usando dinero apartado): la UI lo explica, no bloquea nada. El flujo mensual sigue siendo la cifra principal; esto es una cifra secundaria.
+- `pending_recurring`, `free_this_month` (`BalanceByCurrency[]`, Fase 46) — **libre este mes**: gastos recurrentes sin resolver hasta fin de mes (menos lo que cubre su sobre) y `free_to_spend − pending_recurring`. Mismas monedas y orden que `free_to_spend`; foto de **hoy**; puede ser negativo.
 
 Para el progreso de presupuestos, el backend devuelve valores listos para pintar:
 
