@@ -403,6 +403,7 @@ class TestResumenSemanalPorZona:
             timezone=zona,
             preferred_currency="COP",
             weekly_summary_enabled=True,
+            created_at=datetime(2026, 1, 1, tzinfo=UTC),  # ya registrado antes de esa semana (Fase 44)
         )
         db.add(user)
         db.flush()

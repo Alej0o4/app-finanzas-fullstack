@@ -6,6 +6,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import FabManager from '@/components/FabManager';
 import InstallPrompt from '@/components/InstallPrompt';
 import NotificationToastWatcher from '@/components/NotificationToastWatcher';
+import PushSubscriptionSync from '@/components/PushSubscriptionSync';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { useUiStore } from '@/store/useUiStore';
 import { Menu } from 'lucide-react';
@@ -54,6 +55,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <FabManager />
       <InstallPrompt />
       <NotificationToastWatcher />
+      <PushSubscriptionSync />
 
       <div
         className={`flex min-h-screen flex-col transition-[padding] duration-300 ease-in-out ${

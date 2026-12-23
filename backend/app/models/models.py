@@ -29,6 +29,9 @@ class User(Base, SoftDeleteMixin):
     preferred_theme = Column(String(10), default="dark")
     # Fase 14 §14.1.1: toggle opt-out (default=True) para el resumen semanal automático.
     weekly_summary_enabled = Column(Boolean, nullable=False, default=True)
+    # Fase 44 (D44-1): semana ISO ("2026-W51") del último resumen generado. Vive aquí y no en
+    # `notifications` porque borrar un aviso borra su fila, y el job reintenta cada hora.
+    last_weekly_summary_period = Column(String(10), nullable=True)
     # Fase 34 §B1: zona IANA del usuario; única fuente para día/semana/mes de todo cálculo.
     timezone = Column(String(64), nullable=False, default="America/Bogota", server_default="America/Bogota")
     email_verified = Column(Boolean, nullable=False, default=False)

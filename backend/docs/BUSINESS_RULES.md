@@ -540,10 +540,15 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   el aviso ya quedó en la bandeja. Sin VAPID configurado, el push se omite en silencio
   (con log) y solo queda la bandeja.
 - El resumen semanal es opt-out (`User.weekly_summary_enabled`, default `true`); se
-  calcula cada lunes 07:00 `America/Bogota` (cron único) sobre la moneda preferida del usuario; la
+  genera desde el lunes 07:00 **en la zona del usuario** sobre la moneda preferida del usuario; la
   semana que resume es lunes–domingo **en la zona del usuario** (Fase 34, B10; ver "Zona horaria").
+- **Se recupera si la app estaba apagada (Fase 44):** el job corre al arrancar el backend y cada hora, y
+  manda el resumen de la semana cerrada a quien le falte, hasta el lunes siguiente a las 07:00. Solo la
+  última semana cerrada: no se acumulan semanas viejas. `User.last_weekly_summary_period` recuerda la
+  última generada, así que un aviso borrado de la bandeja no reaparece. Quien se registró después de
+  que cerró la semana no lo recibe.
 - **El resumen del lunes es de la semana anterior (Fase 33, QA-037/038):** el job pasa
-  `ahora − 7 días` como referencia, así que describe la semana lunes–domingo que acaba de cerrar y
+  un instante de la semana anterior como referencia (el domingo previo al lunes local en curso, Fase 44), así que describe la semana lunes–domingo que acaba de cerrar y
   su `period_key` es el de esa semana. Los límites de la semana son aware (en la zona del usuario desde la Fase 34; `SUMMARY_TIMEZONE` ya no existe) y
   `build_weekly_summary` rechaza con `ValueError` una referencia naive. El texto habla de "la semana
   pasada".

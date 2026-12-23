@@ -5,13 +5,13 @@ envía (`run_weekly_summary_for_user`) + el job del scheduler que itera a todos 
 usuarios elegibles (`run_weekly_summary_job`).
 
 Decisiones clave:
-- Semana = lunes 00:00 a domingo 23:59:59 en `America/Bogota` fijo (Decisión 14.3.1),
-  no por usuario. Los límites se arman CON zona horaria (Fase 33 §B2): `Transaction.date`
-  es `timestamptz`, así que un límite naive se leería como UTC y la ventana quedaría
+- Semana = lunes 00:00 a domingo 23:59:59 en la zona del usuario (Fase 34 B10). Los
+  límites se arman CON zona horaria (Fase 33 §B2): `Transaction.date` es `timestamptz`, así que un límite naive se leería como UTC y la ventana quedaría
   corrida 5 h — el gasto del domingo por la noche caería en la semana equivocada
   (QA-038). Por eso `reference_date` tiene que llegar con `tzinfo`.
-- El job del lunes 07:00 (ver `run_weekly_summary_job`) resume la semana que CERRÓ, no
-  la que arranca: pasa `ahora - 7 días` como fecha de referencia. `build_weekly_summary`
+- El job (ver `run_weekly_summary_job`) corre al arrancar y cada hora, y manda el resumen desde
+  el lunes 07:00 local a quien le falte (Fase 44). Resume la semana que CERRÓ, no
+  la que arranca: pasa el domingo anterior como fecha de referencia. `build_weekly_summary`
   mantiene su contrato — "la semana ISO que contiene la fecha dada" —; lo que cambia es
   la fecha que le pasa el job (Fase 33 §B1, QA-037).
 - Total y categoría principal SOLO en `preferred_currency` (Decisión 14.3.3); las otras
@@ -20,12 +20,13 @@ Decisiones clave:
   texto habla de "la semana pasada" por lo mismo (Fase 33 §B3).
 - Delta vs semana anterior como porcentaje (`None` si la semana anterior fue 0,
   Decisión 14.3.5).
-- Idempotencia por `(user_id, type, period_key)` garantizada por el índice único
-  parcial de la DB (Decisión 14.1.2), no solo por chequeo de aplicación.
+- Una vez por semana: `User.last_weekly_summary_period` recuerda la última semana generada aunque
+  se borre el aviso (Fase 44, D44-1). El índice único parcial por `(user_id, type, period_key)`
+  (Decisión 14.1.2) sigue impidiendo duplicados a nivel de DB.
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func
@@ -39,6 +40,13 @@ from app.core.timezones import get_zoneinfo
 from app.models import models
 
 logger = logging.getLogger(__name__)
+
+HORA_ENVIO = 7  # D44-4: el resumen sale desde el lunes a las 07:00 en la zona del usuario
+
+
+def _period_key(dia: date) -> str:
+    """Semana ISO de `dia`, p. ej. "2026-W37"."""
+    return dia.strftime("%G-W%V")
 
 
 def spent_por_categoria_y_moneda_en_rango(
@@ -100,7 +108,7 @@ def build_weekly_summary(db: Session, user: models.User, reference_date: datetim
     )[0]
 
     return {
-        "period_key": dia_local(start, tz).strftime("%G-W%V"),  # semana ISO, p. ej. "2026-W37"
+        "period_key": _period_key(dia_local(start, tz)),
         "total": total,
         "currency": moneda,
         "categoria_principal_id": categoria_principal_id,
@@ -143,6 +151,8 @@ def run_weekly_summary_for_user(db: Session, user: models.User, reference_date: 
             f"el mayor gasto fue en {categoria}{delta_txt}."
         )
 
+    # Mismo commit que el aviso (D44-5): `crear_y_enviar_notificacion` es quien comitea.
+    user.last_weekly_summary_period = resumen["period_key"]
     crear_y_enviar_notificacion(
         db,
         user_id=user.id,
@@ -153,46 +163,70 @@ def run_weekly_summary_for_user(db: Session, user: models.User, reference_date: 
     )
 
 
+def semana_pendiente(user: models.User, ahora: datetime) -> tuple[str, datetime] | None:
+    """`(period_key, referencia)` de la semana cerrada que a `user` le falta recibir, o `None` si no hay nada que
+    mandar todavía (Fase 44): antes del lunes 07:00 en su zona (D44-4), si ya se le generó (D44-1) o
+    si se registró cuando esa semana ya había cerrado (D44-6)."""
+    tz = get_zoneinfo(user.timezone)
+    inicio_semana_actual, _ = limites_semana(ahora, tz)
+    lunes = dia_local(inicio_semana_actual, tz)
+    local = ahora.astimezone(tz)
+    if local.date() == lunes and local.hour < HORA_ENVIO:
+        return None
+    if user.created_at is not None and dia_local(user.created_at, tz) >= lunes:
+        return None
+    # Un día antes del lunes local cae siempre en la semana cerrada; restar 7 días a `ahora` son 168 h
+    # exactas y se corre de semana con el cambio de horario de verano.
+    referencia = inicio_semana_actual - timedelta(days=1)
+    period_key = _period_key(dia_local(referencia, tz))
+    # `>=` y no `==`: al mudarse a una zona más al oeste la semana cerrada puede retroceder, y esa ya
+    # se mandó. El formato de ancho fijo ordena bien como texto.
+    if user.last_weekly_summary_period is not None and user.last_weekly_summary_period >= period_key:
+        return None
+    return period_key, referencia
+
+
 def run_weekly_summary_job() -> None:
     """Entry point del scheduler — abre su propia sesión (no hay request HTTP del que
     tomarla, a diferencia del motor de alertas de Fase 13). Query batch (no loop de N+1)
     y commit por usuario dentro del loop: un fallo a mitad no revierte ni bloquea a los
     usuarios ya procesados (Decisión 14.4.3).
 
-    **Resume la semana que CERRÓ, no la que arranca** (Fase 33 §B1, QA-037). El cron es
-    el lunes 07:00 `America/Bogota`, así que a esa hora la semana que contiene `ahora` es
-    la recién empezada — de la que por definición casi no hay gasto, y por eso el mensaje
-    "no registraste gastos" llegaba todas las semanas con el gasto real detrás. La
-    referencia es `ahora - 7 días`, que cae en la semana anterior por ISO: el `period_key`
-    resultante es el de la semana cerrada. `build_weekly_summary` no cambia de contrato
-    ("la semana ISO que contiene la fecha dada").
+    Corre al arrancar el backend y cada hora (Fase 44, D44-3): a quien le falte el resumen de la
+    semana cerrada se lo manda, sin importar a qué hora se encendió el equipo; a los demás no les
+    hace nada (`semana_pendiente`).
 
-    La zona del usuario define QUÉ semana se resume, no CUÁNDO llega: el cron es único
-    (Fase 34 B10/H8); para una zona muy detrás de Bogotá `ahora - 7 días` puede caer en la
-    semana anterior a la recién cerrada de ese usuario (consecuencia aceptada).
+    **Resume la semana que CERRÓ, no la que arranca** (Fase 33 §B1, QA-037): la referencia es el
+    domingo anterior al lunes local en curso. `build_weekly_summary` no cambia de
+    contrato ("la semana ISO que contiene la fecha dada").
 
     Ojo con el `except Exception` de abajo: se traga cualquier fallo —incluido un
     `ValueError` de la guarda de `build_weekly_summary` (B2), que solo loguea y sigue. Un error
     de contrato en esa llamada se manifiesta como "no llegó ningún aviso", sin error
-    visible para el usuario. No se cambia acá (fuera de alcance de la fase), pero conviene
-    saberlo antes de tocar este loop.
+    visible para el usuario.
     """
     db = SessionLocal()
     try:
+        ahora = datetime.now(UTC)
         usuarios = (
             db.query(models.User)
             .filter(models.User.weekly_summary_enabled.is_(True), models.User.deleted_at.is_(None))
             .all()
         )
-        ahora = datetime.now(UTC)
-        # 7 días hacia atrás = la semana que cerró (B1). Dentro de esa semana da igual el
-        # día: el lunes -7 días es el lunes anterior.
-        referencia_semana_cerrada = ahora - timedelta(days=7)
         for user in usuarios:
             try:
-                run_weekly_summary_for_user(db, user, referencia_semana_cerrada)
-            except IntegrityError:
-                db.rollback()  # ya se envió esta semana para este usuario (Decisión 14.1.2) — no es un error
+                pendiente = semana_pendiente(user, ahora)
+                if pendiente is None:
+                    continue
+                period_key, referencia = pendiente
+                try:
+                    run_weekly_summary_for_user(db, user, referencia)
+                except IntegrityError:
+                    # El aviso ya existía (Decisión 14.1.2) pero faltaba la marca: se guarda sola,
+                    # para no reintentarlo cada hora (D44-5).
+                    db.rollback()
+                    user.last_weekly_summary_period = period_key
+                    db.commit()
             except Exception:
                 db.rollback()
                 logger.exception("Error al generar el resumen semanal del usuario %s", user.id)

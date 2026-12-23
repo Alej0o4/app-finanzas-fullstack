@@ -1441,7 +1441,8 @@ Las notificaciones las escriben el motor de alertas de presupuestos (una transac
 cruza el 80 %/100 % del límite de un presupuesto, evaluado sobre el mes de la fecha de esa
 transacción, ver §13.3 — el mismo motor que genera los presupuestos recurrentes del mes actual o
 posterior, ver "Generación de presupuestos recurrentes") y el resumen semanal automático (Fase 14
-§14.3, un `weekly_summary` por usuario y semana ISO cada lunes). Estos endpoints solo
+§14.3, un `weekly_summary` por usuario y semana ISO, desde el lunes 07:00 en su zona o cuando la app
+vuelva a estar encendida, Fase 44). Estos endpoints solo
 leen/escriben el estado de la bandeja. Auth: `Bearer`, sin rate limiting (mismo criterio que
 budgets/dashboard).
 
