@@ -257,7 +257,9 @@ en el frontend dice: "Se borra el de este mes. Si venía de meses anteriores, el
   transacciones responde `buckets: []` y totales en `"0.00"`. El gráfico de barras consume
   `data.buckets`; los KPIs y la dona usan `data.total_income`, `data.total_expense`,
   `data.net` directamente. **Fase 42:** cada bucket gana `net: string` (`income - expense`,
-  calculado en el backend; aditivo) para el panel de detalle de una barra.
+  calculado en el backend; aditivo) para el panel de detalle de una barra. **Fase 49:** la raíz
+  gana `savings_rate: number | null` (porcentaje de `total_income` que no se gastó, a un decimal;
+  `null` sin ingresos, puede ser negativo), que se muestra bajo "Balance Neto".
 - `GET /api/v1/dashboard/category-monthly-average` — **Nuevo Fase 42 (D42-1)**: promedio mensual de
   una categoría en los hasta 6 meses calendario completos anteriores al mes de `period_start`.
   Parámetros: `category_id` (requerido; `404` si no es del usuario ni del sistema), `period_start`

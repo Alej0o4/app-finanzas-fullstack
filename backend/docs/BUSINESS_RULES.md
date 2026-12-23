@@ -376,7 +376,9 @@ Spec: `docs/specs/fase_47_spec.md`.
 - Confirmar crea un aporte por sobre, todos o ninguno, sin mover la cuenta. La suma no puede superar el ingreso (`422`).
   Locks: transacción → sobres por id. Los aportes no guardan el ingreso: borrarlo no los deshace.
 - **Tasa de ahorro** (`savings_rate`): (ingresos − gastos) / ingresos del mes, moneda preferida y las mismas cuentas del
-  balance. `null` sin ingresos; puede ser negativa. Un gasto pagado con sobre cuenta como gasto.
+  balance. `null` sin ingresos; puede ser negativa. Un gasto pagado con sobre cuenta como gasto; aportar a un sobre no
+  la cambia. Analítica muestra la misma tasa sobre los totales del período, la cuenta y la moneda elegidos (Fase 49), no
+  el promedio de los meses.
 
 ## Gasto contra sobre (Fase 36)
 

@@ -122,3 +122,5 @@ class CashflowSeries(BaseModel):
     # Fase 36 (D9): parte de `total_expense` pagada con un sobre. Desglose, no resta nada.
     planned_expense: Decimal
     net: Decimal
+    # Fase 49 (D49-3): % de `total_income` que no se gastó, a un decimal. `null` sin ingresos.
+    savings_rate: float | None

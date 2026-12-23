@@ -9,6 +9,14 @@
 
 ---
 
+## Fase 49: tasa de ahorro en Analítica (2026-12-23)
+
+Backend y frontend, sin migración; `GET /dashboard/cashflow-series` gana `savings_rate`. Spec `docs/specs/fase_49_spec.md`.
+
+- **Balance Neto:** debajo dice "Ahorraste el 23 % de tus ingresos" para la semana, el mes, el año o el rango elegido, con la cuenta y la moneda de los filtros. Misma definición que el dashboard.
+
+---
+
 ## Fix: el balance del mes suma todas las cuentas (2026-12-23)
 
 Backend, sin migración ni cambio de forma en la API. El balance, los ingresos, los gastos, lo planeado y la tasa de ahorro del dashboard sumaban solo las cuentas destacadas; ahora suman todas, como el resto de la página (reemplaza la decisión Q16 de la Fase 29). Los meses pasados cambian si tuvieron movimientos en cuentas sin destacar. La estrella solo ordena la lista de `/accounts`.

@@ -371,6 +371,7 @@ function AnalyticsPageContent() {
     totalExpense: Number(trendSeries?.total_expense ?? 0),
     net: Number(trendSeries?.net ?? 0),
     plannedExpense: Number(trendSeries?.planned_expense ?? 0),
+    savingsRate: trendSeries?.savings_rate ?? null,
   };
 
   // --- Panel de detalle (Fase 42) ---------------------------------------------------------------
@@ -604,6 +605,7 @@ function AnalyticsPageContent() {
         totalExpense={totals.totalExpense}
         net={totals.net}
         plannedExpense={totals.plannedExpense}
+        savingsRate={totals.savingsRate}
         currency={effectiveCurrency}
         isError={trendError}
         onRetry={() => refetchTrend()}

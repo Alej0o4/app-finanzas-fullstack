@@ -1405,12 +1405,14 @@ Salida (`CashflowSeries`):
 - `planned_expense` (Fase 36): parte de `total_expense` pagada con un sobre (monto total de las
   transacciones enlazadas, mismos filtros). Desglose: no altera `total_expense` ni `net`; `"0.00"` si no hay.
 - `net`: `total_income - total_expense` (Decimal serializado como string).
+- `savings_rate` (Fase 49, número | `null`): `net / total_income × 100` a un decimal, con los mismos filtros. `null` sin
+  ingresos; puede ser negativo. Misma definición que en `/dashboard/summary`.
 
 **Zona del bucket (Fase 34, B8c):** en Postgres cada `date_label` (`YYYY-MM-DD` o `YYYY-MM`) es el
 día/mes **en la zona del usuario** (`AT TIME ZONE`), así que un gasto de las 22:00 locales no cae
 en el día siguiente. En el modo SQLite offline de desarrollo el bucket sigue siendo **solo UTC**.
 
-Un rango sin transacciones responde `buckets: []` y los tres totales en `"0.00"`, nunca `null`.
+Un rango sin transacciones responde `buckets: []`, los totales en `"0.00"` (nunca `null`) y `savings_rate: null`.
 
 ### `GET /api/v1/dashboard/category-distribution`
 
