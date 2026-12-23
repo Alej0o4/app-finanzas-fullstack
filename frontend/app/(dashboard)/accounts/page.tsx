@@ -56,9 +56,8 @@ export default function AccountsPage() {
 
   const { data: accounts, isPending, isError, refetch: refetchAccounts } = useAccounts();
 
-  // Saldo total por moneda de TODAS las cuentas (Fase 11 §11.5). A diferencia de
-  // /dashboard/summary, este endpoint no filtra por destacadas — así el total mostrado
-  // coincide con la suma de las tarjetas listadas debajo.
+  // Saldo total por moneda de TODAS las cuentas (Fase 11 §11.5): coincide con
+  // la suma de las tarjetas listadas debajo.
   const {
     data: balancesSummary,
     isLoading: loadingBalances,
@@ -137,9 +136,8 @@ export default function AccountsPage() {
       return response.data;
     },
     onSuccess: () => {
+      // La estrella solo ordena la lista: no cambia ningún total.
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.summary() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() });
     },
     onError: (error: unknown) => {
       toast.error(getApiError(error));

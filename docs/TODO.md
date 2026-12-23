@@ -490,8 +490,11 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
     verificó con Playwright (Tokyo y Bogotá).
   - 🟢 `cashflow-series` en SQLite (opt-in offline) agrupa en UTC; solo Postgres respeta la zona.
 
-- [ ] **El filtro de cuentas destacadas no es el mismo en todo el dashboard (Fase 29,
-  aceptado).**
+- [x] **El filtro de cuentas destacadas no es el mismo en todo el dashboard (Fase 29,
+  aceptado) — resuelto.** *(2026-12-23, flujo corto)*
+  - El dueño decidió sumar todas las cuentas en todo el dashboard: un ingreso en una cuenta sin
+    destacar movía "Libre este mes" pero no "Balance de <mes>". `highlighted` solo ordena la lista
+    de `/accounts`. Lo de abajo describe el estado anterior.
   - `GET /dashboard/summary` filtra `balances`, `monthly_income_by_currency` y
     `monthly_expense_by_currency` por `highlighted`; en cambio las barras de
     `category-distribution`, el `spent` de los presupuestos y los campos nuevos

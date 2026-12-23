@@ -257,11 +257,10 @@ export interface paths {
     };
     /**
      * Obtener Resumen Saldos
-     * @description Saldo total por moneda de TODAS las cuentas del usuario (sin filtro de destacadas).
+     * @description Saldo total por moneda de TODAS las cuentas del usuario.
      *
-     *     Distinto de GET /dashboard/summary, que sí filtra por cuentas destacadas cuando existen
-     *     (Fase 11 §11.5, Decisión 11.5.1) — este endpoint alimenta accounts/page.tsx, cuya lista
-     *     de tarjetas tampoco filtra por destacadas, así que el total debe coincidir con esa lista.
+     *     Alimenta accounts/page.tsx: el total debe coincidir con la lista de tarjetas
+     *     (Fase 11 §11.5, Decisión 11.5.1).
      */
     get: operations['obtener_resumen_saldos_api_v1_accounts_summary_get'];
     put?: never;

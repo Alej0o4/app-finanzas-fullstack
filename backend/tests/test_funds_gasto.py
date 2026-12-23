@@ -28,8 +28,7 @@ def categoria(make_category, auth_headers):
 
 @pytest.fixture
 def cuenta(make_account, auth_headers):
-    # Destacada: el resumen del dashboard solo suma las cuentas destacadas (si hay alguna).
-    return make_account(auth_headers, balance="5000.00", highlighted=True)
+    return make_account(auth_headers, balance="5000.00")
 
 
 @pytest.fixture

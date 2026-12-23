@@ -37,8 +37,7 @@ def _first_transaction_month(db: Session, user_id: int, tz: ZoneInfo) -> str | N
     """Mes (en la zona `tz` del usuario, Fase 34 B8) `"YYYY-MM"` de la transacción más antigua del usuario, o `None`.
 
     Es el límite inferior del `◀` del dashboard, que gobierna la página entera, así que
-    va sobre **todas** las cuentas y no solo las destacadas (las barras, los presupuestos
-    y la lista de transacciones usan todas). El filtro global de borrado lógico de
+    va sobre **todas** las cuentas, como el resto del dashboard. El filtro global de borrado lógico de
     `core/database.py` ya lo aplica a este agregado del ORM, igual que al resto de las
     queries del módulo.
     """
@@ -49,31 +48,6 @@ def _first_transaction_month(db: Session, user_id: int, tz: ZoneInfo) -> str | N
     # naive como UTC y convierte a la zona del usuario.
     min_date = dia_local(min_date, tz)
     return f"{min_date.year:04d}-{min_date.month:02d}"
-
-
-def _monedas_con_gasto(db: Session, user_id: int, inicio: datetime, limite: datetime) -> list[str]:
-    """Monedas distintas con gasto (`type == "expense"`) en el rango dado, sobre TODAS las
-    cuentas del usuario (B7).
-
-    Universo deliberadamente distinto al de `monthly_expense_by_currency`: aquel solo
-    suma las cuentas destacadas y alimenta la tarjeta de flujo (Q16, sin cambios); este
-    alimenta los chips de moneda de "Gastos por categoría", y las barras que el chip
-    filtra sí cuentan todas las cuentas. Tomar las monedas del agregado destacado dejaría
-    sin chip justamente el caso que motivó la fase: una cuenta USD creada después del
-    onboarding no genera su chip, aunque las barras tengan datos en USD.
-    """
-    return [
-        fila[0]
-        for fila in db.query(models.Transaction.currency)
-        .filter(
-            models.Transaction.user_id == user_id,
-            models.Transaction.type == "expense",
-            models.Transaction.date >= inicio,
-            models.Transaction.date < limite,
-        )
-        .distinct()
-        .all()
-    ]
 
 
 @router.get("/summary", response_model=schemas.DashboardSummary)
@@ -95,20 +69,7 @@ def obtener_resumen(
     year, month, es_mes_actual = resolver_mes(year, month, ahora, tz)
     preferred_currency = current_user.preferred_currency or "COP"
 
-    # Contar cuentas destacadas
-    highlighted_count = (
-        db.query(models.Account)
-        .filter(
-            models.Account.user_id == current_user.id,
-            models.Account.highlighted == True,  # noqa: E712
-        )
-        .count()
-    )
-
-    # Si hay destacadas, filtrar por ellas; si no, usar todas
-    account_filter = [models.Account.user_id == current_user.id]
-    if highlighted_count > 0:
-        account_filter.append(models.Account.highlighted == True)  # noqa: E712
+    # Todos los agregados van sobre TODAS las cuentas; `highlighted` no filtra nada aquí.
 
     # Agrupar saldos de cuentas por moneda
     balances_rows = (
@@ -116,9 +77,7 @@ def obtener_resumen(
             models.Account.currency,
             func.sum(models.Account.balance).label("total"),
         )
-        .filter(
-            *account_filter,
-        )
+        .filter(models.Account.user_id == current_user.id)
         .group_by(models.Account.currency)
         .all()
     )
@@ -133,9 +92,6 @@ def obtener_resumen(
     # cualquier instante con fracción de segundo después de esa marca).
     primer_dia, limite_gasto = rango_mes(year, month, ahora, tz)
 
-    # Transacciones del mes solo de cuentas destacadas (o todas si no hay)
-    tx_account_ids = db.query(models.Account.id).filter(*account_filter).subquery()
-
     # Ingresos del mes agrupados por moneda
     income_rows = (
         db.query(
@@ -145,7 +101,6 @@ def obtener_resumen(
         .filter(
             models.Transaction.user_id == current_user.id,
             models.Transaction.type == "income",
-            models.Transaction.account_id.in_(tx_account_ids),
             models.Transaction.date >= primer_dia,
             models.Transaction.date < limite_gasto,
         )
@@ -162,7 +117,6 @@ def obtener_resumen(
         .filter(
             models.Transaction.user_id == current_user.id,
             models.Transaction.type == "expense",
-            models.Transaction.account_id.in_(tx_account_ids),
             models.Transaction.date >= primer_dia,
             models.Transaction.date < limite_gasto,
         )
@@ -181,7 +135,6 @@ def obtener_resumen(
         .filter(
             models.Transaction.user_id == current_user.id,
             models.Transaction.type == "expense",
-            models.Transaction.account_id.in_(tx_account_ids),
             models.Transaction.date >= primer_dia,
             models.Transaction.date < limite_gasto,
             models.Transaction.id.in_(funds_service.ids_transacciones_enlazadas(db, current_user.id)),
@@ -205,8 +158,8 @@ def obtener_resumen(
         ({"currency": r.currency, "total": r.total} for r in planned_rows), key=lambda x: sort_key(x["currency"])
     )
 
-    expense_currencies = _monedas_con_gasto(db, current_user.id, primer_dia, limite_gasto)
-    expense_currencies.sort(key=sort_key)
+    # Monedas con gasto en el mes (B7): los chips de "Gastos por categoría".
+    expense_currencies = [item["currency"] for item in expense]
 
     # Gasto del mes en la moneda preferida — el mismo criterio de las dos ramas de abajo
     # (y de Fase 11 §11.3): las demás monedas se ignoran, no se convierten.
@@ -237,7 +190,7 @@ def obtener_resumen(
     )
 
     # Fase 35 (B11, D1): disponible real. Foto de HOY sobre TODAS las cuentas y los sobres
-    # activos; no depende del mes consultado ni de las cuentas destacadas.
+    # activos; no depende del mes consultado.
     disponibilidad = funds_service.disponibilidad(db, current_user.id, preferred_currency)
 
     # Fase 46 (D46-1): lo que queda del disponible real tras los recurrentes que faltan este mes.

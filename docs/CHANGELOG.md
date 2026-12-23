@@ -9,6 +9,12 @@
 
 ---
 
+## Fix: el balance del mes suma todas las cuentas (2026-12-23)
+
+Backend, sin migración ni cambio de forma en la API. El balance, los ingresos, los gastos, lo planeado y la tasa de ahorro del dashboard sumaban solo las cuentas destacadas; ahora suman todas, como el resto de la página (reemplaza la decisión Q16 de la Fase 29). Los meses pasados cambian si tuvieron movimientos en cuentas sin destacar. La estrella solo ordena la lista de `/accounts`.
+
+---
+
 ## Fase 47: págate primero (2026-12-23)
 
 Backend y frontend, con migración (`b7e2f4a9c318`, una columna aditiva). Spec `docs/specs/fase_47_spec.md`; las decisiones de producto las tomó el dueño y aprobó el resto con el plan.

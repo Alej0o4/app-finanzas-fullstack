@@ -954,7 +954,7 @@ class TestMonthlyFlowBalance:
     def test_expenses_only_in_other_currency_do_not_subtract(self, client, auth_headers, make_account, make_category):
         """Limitación documentada en el spec (Decisión 11.3.1): el balance de flujo solo
         cuenta la moneda preferida."""
-        # Destacada: el gasto USD SÍ entra al agregado del mes (bucket USD) y aun así
+        # El gasto USD SÍ entra al agregado del mes (bucket USD) y aun así
         # no debe restar del balance de flujo (en COP, la preferida).
         cuenta_usd = make_account(auth_headers, name="Cuenta USD", currency="USD", balance="1000.00", highlighted=True)
         categoria = make_category(auth_headers, name="Comida", type="expense")
@@ -1152,11 +1152,7 @@ class TestFutureDatedTransactionExcludedFromCurrentMonth:
         if fecha_futura is None:
             pytest.skip("hoy es el último día del mes")
 
-        # `highlighted=True`: si el usuario ya tiene alguna cuenta destacada (p. ej. la
-        # cuenta por defecto que crea el onboarding), /summary solo agrega destacadas —
-        # sin esto, las transacciones de esta cuenta quedarían afuera del resumen por
-        # ese filtro y no por el bug bajo prueba.
-        cuenta = make_account(auth_headers, currency="COP", balance="1000000.00", highlighted=True)
+        cuenta = make_account(auth_headers, currency="COP", balance="1000000.00")
         categoria = make_category(auth_headers, name="Comida", type="expense")
 
         _create_transaction(
@@ -1460,7 +1456,7 @@ class TestSummaryPreviousMonth:
         fecha = _fecha_en_mes(anio_pasado, mes_pasado, 10)
 
         cuenta_cop = make_account(auth_headers, name="COP", currency="COP", balance="1000000.00", highlighted=True)
-        # Destacada a propósito: el gasto USD SÍ entra al agregado del mes (bucket USD) y
+        # El gasto USD SÍ entra al agregado del mes (bucket USD) y
         # aun así no debe alterar el balance de flujo.
         cuenta_usd = make_account(auth_headers, name="USD", currency="USD", balance="1000.00", highlighted=True)
         categoria_gasto = make_category(auth_headers, name="Comida", type="expense")
@@ -1509,10 +1505,9 @@ class TestSummaryPreviousMonth:
         # El bucket USD sí está en el desglose por moneda
         assert {i["currency"] for i in resumen["monthly_expense_by_currency"]} == {"COP", "USD"}
 
-    def test_solo_cuentas_destacadas(self, client, auth_headers, make_account, make_category):
-        """Q16: se mantiene el universo de cuentas destacadas del summary, también para el
-        balance de un mes pasado. `make_account` nace SIN destacar, y la cuenta por defecto
-        del registro nace destacada (users.py:58-65) — de ahí que el filtro siga activo."""
+    def test_cuenta_todas_las_cuentas_no_solo_las_destacadas(self, client, auth_headers, make_account, make_category):
+        """Balance, ingresos, gastos y tasa de ahorro suman todas las cuentas (reemplaza Q16
+        de la Fase 29): `highlighted` no saca a ninguna cuenta del resumen."""
         mes_pasado, anio_pasado = _previous_month_year()
         fecha = _fecha_en_mes(anio_pasado, mes_pasado, 10)
 
@@ -1543,8 +1538,16 @@ class TestSummaryPreviousMonth:
             category_id=categoria_gasto["id"],
             date=fecha,
         )
-        # Trampa: mismo mes, cuenta no destacada. Si el filtro no se respetara, el balance
-        # sería -30000 en vez de 60000.
+        # Cuenta no destacada: su ingreso y su gasto también cuentan.
+        _create_transaction(
+            client,
+            auth_headers,
+            amount="100000.00",
+            type="income",
+            account_id=cuenta_no_destacada["id"],
+            category_id=categoria_ingreso["id"],
+            date=fecha,
+        )
         _create_transaction(
             client,
             auth_headers,
@@ -1556,7 +1559,14 @@ class TestSummaryPreviousMonth:
         )
 
         resumen = _get_summary(client, auth_headers, year=anio_pasado, month=mes_pasado)
-        assert Decimal(str(resumen["monthly_flow_balance"])) == Decimal("60000.00")
+        cop = {
+            campo: {i["currency"]: Decimal(str(i["total"])) for i in resumen[campo]}["COP"]
+            for campo in ("monthly_income_by_currency", "monthly_expense_by_currency")
+        }
+        assert cop["monthly_income_by_currency"] == Decimal("200000.00")
+        assert cop["monthly_expense_by_currency"] == Decimal("130000.00")
+        assert Decimal(str(resumen["monthly_flow_balance"])) == Decimal("70000.00")
+        assert resumen["savings_rate"] == 35.0
 
     def test_sin_transacciones_devuelve_cero_string_no_null(self, client, auth_headers):
         """User Story 12 + Decisión 15.6: el histórico siempre tiene un número, y los Decimal
@@ -1671,9 +1681,7 @@ class TestFirstTransactionMonth:
     def test_gana_la_mas_antigua_incluso_en_cuenta_no_destacada(
         self, client, auth_headers, make_account, make_category
     ):
-        """El `◀` gobierna la página entera, y barras, presupuestos y lista de
-        transacciones usan TODAS las cuentas — el campo no puede restringirse a las
-        destacadas. Fechas fijas y lejanas para no depender del reloj ni del borde de mes."""
+        """El `◀` gobierna la página entera, que usa TODAS las cuentas. Fechas fijas y lejanas para no depender del reloj ni del borde de mes."""
         cuenta_no_destacada = make_account(
             auth_headers, name="Ahorro", currency="COP", balance="1000000.00", highlighted=False
         )
@@ -1861,8 +1869,7 @@ class TestExpenseCurrencies:
 
     def test_incluye_la_moneda_de_una_cuenta_no_destacada(self, client, auth_headers, make_account, make_category):
         """H1 — el caso que motivó la decisión: una cuenta USD creada después del onboarding
-        NO es destacada, y sin esto su chip no aparecería aunque las barras tengan datos en
-        USD (las barras cuentan todas las cuentas)."""
+        NO es destacada, y su chip tiene que aparecer igual."""
         cuenta_cop = make_account(auth_headers, name="COP", currency="COP", balance="1000000.00", highlighted=True)
         cuenta_usd = make_account(auth_headers, name="USD", currency="USD", balance="1000.00", highlighted=False)
         categoria = make_category(auth_headers, name="Comida", type="expense")
@@ -1886,9 +1893,8 @@ class TestExpenseCurrencies:
 
         resumen = _get_summary(client, auth_headers)
         assert "USD" in resumen["expense_currencies"]
-        # Y el agregado de la tarjeta sigue siendo solo de destacadas (Q16 sin cambios): el
-        # universo de `expense_currencies` es deliberadamente otro.
-        assert {i["currency"] for i in resumen["monthly_expense_by_currency"]} == {"COP"}
+        # Mismo universo que el agregado de la tarjeta.
+        assert {i["currency"] for i in resumen["monthly_expense_by_currency"]} == {"COP", "USD"}
 
     def test_excluye_una_moneda_sin_gasto_en_el_mes(self, client, auth_headers, make_account, make_category):
         """La cuenta USD existe y tuvo ACTIVIDAD en el mes, pero del tipo equivocado: un
@@ -1896,8 +1902,6 @@ class TestExpenseCurrencies:
         mes_pasado, anio_pasado = _previous_month_year()
         fecha = _fecha_en_mes(anio_pasado, mes_pasado, 10)
         cuenta_cop = make_account(auth_headers, name="COP", currency="COP", balance="1000000.00", highlighted=True)
-        # Destacada a propósito: así el ingreso USD entra al agregado de la tarjeta y la
-        # exclusión de `expense_currencies` queda probada como "por tipo", no "por cuenta".
         cuenta_usd = make_account(auth_headers, name="USD", currency="USD", balance="1000.00", highlighted=True)
         categoria_gasto = make_category(auth_headers, name="Comida", type="expense")
         categoria_ingreso = make_category(auth_headers, name="Salario", type="income")

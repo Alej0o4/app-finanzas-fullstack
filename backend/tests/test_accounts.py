@@ -17,8 +17,8 @@ from app.models import models
 
 class TestAccountsSummary:
     def test_sums_all_accounts_including_non_highlighted(self, client, auth_headers, make_account):
-        """Decisión 11.5.1: /accounts/summary suma TODAS las cuentas — a diferencia de
-        /dashboard/summary, que filtra por destacadas cuando existe al menos una."""
+        """Decisión 11.5.1: /accounts/summary suma TODAS las cuentas, y `balances` de
+        /dashboard/summary da el mismo total."""
         make_account(auth_headers, name="Destacada", currency="COP", balance="1000.00", highlighted=True)
         make_account(auth_headers, name="No destacada", currency="COP", balance="500.00", highlighted=False)
 
@@ -30,11 +30,10 @@ class TestAccountsSummary:
         # Incluye la cuenta no destacada (y la cuenta por defecto del registro, saldo 0)
         assert Decimal(str(resumen[0]["total"])) == Decimal("1500.00")
 
-        contraste_resp = client.get("/api/v1/dashboard/summary", headers=auth_headers)
-        assert contraste_resp.status_code == 200, contraste_resp.text
-        balances_dashboard = {b["currency"]: Decimal(str(b["total"])) for b in contraste_resp.json()["balances"]}
-        # El dashboard solo ve las destacadas: 0 (default) + 1000
-        assert balances_dashboard["COP"] == Decimal("1000.00")
+        dashboard_resp = client.get("/api/v1/dashboard/summary", headers=auth_headers)
+        assert dashboard_resp.status_code == 200, dashboard_resp.text
+        balances_dashboard = {b["currency"]: Decimal(str(b["total"])) for b in dashboard_resp.json()["balances"]}
+        assert balances_dashboard["COP"] == Decimal("1500.00")
 
     def test_groups_balances_by_currency(self, client, auth_headers, make_account):
         make_account(auth_headers, name="Ahorros COP", currency="COP", balance="2000.00")

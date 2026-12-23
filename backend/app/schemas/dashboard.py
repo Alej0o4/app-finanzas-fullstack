@@ -40,12 +40,11 @@ class DashboardSummary(BaseModel):
     monthly_flow_basis: Literal["actual"] = Field(deprecated=True)
     # 🆕 Fase 29 (B2): mes UTC "YYYY-MM" de la transacción más antigua del usuario, o
     # `null` si no tiene ninguna. Es el límite inferior del `◀` del dashboard, que
-    # gobierna la página entera — por eso se calcula sobre TODAS las cuentas, no solo las
-    # destacadas (las barras, los presupuestos y la lista de transacciones usan todas).
+    # gobierna la página entera — por eso se calcula sobre TODAS las cuentas.
     first_transaction_month: str | None = None
     # 🆕 Fase 35 (B11, D1): disponible real por moneda, preferida primero. Sin default, por la
     # misma razón que `monthly_flow_basis`: el handler devuelve un dict plano. Son una foto de
-    # HOY (no dependen de `?year=&month=`) sobre TODAS las cuentas, no solo las destacadas:
+    # HOY (no dependen de `?year=&month=`) sobre TODAS las cuentas:
     # `free_to_spend = accounts_total - committed` (Σ saldos de sobres activos). Puede ser negativo.
     accounts_total: list[BalanceByCurrency]
     committed: list[BalanceByCurrency]
