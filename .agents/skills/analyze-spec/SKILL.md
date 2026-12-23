@@ -25,7 +25,7 @@ Read the whole spec. Then run these checks:
    - raise `HTTPException` from routers for a business rule instead of a `DomainError` subclass;
    - make system categories (`user_id = NULL`) editable/deletable, or skip ownership checks;
    - add a mutation without the query invalidations it needs, or call `api` with an absolute `/api/...` path;
-   - propose new security/auth hardening that nobody asked for (out of priority since the 2026-09-19 pivot, see `AGENTS.md`).
+   - propose new security/auth hardening that nobody asked for (see `AGENTS.md`).
 
 3. **Internal consistency.**
    - Every numbered decision appears in at least one `## Orden de ejecución` step, and every step names the decisions it implements.
@@ -41,7 +41,7 @@ Read the whole spec. Then run these checks:
 ## Mode B — closing (`cierre`)
 
 1. `git diff main...HEAD --stat` and `git log main..HEAD --oneline` (or the range the user gives).
-2. For each numbered decision: **implemented / partial / missing / deviated**, pointing at the file(s). A deviation isn't automatically wrong — Fase 28 added two exception classes mid-implementation for good reasons — but it must be recorded in the spec or the changelog entry.
+2. For each numbered decision: **implemented / partial / missing / deviated**, pointing at the file(s). A deviation isn't automatically wrong, but it must be recorded in the spec or the changelog entry.
 3. Files changed that no decision explains.
 4. Testing decisions without a corresponding test in the diff.
 5. Docs that should have moved and didn't: both API contract docs (if a contract changed), `backend/docs/BUSINESS_RULES.md` (if a rule changed), `docs/CHANGELOG.md` entry for the phase, `docs/ROADMAP.md` / `docs/TODO.md` items it closes, `docs/agents/hechos-por-fase.md` if an operational fact changed (`AGENTS.md` only for rules that apply to every task).

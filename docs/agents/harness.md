@@ -105,8 +105,11 @@ como argumentos. `exit 2` + motivo en stderr = bloquear. El plugin de OpenCode a
 y se lo pasa por stdin, así que un hook nuevo se escribe una vez y se registra en los tres
 adaptadores.
 
-Solo en Claude Code queda además `graphify hook-guard` (recordatorio de usar el grafo); en
-OpenCode lo cubre `.opencode/plugins/graphify.js` (generado por `graphify opencode install`).
+Solo en Claude Code queda además `graphify-hint.sh`, que sugiere usar el grafo. Llama a
+`graphify hook-guard` para decidir cuándo avisar y cambia su texto "MANDATORY" por uno opcional,
+como en `AGENTS.md`. Reinstalar la integración de graphify vuelve a poner el hook original en
+`.claude/settings.json`: hay que restaurar esta entrada. En OpenCode lo cubre
+`.opencode/plugins/graphify.js` (generado por `graphify opencode install`).
 
 ### Gate de commit
 

@@ -1,6 +1,6 @@
 ---
 name: run-tests
-description: Run the full backend and frontend check suite (pytest, ruff, eslint, prettier) for Oikos. Use before considering a change done, since there's no CI yet — this is the manual substitute.
+description: Run the full backend and frontend check suite (pytest, ruff, eslint, prettier, vitest) for Oikos. Use before considering a change done, since there's no CI yet — this is the manual substitute.
 ---
 
 # Run Tests
@@ -16,7 +16,7 @@ Run all of these from the repo root. Report failures grouped by suite; don't sto
    ```sh
    cd backend && ./venv/bin/pytest -v
    ```
-   Offline opt-in, same code, skips the 10 `concurrencia` tests:
+   Offline opt-in, same code, skips the tests marked `concurrencia`:
    ```sh
    cd backend && TEST_DATABASE_URL=sqlite:// ./venv/bin/pytest -v
    ```

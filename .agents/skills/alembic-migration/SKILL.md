@@ -5,7 +5,7 @@ description: Generate and apply an Alembic migration for a backend schema change
 
 # Alembic Migration
 
-Oikos manages schema exclusively through Alembic (`backend/alembic/`). There is no `create_all()` and no ad-hoc `_ensure_*_column()` helper anymore — every schema change goes through a reviewed migration. See `AGENTS.md` and `docs/specs/fase_07_spec.md` for the history of why.
+Oikos manages schema exclusively through Alembic (`backend/alembic/`). Every schema change goes through a reviewed migration. Background: `docs/specs/fase_07_spec.md`.
 
 ## Steps
 
@@ -16,7 +16,7 @@ Oikos manages schema exclusively through Alembic (`backend/alembic/`). There is 
    ```
 3. **Always read the generated file in `backend/alembic/versions/` by hand before applying it.** Autogenerate misses things: it won't detect renamed columns/tables (it drops+adds instead), doesn't infer `server_default` for backfilling existing rows on a new `NOT NULL` column, and doesn't know about custom constraints (like the `UNIQUE(user_id, category_id, month, year)` on `budgets`) unless they're expressed as SQLAlchemy-level constructs.
 4. Fix the migration by hand if needed — e.g. add a `server_default` + a follow-up `op.alter_column` to drop the default, if backfilling a `NOT NULL` column on existing data.
-5. Apply it:
+5. Apply it to a dev or disposable database. Alembic uses `DATABASE_URL`, and on the deployment machine the default stack is production, so confirm the target first. Production migrates itself when the container starts, after a `pg_dump`:
    ```sh
    cd backend && ./venv/bin/alembic upgrade head
    ```
@@ -24,5 +24,5 @@ Oikos manages schema exclusively through Alembic (`backend/alembic/`). There is 
 
 ## Notes
 
-- Never suggest `Base.metadata.create_all()` as a shortcut — that's the pattern Phase 7 deliberately removed.
+- Never suggest `Base.metadata.create_all()` as a shortcut: it bypasses the migration history. Only the test suite uses it.
 - If the change affects a shared API contract, remember the `AGENTS.md` rule: update both `backend/docs/API_REFERENCE.md` and `frontend/docs/API_CONTRACT.md` in the same change.

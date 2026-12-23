@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/home/alejo/.local/bin/graphify hook-guard search"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/agent-hooks/graphify-hint.sh search"
           }
         ]
       },
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/home/alejo/.local/bin/graphify hook-guard read"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/agent-hooks/graphify-hint.sh read"
           }
         ]
       }
