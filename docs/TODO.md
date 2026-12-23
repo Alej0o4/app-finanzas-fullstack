@@ -72,12 +72,14 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
 
 - [ ] **`tests/test_cdt_concurrency.py` falla con 422 en redención (2026-10-24)** — 🟠 tests — `test_dos_redenciones_simultaneas_un_200_y_un_409` y `test_redimir_y_editar_en_paralelo_no_dejan_estado_incoherente` dan `422` en vez de `200`/`409`. Preexistente: la Fase 40 no toca CDT. Sospecha: depende de la hora (corrió a las 23:55 UTC = 18:55 Bogotá, el día UTC y el local pueden diferir). Investigar la validación de la fecha de redención.
 
-- [ ] **El flujo de caja de Analítica no dibuja los montos muy pequeños (2026-12-23)** — 🟠 UX.
+- [x] **El flujo de caja de Analítica no dibuja los montos muy pequeños (2026-12-23)** — 🟠 UX — resuelto 2026-12-23.
   - Repro: un día con un gasto de 1.000 COP en un período cuyo eje llega a millones: la columna queda
     vacía, aunque el tooltip muestra el monto y el clic abre el detalle.
   - Causa: `HoverBar` (`frontend/components/CashflowChart.tsx`) descarta las barras de menos de 0,5 px
     para no animar los días en 0, y ahí caen también los montos reales muy chicos.
   - Plan: altura mínima de 3 px (`minPointSize`) solo para valores mayores que 0; el 0 sigue sin barra.
+  - Resolución: `minPointSize` por valor en las dos series. Verificado en el navegador a 1440 y 390 px
+    con un gasto de 1.000 frente a un ingreso de 3.500.000: su barra mide 3 px (antes no se dibujaba).
 
 - [x] **`/budgets` lista los presupuestos de todos los meses mezclados (2026-10-04)** — 🟠 UX — resuelto 2026-10-04.
   - Repro: tener presupuestos recurrentes en dos meses (p. ej. septiembre y octubre) y abrir
