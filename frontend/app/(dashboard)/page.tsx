@@ -12,14 +12,13 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useSetMonthlyIncome } from '@/lib/hooks/useSetMonthlyIncome';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import { Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import BudgetRing from '@/components/charts/BudgetRing';
+import BudgetProgressBars from '@/components/charts/BudgetProgressBars';
 import CategoryBreakdownSection from '@/components/charts/CategoryBreakdownSection';
 import RecentTransactionsSection from '@/components/transactions/RecentTransactionsSection';
 import AvailableCard from '@/components/funds/AvailableCard';
-import DueCdtCard from '@/components/cdts/DueCdtCard';
-import NetWorthLine from '@/components/cdts/NetWorthLine';
-import PendingRecurringCard from '@/components/recurring/PendingRecurringCard';
+import ReviewStrip from '@/components/ReviewStrip';
 import MonthNavigator from '@/components/MonthNavigator';
+import SectionCard from '@/components/ui/SectionCard';
 import SummaryCard from '@/components/ui/SummaryCard';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
@@ -28,7 +27,7 @@ import AmountInput from '@/components/ui/AmountInput';
 import Skeleton from '@/components/ui/Skeleton';
 import { useMonthParam } from '@/hooks/useMonthParam';
 import { queryKeys } from '@/lib/queryKeys';
-import { categoryDetailHref, monthTransactionsHref } from '@/lib/dateRanges';
+import { monthTransactionsHref } from '@/lib/dateRanges';
 import { hourInZone } from '@/lib/dates';
 import type { BudgetProgress, DashboardSummary } from '@/types/api';
 
@@ -138,19 +137,6 @@ function DashboardScreen() {
   // Fase 15 §15.6: normaliza Decimal→string que el backend serializa en JSON (Decisión 15.6).
   const flowBalanceValue = summary ? Number(summary.monthly_flow_balance) : undefined;
   const flowIsPositive = (flowBalanceValue ?? 0) >= 0;
-  const flowTrend =
-    flowBalanceValue === undefined || summaryIsStale
-      ? undefined
-      : flowIsPositive
-        ? ('up' as const)
-        : ('down' as const);
-  const flowColor =
-    flowBalanceValue === undefined || summaryIsStale
-      ? undefined
-      : flowIsPositive
-        ? 'var(--color-success)'
-        : 'var(--color-danger)';
-
   // Fase 31 F8 (Q9, Q14): el rótulo es siempre "Balance de <mes>", también en el mes en
   // curso — ya no hay dos bases que distinguir (B9 retira `monthly_flow_basis` del cálculo;
   // el campo sigue en el contrato mismo pero deprecado, ver types/api.ts).
@@ -299,7 +285,7 @@ function DashboardScreen() {
   );
 
   return (
-    <div className="space-y-6 pb-10 sm:space-y-10">
+    <div className="space-y-4 pb-10 sm:space-y-6">
       {/* Aha moment (Fase 15 §15.5, Decisión 15.5.1) — se muestra solo llegando desde la
           captura guiada del onboarding (?onboarding=1); desaparece en cuanto el usuario
           navega a cualquier otro lado, sin estado adicional que mantener.
@@ -336,9 +322,6 @@ function DashboardScreen() {
               return name ? `${greeting}, ${name}` : greeting;
             })()}
           </h1>
-          <p className="text-text-muted mt-1 text-xs sm:text-sm">
-            Aquí tienes el estado actual de tus finanzas orgánicas.
-          </p>
         </div>
         {/* Fase 29 §F5.2 (Q9, Q15): `◀ Agosto 2026 ▶` en el encabezado, sobre la tarjeta
             principal y NO sticky a propósito — el rótulo del mes acompaña el contexto y no
@@ -349,18 +332,15 @@ function DashboardScreen() {
         />
       </div>
 
-      {/* Fase 37 F5: aviso de recurrentes por confirmar (solo si hay alguno). */}
-      <PendingRecurringCard />
-
-      {/* Fase 38 F4: aviso de CDT por vencer o vencidos (solo si hay alguno). */}
-      <DueCdtCard />
+      {/* Fase 45 (D45-3): recurrentes por confirmar y CDT por vencer (solo si hay alguno). */}
+      <ReviewStrip />
 
       {/* Summary Cards — la card principal mide flujo mensual (Fase 11 §11.3); el saldo total
           de cuentas vive ahora en /accounts como vista secundaria (§11.5). */}
-      <div className="grid gap-6 lg:grid-cols-3" aria-busy={summaryIsStale}>
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3" aria-busy={summaryIsStale}>
         {/* Fase 24 §24.1 (Decisión A2): bloque de error inline, mismo tono visual que
             CashflowChart.tsx:96-99 — distingue "falló la query" de "sin datos todavía". */}
-        <div className="min-w-0 lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2 [&>*]:h-full">
           {loadingSummary ? (
             <Skeleton className="h-44 rounded-2xl" />
           ) : summaryError ? (
@@ -372,18 +352,11 @@ function DashboardScreen() {
               </Button>
             </div>
           ) : (
-            <SummaryCard
-              label={flowLabel}
-              size="lg"
-              elevated
-              trend={flowTrend}
-              color={flowColor}
-              secondaryStats={secondaryStats}
-            >
+            <SummaryCard label={flowLabel} size="lg" elevated secondaryStats={secondaryStats}>
               {summaryIsStale || flowBalanceValue === undefined ? (
                 <Skeleton className="h-9 w-48 sm:h-10" />
               ) : (
-                <span className={flowIsPositive ? '' : 'text-danger'}>
+                <span className={flowIsPositive ? 'text-success' : 'text-danger'}>
                   {formatCurrency(flowBalanceValue, preferredCurrency)}
                 </span>
               )}
@@ -403,85 +376,65 @@ function DashboardScreen() {
         )}
       </div>
 
-      {/* Fase 38 F4: patrimonio total (cuentas + CDT vigentes), secundario al flujo. */}
-      {summary && <NetWorthLine summary={summary} preferredCurrency={preferredCurrency} />}
-
-      {/* Budget Rings */}
-      <div>
-        <div className="mb-6 flex items-center space-x-2">
-          <PieChart className="text-primary" size={20} />
-          <h2 className="text-text font-sans text-xl font-bold">Ejecución de Presupuestos</h2>
-        </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex flex-col items-center gap-3 p-6">
-                <Skeleton className="h-24 w-24 rounded-full" />
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-3 w-16" />
-              </div>
-            ))}
-          </div>
-        ) : budgetsError ? (
-          <QueryErrorState
-            message="No se pudo cargar el progreso de presupuestos."
-            onRetry={() => refetchBudgets()}
-          />
-        ) : !budgetsProgress || budgetsProgress.length === 0 ? (
-          // Fase 29 §F5.4 (Q7, User Story 17): en un mes cerrado el backend solo devuelve los
-          // presupuestos que existían (no genera recurrentes retroactivos), así que "vacío"
-          // significa "no había" y no "todavía no definiste". El caso del mes en curso — que sí
-          // genera los recurrentes al abrir el dashboard — queda como estaba.
-          <EmptyState
-            icon={<PieChart size={48} className="opacity-20" />}
-            message={
-              isCurrentMonth
-                ? 'Aún no hay datos de progreso.'
-                : `No había presupuestos en ${monthNameLower}`
-            }
-            description={
-              isCurrentMonth
-                ? 'Asegúrate de tener presupuestos definidos y gastos registrados en este mes.'
-                : undefined
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {budgetsProgress.map((budget, index) => (
-              // Fase 40 (D5): la tarjeta completa es un enlace real al detalle de la categoría,
-              // con el mes visible y la moneda del presupuesto.
+      {/* Fase 45 (D45-1): presupuestos y categorías, lado a lado y resumidos. */}
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
+        <SectionCard
+          title="Presupuestos"
+          action={
+            // `/budgets` no lee el mes de la URL: en un mes pasado el enlace llevaría a otro mes.
+            isCurrentMonth && (
               <Link
-                key={budget.budget_id || `budget-ring-${index}`}
-                href={categoryDetailHref(budget.category_id, { year, month }, budget.currency)}
-                className="focus-visible:ring-primary block cursor-pointer rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
+                href="/budgets"
+                className="text-primary hover:text-primary/80 text-sm font-medium"
               >
-                <BudgetRing
-                  categoryName={budget.category_name}
-                  categoryIcon={budget.category_icon}
-                  budgetAmount={Number(budget.amount_limit)}
-                  spentAmount={Number(budget.spent)}
-                  percentage={Number(budget.percentage)}
-                  currency={budget.currency}
-                />
+                Ver presupuestos
               </Link>
-            ))}
-          </div>
-        )}
-      </div>
+            )
+          }
+        >
+          {isLoading ? (
+            <div className="space-y-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-2 w-full rounded-full" />
+                  <Skeleton className="h-3 w-40" />
+                </div>
+              ))}
+            </div>
+          ) : budgetsError ? (
+            <QueryErrorState
+              message="No se pudo cargar el progreso de presupuestos."
+              onRetry={() => refetchBudgets()}
+            />
+          ) : !budgetsProgress || budgetsProgress.length === 0 ? (
+            // Fase 29 §F5.4 (Q7): en un mes cerrado "vacío" significa "no había", no "todavía no
+            // definiste" (el backend no genera recurrentes retroactivos).
+            <EmptyState
+              icon={<PieChart size={48} className="opacity-20" />}
+              message={
+                isCurrentMonth
+                  ? 'Aún no tienes presupuestos este mes.'
+                  : `No había presupuestos en ${monthNameLower}`
+              }
+            />
+          ) : (
+            <BudgetProgressBars budgets={budgetsProgress} month={{ year, month }} />
+          )}
+        </SectionCard>
 
-      {/* Gastos por categoría del mes visible (Fase 11 §11.4 + Fase 29 §F5.4) */}
-      <CategoryBreakdownSection
-        monthKey={apiMonth}
-        range={monthRange}
-        detailMonth={{ year, month }}
-        enabled={ready}
-        currencyOptions={currencyOptions}
-        preferredCurrency={preferredCurrency}
-        emptyMessage={
-          isCurrentMonth ? undefined : `No hay gastos registrados en ${monthNameLower}.`
-        }
-      />
+        <CategoryBreakdownSection
+          monthKey={apiMonth}
+          range={monthRange}
+          detailMonth={{ year, month }}
+          enabled={ready}
+          currencyOptions={currencyOptions}
+          preferredCurrency={preferredCurrency}
+          emptyMessage={
+            isCurrentMonth ? undefined : `No hay gastos registrados en ${monthNameLower}.`
+          }
+        />
+      </div>
 
       {/* Últimas 5 del mes visible (Fase 29 §F5.5) */}
       <RecentTransactionsSection

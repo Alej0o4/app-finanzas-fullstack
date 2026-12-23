@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { Wallet } from 'lucide-react';
 import type { CategoryDistributionItem } from '@/types/api';
 import CategoryIcon from '@/components/ui/CategoryIcon';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
+import ShowMoreButton from '@/components/ui/ShowMoreButton';
 import Skeleton from '@/components/ui/Skeleton';
 import { formatCurrency } from '@/lib/utils';
 import { useAppConfig } from '@/providers/AppConfigProvider';
@@ -25,6 +27,10 @@ interface CategoryBreakdownBarsProps {
   emptyMessage?: string;
   /** Fase 40 (D5): si se pasa, cada fila es un enlace real a ese destino (fila completa). */
   getRowHref?: (item: CategoryDistributionItem) => string;
+  /** Fase 45 (D45-5): filas visibles antes de "Ver N más". Si se omite, se ven todas. */
+  maxRows?: number;
+  /** Fase 45: sin tarjeta propia, para usarlo dentro de `SectionCard`. */
+  bare?: boolean;
 }
 
 /**
@@ -43,16 +49,27 @@ export default function CategoryBreakdownBars({
   currency,
   emptyMessage,
   getRowHref,
+  maxRows,
+  bare = false,
 }: CategoryBreakdownBarsProps) {
+  const [expanded, setExpanded] = useState(false);
   const { config } = useAppConfig();
   const rows = data ?? [];
+  const limit = maxRows ?? rows.length;
+  const visibleRows = expanded ? rows : rows.slice(0, limit);
 
   // El backend solo devuelve categorías con gasto agregado > 0; el piso en 1 evita
   // división por cero si algún día llega una fila con total 0.
   const maxTotal = Math.max(...rows.map((row) => Number(row.total)), 1);
 
   return (
-    <div className="bg-surface border-border/70 shadow-background/20 rounded-2xl border p-6 shadow-sm">
+    <div
+      className={
+        bare
+          ? undefined
+          : 'bg-surface border-border/70 shadow-background/20 rounded-2xl border p-6 shadow-sm'
+      }
+    >
       {isError ? (
         <QueryErrorState message="No se pudo cargar el desglose por categoría." onRetry={onRetry} />
       ) : isLoading ? (
@@ -74,8 +91,8 @@ export default function CategoryBreakdownBars({
           description="El desglose por categoría aparecerá cuando registres movimientos."
         />
       ) : (
-        <ul className="space-y-5">
-          {rows.map((item) => {
+        <ul className={bare ? 'space-y-3' : 'space-y-5'}>
+          {visibleRows.map((item) => {
             const content = (
               <>
                 <div className="mb-1.5 flex items-center justify-between gap-3">
@@ -118,6 +135,13 @@ export default function CategoryBreakdownBars({
             );
           })}
         </ul>
+      )}
+      {!isError && !isLoading && (
+        <ShowMoreButton
+          hiddenCount={rows.length - limit}
+          expanded={expanded}
+          onToggle={() => setExpanded((prev) => !prev)}
+        />
       )}
     </div>
   );

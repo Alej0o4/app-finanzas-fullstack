@@ -309,12 +309,13 @@ Analítica depende de las cuentas) tiene que mostrar el error de la que falla.
 
 ### Dashboard
 
-- Usa `BudgetRing`.
+- Dos columnas (Fase 45): `ReviewStrip`, balance + `AvailableCard`, presupuestos | categorías y últimos movimientos. Las secciones usan `components/ui/SectionCard` (título + acción) y resumen sus listas con `components/ui/ShowMoreButton` ("Ver N más", despliega en el mismo sitio).
+- `components/charts/BudgetProgressBars.tsx`: presupuestos en barras, por `percentage` descendente, 4 visibles; mismos umbrales que `BudgetRing`, que queda para los detalles de cuenta y de categoría.
 - Puede incluir bloques de métricas y transacciones recientes.
 - Debe delegar el formulario de creación a `TransactionModal`.
 - Navega por mes con `PeriodNavigator` (`?month=YYYY-MM`, Fase 29 §F5). Dos secciones viven en componente propio porque arrastran su propia query y sus estados de carga/error/vacío:
-  - `components/charts/CategoryBreakdownSection.tsx` — "Gastos por Categoría" del mes visible: chips de moneda (`SegmentedControl`, solo con más de una moneda) sobre `CategoryBreakdownBars`. Props: `monthKey?` (segmento de mes de la query key, `undefined` en el mes en curso), `range` (rango ISO del mes; en el mes en curso termina al fin del día UTC de hoy), `currencyOptions`, `preferredCurrency`, `emptyMessage?`. La moneda elegida es estado local (`string | null`, donde `null` = "la preferida", así sigue a `preferredCurrency` si llega o cambia después del primer render); si no tiene gastos en el mes visible, se vuelve a la preferida en el render (sin `useEffect`).
-  - `components/transactions/RecentTransactionsSection.tsx` — "Últimas 5 de {mes}" vía `useTransactions` (key `transactions`, así que editar o borrar también la refresca). Props: `range`, `monthName` (en minúscula), `viewAllHref` (link a `/transactions` filtrado al mes, de `monthTransactionsHref`). Formatea cada monto en la moneda de la transacción, no en la preferida.
+  - `components/charts/CategoryBreakdownSection.tsx` — "Gastos por Categoría" del mes visible: chips de moneda (`SegmentedControl`, solo con más de una moneda) sobre `CategoryBreakdownBars` (con `maxRows={5}` y `bare`). Props: `monthKey?` (segmento de mes de la query key, `undefined` en el mes en curso), `range` (rango ISO del mes; en el mes en curso termina al fin del día UTC de hoy), `currencyOptions`, `preferredCurrency`, `emptyMessage?`. La moneda elegida es estado local (`string | null`, donde `null` = "la preferida", así sigue a `preferredCurrency` si llega o cambia después del primer render); si no tiene gastos en el mes visible, se vuelve a la preferida en el render (sin `useEffect`).
+  - `components/transactions/RecentTransactionsSection.tsx` — "Últimos movimientos" (5 del mes visible) vía `useTransactions` (key `transactions`, así que editar o borrar también la refresca). Props: `range`, `monthName` (en minúscula), `viewAllHref` (link a `/transactions` filtrado al mes, de `monthTransactionsHref`). Formatea cada monto en la moneda de la transacción, no en la preferida.
 - El padre arma el rango y las opciones de moneda; las secciones solo los consumen.
 
 ### Analytics
@@ -340,7 +341,7 @@ Página `app/(dashboard)/recurring/page.tsx` y subcomponentes en `components/rec
 - `RecurringFormModal` — crear/editar sobre `ModalShell`; al editar `frequency`, `start_date` y `type` son solo lectura. Acepta `suggestion` para prellenar el alta (D16).
 - `RecurringCalendarSection` — 12 meses, totales por moneda, insignia "Anual", "Vencida" y `monthly_commitment`.
 - `RecurringSuggestionsSection` — cargos anuales detectados; no se muestra si no hay.
-- `PendingRecurringCard` — aviso del dashboard "Tienes N recurrentes por confirmar" (solo si N > 0).
+- `components/ReviewStrip` — franja "Por revisar" del dashboard (Fase 45; reemplaza `PendingRecurringCard` y `DueCdtCard`): recurrentes por confirmar y CDT por vencer o vencidos; no ocupa lugar si no hay nada.
 - `recurringPresentation.tsx` — etiquetas de frecuencia, `formatDay`/`formatMonthLabel` y `Chip`.
 
 ### CDT (Fase 38)
@@ -350,8 +351,7 @@ Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 - `CdtCard` — tarjeta de CDT vigente (valor hoy, barra `elapsed_days / term_days`, rendimiento a hoy, valor al vencimiento, insignia de alerta; Redimir / Editar / Eliminar con confirmación vía `useConfirmStore`) o redimido (rendimiento realizado, fecha; sin Eliminar si tiene transferencias vinculadas, porque el servidor responde `409`). `/cdts` oculta los redimidos salvo con el interruptor "Mostrar redimidos (N)".
 - `CdtFormModal` — crear/editar sobre `ModalShell`; selector opcional de cuenta de origen (misma moneda; sin cuenta no mueve saldos). Fechas como `YYYY-MM-DD`.
 - `CdtRedeemModal` — fecha de redención, monto recibido opcional (vacío = lo calcula el backend) y cuenta de destino opcional (misma moneda).
-- `DueCdtCard` — aviso del dashboard "N CDT por vencer" (solo si hay `due_soon`/`matured`).
-- `NetWorthLine` — línea "Patrimonio total" del dashboard (`net_worth` del backend).
+- `NetWorthLine` — línea "Patrimonio total" de `/accounts` (`net_worth` del backend; en el dashboard hasta la Fase 45).
 - `cdtPresentation.tsx` — `formatRate`, `daysToMaturityLabel` y `CdtAlertBadge`. Reusa `Chip`, `formatDay` y `money` de `recurringPresentation.tsx`.
 
 ### Transferencias (Fase 39)
