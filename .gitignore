@@ -3,6 +3,7 @@ backend/venv/
 
 # Config local de Claude Code (personal, no compartir con el equipo)
 .claude/settings.local.json
+.claude/worktrees/
 
 # Ignorar archivos compilados temporales de Python
 backend/__pycache__/
