@@ -424,9 +424,12 @@ function DashboardScreen() {
             <EmptyState
               icon={<PieChart size={48} className="opacity-20" />}
               message={
-                isCurrentMonth
-                  ? 'Aún no tienes presupuestos este mes.'
-                  : `No había presupuestos en ${monthNameLower}`
+                budgetsProgress?.length
+                  ? // Fase 46: hay, pero solo en monedas que el dashboard no muestra.
+                    `Sin presupuestos en ${preferredCurrency} en ${monthNameLower}.`
+                  : isCurrentMonth
+                    ? 'Aún no tienes presupuestos este mes.'
+                    : `No había presupuestos en ${monthNameLower}`
               }
             />
           ) : (

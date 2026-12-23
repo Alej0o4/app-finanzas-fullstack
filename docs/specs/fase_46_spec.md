@@ -100,7 +100,7 @@
 - **D46-20 — Qué filtra.** Apagado, el dashboard muestra solo la moneda principal en la tarjeta de disponible,
   ingresos, gastos, presupuestos y gastos por categoría (sin selector de moneda). Si la principal no tiene
   cuentas, la tarjeta muestra 0 en ella, no otra moneda. Encendido, se ve como hoy.
-- **D46-21 — Qué no filtra (dueño).** "Últimas transacciones" y "Por revisar" muestran todas las monedas. Cuentas,
+- **D46-21 — Qué no filtra (dueño).** "Últimos movimientos" y "Por revisar" muestran todas las monedas. Cuentas,
   Analítica, Presupuestos y Transacciones no cambian.
 - **D46-22 — Dónde se filtra.** En el frontend, sobre las listas por moneda que ya manda el backend: es presentación,
   no una suma, y otras páginas usan el mismo resumen completo.
@@ -170,7 +170,17 @@ Los tests ejercitan la API, como los existentes de recurrentes, sobres, movimien
 | ¿Se incluye el sobre en la regla recurrente? | Sí, en esta fase (D46-6). |
 | ¿Cómo quedan los filtros? | Varias categorías y tipo, con todas las categorías siempre visibles (D46-12 a D46-17). |
 | ¿"Indiferente" como moneda o un interruptor aparte? | Interruptor aparte (D46-18), solo en Ajustes (D46-19). |
-| ¿Qué secciones conservan todas las monedas? | "Últimas transacciones" y "Por revisar" (D46-21). |
+| ¿Qué secciones conservan todas las monedas? | "Últimos movimientos" y "Por revisar" (D46-21). |
 
 Las demás decisiones las propuso el agente. El dueño las aprobó el 2026-12-23, junto con las correcciones de
 `/analyze-spec` (locks, serialización de categorías, tope de 12, tipos, seed y moneda sin cuentas).
+
+## Desviaciones y hallazgos de la implementación
+
+- **Selección de categorías:** se escribe con `history.replaceState` y se lee de la URL real, no de `useSearchParams`. Con
+  el menú abierto, dos toques seguidos perdían el primero (revisión de código).
+- **Lista de `/transactions`:** se reinicia solo cuando un filtro cambia de verdad. Volver a elegir la opción activa la
+  dejaba vacía; ya pasaba con cuenta y período (revisión de código).
+- **Textos de vacío:** con filtros, "Ningún movimiento coincide con los filtros."; en el dashboard, "Sin presupuestos en COP
+  en <mes>." si los hay solo en una moneda oculta. No estaban en la spec.
+- **`test_recurring.py`:** el test "tener reglas no cambia ninguna cifra existente" exceptúa los dos campos nuevos (D46-3).
