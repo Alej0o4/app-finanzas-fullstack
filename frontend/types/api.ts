@@ -60,6 +60,8 @@ export interface BudgetProgress {
   category_icon?: string;
   amount_limit: number;
   spent: number;
+  /** Fase 45: `amount_limit - spent`; negativo si el gasto pasó del límite. */
+  remaining: number;
   percentage: number;
   /** Moneda real del presupuesto (Fase 11 §11.1): gasto y límite viven en esta moneda. */
   currency: string;
@@ -453,6 +455,8 @@ export interface CategoryDistributionItem {
   category_name: string;
   category_icon?: string; // Fase 24 §24.4 — ícono real de la categoría (mismo campo que BudgetProgress)
   total: number;
+  /** Fase 45: suma de `total` de las filas que siguen a esta en la respuesta. */
+  rest_total: number;
 }
 
 /** Balance del mes de una cuenta puntual (GET /accounts/{id}/monthly-summary, Fase 17 §17.1).

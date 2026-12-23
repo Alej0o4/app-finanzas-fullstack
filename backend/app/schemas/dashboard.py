@@ -66,6 +66,7 @@ class BudgetProgress(BaseModel):
     category_icon: str | None = None
     amount_limit: Decimal  # 🔁 antes: float
     spent: Decimal  # 🔁 antes: float
+    remaining: Decimal  # Fase 45 (D45-4): amount_limit - spent; negativo si se pasó del límite
     percentage: float  # ✅ se queda float, es un porcentaje calculado, no dinero
     currency: str
 
@@ -85,6 +86,7 @@ class CategoryDistributionData(BaseModel):
     category_name: str
     category_icon: str | None = None  # 🆕 Fase 24 §24.4 — mismo campo que BudgetProgress
     total: Decimal
+    rest_total: Decimal  # Fase 45 (D45-5): suma de `total` de las filas que siguen a esta
 
     class Config:
         from_attributes = True

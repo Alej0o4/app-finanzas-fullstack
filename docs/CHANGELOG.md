@@ -11,10 +11,11 @@
 
 ## Fase 45: dashboard más limpio (2026-12-22)
 
-Solo frontend, sin migración ni cambios de API. Spec `docs/specs/fase_45_spec.md`; D45-1 y D45-2 las decidió el dueño sobre tres maquetas y D45-3 a D45-7 las propuso el agente (a revisar por el dueño).
+Frontend y dos campos aditivos en la API, sin migración. Spec `docs/specs/fase_45_spec.md`; D45-1, D45-2, D45-4 y D45-5 las decidió el dueño sobre tres maquetas y el resto las propuso el agente (a revisar por el dueño).
 
 - **Disposición:** dos columnas. Franja "Por revisar" (`ReviewStrip`, reemplaza dos tarjetas de aviso), balance + disponible real, presupuestos | categorías y últimos movimientos.
 - **Resúmenes:** presupuestos en barras, los 4 más cerca del límite primero; 5 categorías; "Ver N más" despliega el resto en el mismo sitio.
+- **Backend:** `budgets-progress` trae `remaining` ("quedan $ X" o "$ X por encima") y `category-distribution`, `rest_total` (suma de "otras categorías").
 - **Patrimonio total:** pasa del dashboard a `/accounts`.
 - **Renumeración:** "págate primero" pasa a la Fase 46 y el cierre de mes a la 47.
 

@@ -34,6 +34,7 @@ export default function BudgetProgressBars({ budgets, month }: BudgetProgressBar
       <ul className="space-y-2">
         {rows.map((budget) => {
           const percentage = Number(budget.percentage) || 0;
+          const remaining = Number(budget.remaining) || 0;
           // Mismos umbrales que el motor de alertas y `BudgetRing`: 80 % y 100 %.
           const tone =
             percentage >= 100
@@ -68,7 +69,10 @@ export default function BudgetProgressBars({ budgets, month }: BudgetProgressBar
                 </div>
                 <p className="text-text-muted text-xs tabular-nums">
                   {formatCurrency(Number(budget.spent), budget.currency)} de{' '}
-                  {formatCurrency(Number(budget.amount_limit), budget.currency)}
+                  {formatCurrency(Number(budget.amount_limit), budget.currency)},{' '}
+                  {remaining < 0
+                    ? `${formatCurrency(Math.abs(remaining), budget.currency)} por encima`
+                    : `quedan ${formatCurrency(remaining, budget.currency)}`}
                 </p>
               </Link>
             </li>

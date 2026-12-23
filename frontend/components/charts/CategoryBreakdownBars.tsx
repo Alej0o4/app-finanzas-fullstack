@@ -56,6 +56,7 @@ export default function CategoryBreakdownBars({
   const { config } = useAppConfig();
   const rows = data ?? [];
   const limit = maxRows ?? rows.length;
+  const hiddenCount = rows.length - limit;
   const visibleRows = expanded ? rows : rows.slice(0, limit);
 
   // El backend solo devuelve categorías con gasto agregado > 0; el piso en 1 evita
@@ -136,9 +137,20 @@ export default function CategoryBreakdownBars({
           })}
         </ul>
       )}
+      {!isError && !isLoading && hiddenCount > 0 && !expanded && (
+        <p className="text-text-muted mt-3 flex items-center justify-between gap-3 text-sm">
+          <span>{hiddenCount === 1 ? 'Otra categoría' : `Otras ${hiddenCount} categorías`}</span>
+          <span className="tabular-nums">
+            {formatCurrency(
+              Number(visibleRows[visibleRows.length - 1].rest_total),
+              currency ?? config.currency
+            )}
+          </span>
+        </p>
+      )}
       {!isError && !isLoading && (
         <ShowMoreButton
-          hiddenCount={rows.length - limit}
+          hiddenCount={hiddenCount}
           expanded={expanded}
           onToggle={() => setExpanded((prev) => !prev)}
         />

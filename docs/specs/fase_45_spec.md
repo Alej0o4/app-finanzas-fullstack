@@ -1,7 +1,7 @@
 # Fase 45 — Dashboard más limpio
 
 > **Estado:** implementada (2026-12-22), pendiente de revisión del dueño en la PR.
-> **Rama:** `fase-45-dashboard-limpio`. Solo frontend: sin migración ni cambios de contratos de API.
+> **Rama:** `fase-45-dashboard-limpio`. Sin migración; dos campos aditivos en la API.
 > **Origen:** el dueño notó en el uso diario que el dashboard "se ha llenado". Eligió la opción A
 > entre tres maquetas.
 
@@ -34,12 +34,13 @@ movimientos. El patrimonio total pasa a `/accounts`.
   cuentas, transacciones y CDT.
 - **D45-3 — `ReviewStrip`.** Reemplaza `PendingRecurringCard` y `DueCdtCard`, que se eliminan. Como antes, no
   ocupa lugar mientras carga, si falla o si no hay nada.
-- **D45-4 — Presupuestos en barras.** `BudgetProgressBars` ordena por `percentage` descendente y muestra 4. Los
-  umbrales no cambian (80 % advertencia, 100 % peligro) y el porcentaje no se topa. Muestra gastado y límite, no
-  "quedan X": esa cifra no la entrega el backend y el frontend no calcula montos. `BudgetRing` sigue en los
-  detalles de cuenta y de categoría.
-- **D45-5 — Categorías resumidas.** 5 filas, en el orden del backend. No se muestra la suma de "otras", por la
-  misma razón que en D45-4.
+- **D45-4 — Presupuestos en barras, con "quedan $ X" (dueño).** `BudgetProgressBars` ordena por `percentage`
+  descendente y muestra 4. Los umbrales no cambian (80 % advertencia, 100 % peligro) y el porcentaje no se topa.
+  `budgets-progress` suma `remaining = amount_limit − spent` (negativo si se pasó, y entonces se lee "$ X por
+  encima"). `BudgetRing` sigue en los detalles de cuenta y de categoría.
+- **D45-5 — Categorías resumidas, con la suma de "otras" (dueño).** 5 filas, en el orden del backend.
+  `category-distribution` suma `rest_total` por fila (lo que suman las siguientes): sirve para cualquier corte sin
+  parámetros nuevos ni sumas en el cliente.
 - **D45-6 — "Ver N más" despliega en el mismo sitio** en ambas secciones y respeta el mes visible. El enlace
   "Ver presupuestos" solo sale en el mes en curso, porque `/budgets` no lee el mes de la URL.
 - **D45-7 — Menos adorno.** Se quitan el subtítulo, los íconos de sección, la flecha y la franja de color del
@@ -47,18 +48,21 @@ movimientos. El patrimonio total pasa a `/accounts`.
 
 ## Testing Decisions
 
-Vitest solo cubre `lib/`, y esta fase no agrega lógica ahí. Se verifica en el navegador con el seed, a 1440 y
+pytest cubre `remaining` (con saldo y pasado del límite) y `rest_total` (varias filas, `neto`). Vitest solo cubre
+`lib/`, y esta fase no agrega lógica ahí. La UI se verifica en el navegador con el seed, a 1440 y
 390 px: mes en curso, mes pasado y mes sin datos, desplegar y plegar, enlaces, y patrimonio en `/accounts`.
 
 ## Out of Scope
 
-- Cambios en el backend, en Analítica o en `/budgets`.
+- Cambios en Analítica o en `/budgets`.
 - Elegir qué bloques se ven o reordenarlos.
 
 ## Orden de ejecución
 
-1. [frontend] `SectionCard`, `ReviewStrip`, `BudgetProgressBars` y límite en `CategoryBreakdownBars` — D45-3 a D45-6.
+0. [backend] `remaining` y `rest_total`, con tests y docs de API — D45-4, D45-5.
    Depende de: —
+1. [frontend] `SectionCard`, `ReviewStrip`, `BudgetProgressBars` y límite en `CategoryBreakdownBars` — D45-3 a D45-6.
+   Depende de: 0
 2. [frontend] Componer el dashboard y mover `NetWorthLine` a `/accounts` — D45-1, D45-2, D45-7.
    Depende de: 1
 3. [verif] eslint, prettier, tsc, vitest, `pnpm build` y recorrido en el navegador.
@@ -73,5 +77,6 @@ Vitest solo cubre `lib/`, y esta fase no agrega lógica ahí. Se verifica en el 
 | -------------------------------------- | -------------------------------------------- |
 | ¿Qué disposición de las tres maquetas? | La A, dos columnas (D45-1).                  |
 | ¿El patrimonio sigue en el dashboard?  | No lo mira a menudo; pasa a Cuentas (D45-2). |
+| ¿"Quedan $ X" y la suma de "otras categorías", como en la maqueta? | Sí, calculadas en el backend (D45-4, D45-5). |
 
-D45-3 a D45-7 las propuso el agente; el dueño las revisa en la PR.
+D45-3, D45-6 y D45-7 las propuso el agente; el dueño las revisa en la PR.
