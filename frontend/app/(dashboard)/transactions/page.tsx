@@ -211,7 +211,12 @@ function TransactionsPageContent() {
   const loadingMore = isFetching && allItems.length > 0;
   const initialLoadFailed = isError && allItems.length === 0 && !dateRangeInverted;
 
-  const applyPreset = (preset: Exclude<DatePreset, 'custom'>) => {
+  const changePeriod = (preset: DatePreset) => {
+    // "Personalizado" parte de las fechas que ya estaban puestas: la lista no cambia hasta editarlas.
+    if (preset === 'custom') {
+      setFilterParams({ preset: 'custom' });
+      return;
+    }
     const nextDates = getPresetDates(preset, today);
     resetPagination();
     setFilterParams({
@@ -335,7 +340,7 @@ function TransactionsPageContent() {
         categoryFilter={categoryFilter}
         accounts={accounts}
         categories={categories}
-        onApplyPreset={applyPreset}
+        onPeriodChange={changePeriod}
         onStartDateChange={(value) => {
           resetPagination();
           setFilterParams({ start: value || null, preset: 'custom' });

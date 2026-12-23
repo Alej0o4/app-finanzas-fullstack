@@ -669,6 +669,12 @@ Deuda nueva de la Fase 39 (2026-10-24):
   2026-12-22 (Fase 44): el job corre al arrancar y cada hora. Falta confirmarlo en producción.
 - [ ] **Un push fallido no se reintenta** (p. ej. sin red al arrancar): el aviso queda solo en la bandeja.
 
+## 🟡 Ajustes de UI del uso diario (2026-12-22)
+
+- [x] **La tarjeta de filtros de `/transactions` desentona con el resto de la app** — resuelto (2026-12-22, flujo
+  corto): una pastilla con menú por filtro (`FilterPill`), con el rango personalizado dentro de la pastilla del
+  período. Diseño elegido por el dueño entre tres maquetas. La URL y las consultas no cambian.
+
 ## 🟢 Modularidad — revisar cuando el código duela al modificarlo
 
 - [ ] **Tween de hover duplicado en `CategoryDonutChart` y `CashflowChart`** *(2026-11-28, ver CHANGELOG "Dona de

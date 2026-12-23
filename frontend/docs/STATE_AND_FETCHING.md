@@ -597,7 +597,7 @@ mes" arriba).
   sentido. Un `useEffect` limpia `allItems`/`total` cuando el rango se invierte (mismo efecto
   que `resetPagination`), así el área de la lista no muestra resultados de un filtro
   anterior. Los filtros (`TransactionFilters`) se renderizan siempre — el error de campo
-  ("La fecha final es anterior a la inicial") vive bajo "Fecha final"; el skeleton de carga y
+  ("La fecha final es anterior a la inicial") vive bajo la fila de pastillas; el skeleton de carga y
   el estado de error con "Reintentar" ocupan solo el área de la lista, no la página entera.
 
 ## Validación

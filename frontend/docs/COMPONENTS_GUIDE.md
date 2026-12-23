@@ -357,7 +357,7 @@ Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 ### Transferencias (Fase 39)
 
 - `components/modals/TransferModal.tsx` — "Transferir" (crear) y editar transferencia cuenta↔cuenta. Monto de entrada o tasa según las monedas; toasts con tasa implícita y avisos. Se abre desde el FAB (`FabManager`) y desde el botón de `/transactions`; para editar se monta con `key` y la prop `transfer`.
-- `TransactionList` renderiza filas `kind: 'transfer'` (icono de flechas, sin signo, `origen → destino`, ambos montos si cambia la moneda; las de CDT son solo lectura con nota). `TransactionFilters` suma el checkbox "Ocultar transferencias".
+- `TransactionList` renderiza filas `kind: 'transfer'` (icono de flechas, sin signo, `origen → destino`, ambos montos si cambia la moneda; las de CDT son solo lectura con nota). `TransactionFilters` (rediseño 2026-12-22) es una fila de pastillas `components/ui/FilterPill` (menú de opción única: Escape, clic afuera y Tab lo cierran; se ancla a la derecha si no cabe): período, cuenta y categoría, más el botón "Sin transferencias". Con "Personalizado" las dos fechas se editan dentro de la pastilla del período. "Limpiar" solo aparece con algún filtro activo.
 
 ### Cuentas y categorías
 
