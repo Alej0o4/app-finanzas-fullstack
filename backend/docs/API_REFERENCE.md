@@ -922,7 +922,8 @@ ajeno o inexistente responde `404` ("El sobre no existe o no tienes permisos.").
 `id`, `name`, `kind` (`annual_expense` | `emergency` | `goal`), `status` (`active` | `archived`),
 `account_id`, `currency` (la de su cuenta), `balance`, `target_amount` (meta **efectiva**: la fija o
 `target_months × monthly_expense_avg`; `null` en un fondo de emergencia sin historial de gasto),
-`target_months`, `target_date` (`YYYY-MM-DD` en la zona del usuario | `null`), `progress_pct` (0-100 |
+`target_months`, `target_date` (`YYYY-MM-DD` en la zona del usuario | `null`), `monthly_contribution` (Fase 47:
+aporte mensual fijo | `null`; excluyente con `target_date`), `progress_pct` (0-100 |
 `null`), `remaining` (`max(meta − saldo, 0)`), `months_remaining`, `required_contribution` (monto sugerido
 a aportar este mes = `remaining / max(months_remaining, 1)` redondeado hacia arriba al centavo; `null` sin
 fecha o sin nada por aportar; tras aportar de más queda `null` hasta el mes siguiente), `next_month_contribution`
@@ -940,6 +941,11 @@ enlazado, `null` en movimientos manuales) y `linked_expenses` (Fase 36: los 50 g
 pagados con el sobre — `transaction_id`, `amount` total de la transacción, `applied_amount` lo que salió
 del sobre, `date`, `description`, `category_name`).
 
+**Aporte mensual fijo (Fase 47).** Con `monthly_contribution`, `required_contribution` es
+`min(aporte − neto manual del mes, remaining)` (`null` si no queda nada) y `next_month_contribution` es
+`min(aporte, remaining)`. El neto manual son aportes menos retiros, sin los gastos pagados con el sobre. Sin meta
+calculable no hay tope.
+
 **Gasto contra sobre (Fase 36).** Un gasto se paga con un sobre mandando `fund_id` en
 `POST`/`PUT /transactions` (ver arriba). En el libro es un `withdrawal` negativo con `transaction_id` por el
 monto aplicado; los reajustes y devoluciones son `adjustment` con el mismo `transaction_id`. Un sobre con
@@ -953,8 +959,24 @@ saldo `0` y gastos enlazados sigue `active` (la UI lo muestra "pagado"). Spec: `
 
 Body: `name` (1-100, recortado), `kind`, `account_id`, `target_amount` (>0, `Numeric(14,2)`) **o**
 `target_months` (1-60; solo `emergency`) — exactamente uno —, `target_date` (opcional, `YYYY-MM-DD`, hoy o
-posterior en la zona del usuario; **obligatoria para `kind = annual_expense`**, Ajuste A4). La moneda se
+posterior en la zona del usuario; **obligatoria para `kind = annual_expense`**, Ajuste A4), `monthly_contribution`
+(opcional, > 0; con `target_date` es `422`). La moneda se
 hereda de la cuenta. Errores: `404` cuenta ajena, `422` validación (incluye gasto anual sin `target_date` y un `emergency` sobre una cuenta `credit`: el fondo de emergencia solo cuenta dinero líquido).
+
+### `GET /api/v1/funds/split-proposal?transaction_id=` (Fase 47)
+
+Reparto propuesto de un ingreso: `transaction_id`, `currency`, `income` (monto del ingreso) e `items`: `fund_id`,
+`name`, `kind`, `suggested` (la cuota del mes que falta) y `amount` (lo propuesto, `0` si el ingreso no alcanzó). Solo
+sobres activos de la cuenta del ingreso, con cuota pendiente y no "pagados". Orden: `emergency`, con fecha (la más
+cercana primero), sin fecha. `items` va vacío si no hay nada que aportar o si la transacción no es un ingreso del mes
+en curso con categoría de ingreso. `404` si la transacción es ajena o no existe.
+
+### `POST /api/v1/funds/split` (Fase 47)
+
+Body `{transaction_id, items: [{fund_id, amount}]}` (1-100 sobres, sin repetir, `amount` > 0). Crea un aporte por sobre,
+todos o ninguno, y devuelve las `FundEntryResponse`. No mueve la cuenta ni guarda el ingreso en las entradas. Errores:
+`422` si la transacción no se puede repartir, si la suma supera el ingreso o si un sobre es de otra cuenta; `404`
+transacción o sobre ajenos; `409` sobre archivado.
 
 ### `GET /api/v1/funds/{fund_id}` → `FundDetailResponse`
 
@@ -963,7 +985,7 @@ hereda de la cuenta. Errores: `404` cuenta ajena, `422` validación (incluye gas
 Parcial (solo lo enviado cambia): `name`, `account_id` (misma moneda, si no `422`; un `emergency` tampoco admite una cuenta `credit`, `422`); con gastos pagados con el sobre aún vivos es `409`: desvincúlalos o bórralos antes de moverlo, `target_amount` /
 `target_months` (lo enviado reemplaza a la alternativa; `target_months` solo en `emergency`),
 `target_date` (`null` la quita salvo en `annual_expense`, donde es `422`; una fecha nueva no puede ser
-pasada). Un `annual_expense` legado sin fecha sigue siendo editable en otros campos. No cambia `kind` ni
+pasada), `monthly_contribution` (`null` lo quita; `422` si el sobre queda con fecha y aporte a la vez: manda ambos campos para cambiar de uno a otro). Un `annual_expense` legado sin fecha sigue siendo editable en otros campos. No cambia `kind` ni
 moneda.
 
 ### `POST /api/v1/funds/{fund_id}/contributions` y `/withdrawals`
@@ -1243,6 +1265,8 @@ Devuelve (`DashboardSummary`):
   cuentas y mismo rango que `monthly_expense_by_currency`. Es un **desglose**: no resta ni cambia
   ninguna otra cifra (`monthly_flow_balance`, presupuestos y Analítica cuentan el gasto completo).
   Una moneda sin gasto planeado no aparece (`[]` si no hay ninguno).
+- `savings_rate` (Fase 47, número | `null`): `monthly_flow_balance / ingresos × 100` a un decimal, en la moneda
+  preferida y con las mismas cuentas. `null` si el mes no tiene ingresos; puede ser negativo.
 - `monthly_flow_balance` (Fase 11 §11.3, Fase 29, reescrito en Fase 31 — Decisión B9, Q9):
   **siempre** ingresos reales registrados menos gastos reales, en la moneda preferida, del
   período consultado — igual en el mes en curso que en un mes ya cerrado. **Nunca es `null`**:

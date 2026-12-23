@@ -163,6 +163,8 @@ class Fund(Base):
     target_amount = Column(Numeric(14, 2), nullable=True)
     target_months = Column(Integer, nullable=True)
     target_date = Column(DateTime(timezone=True), nullable=True)
+    # Fase 47 (D47-1): aporte mensual fijo; excluyente con `target_date` (lo valida el servicio).
+    monthly_contribution = Column(Numeric(14, 2), nullable=True)
     status = Column(String(10), nullable=False, default="active", server_default="active")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), default=func.now(), onupdate=func.now())
@@ -177,6 +179,9 @@ class Fund(Base):
             "target_months IS NULL OR (target_months >= 1 AND target_months <= 60)", name="ck_funds_target_months_range"
         ),
         CheckConstraint("(target_amount IS NOT NULL) <> (target_months IS NOT NULL)", name="ck_funds_target_xor"),
+        CheckConstraint(
+            "monthly_contribution IS NULL OR monthly_contribution > 0", name="ck_funds_monthly_contribution_positive"
+        ),
         Index("ix_funds_user_id_status", "user_id", "status"),
     )
 

@@ -229,6 +229,12 @@ def obtener_resumen(
         Decimal("0.00"),
     )
     monthly_flow_balance = ingreso_real - gasto_moneda_preferida
+    # Fase 47 (D47-17): tasa de ahorro del mes.
+    savings_rate = (
+        float((monthly_flow_balance / ingreso_real * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+        if ingreso_real > 0
+        else None
+    )
 
     # Fase 35 (B11, D1): disponible real. Foto de HOY sobre TODAS las cuentas y los sobres
     # activos; no depende del mes consultado ni de las cuentas destacadas.
@@ -258,6 +264,7 @@ def obtener_resumen(
         "monthly_expense_by_currency": expense,
         "planned_expense": planned,
         "monthly_flow_balance": monthly_flow_balance,
+        "savings_rate": savings_rate,
         "monthly_flow_basis": "actual",
         "first_transaction_month": _first_transaction_month(db, current_user.id, tz),
         "expense_currencies": expense_currencies,

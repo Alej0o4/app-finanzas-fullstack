@@ -61,6 +61,9 @@ export const queryKeys = {
     /** Prefijo de TODOS los detalles (`['fund', id]`). Fase 36: crear/editar/borrar un gasto
      *  cambia saldo y `linked_expenses` de algún sobre, así que se invalida por prefijo. */
     details: () => ['fund'] as const,
+    /** Fase 47: reparto propuesto de un ingreso. Fuera del prefijo `['funds']` a propósito: aportar o
+     *  registrar otro movimiento no debe cambiar los montos con el diálogo abierto. */
+    splitProposal: (transactionId: number | null) => ['fund-split', transactionId] as const,
   },
   recurring: {
     /** Prefijo de todo lo recurrente (Fase 37): reglas, pendientes, calendario y sugerencias

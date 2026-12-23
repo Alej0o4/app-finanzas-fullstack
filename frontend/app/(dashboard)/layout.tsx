@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Sidebar from '@/components/Sidebar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import FabManager from '@/components/FabManager';
+import IncomeSplitDialog from '@/components/funds/IncomeSplitDialog';
 import InstallPrompt from '@/components/InstallPrompt';
 import NotificationToastWatcher from '@/components/NotificationToastWatcher';
 import PushSubscriptionSync from '@/components/PushSubscriptionSync';
@@ -53,6 +54,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <Sidebar />
       <ConfirmDialog />
       <FabManager />
+      <IncomeSplitDialog />
       <InstallPrompt />
       <NotificationToastWatcher />
       <PushSubscriptionSync />

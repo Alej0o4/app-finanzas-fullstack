@@ -25,7 +25,7 @@ export default function FundProgress({ fund }: { fund: Fund }) {
   const monthDone =
     !paid &&
     fund.status === 'active' &&
-    Number(fund.remaining ?? 0) > 0 &&
+    (fund.remaining === null || Number(fund.remaining) > 0) &&
     fund.required_contribution === null &&
     fund.next_month_contribution !== null;
   const monthName = monthDone

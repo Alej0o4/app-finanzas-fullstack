@@ -5,6 +5,7 @@ import { getApiError } from '@/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
+import { useIncomeSplitStore } from '@/store/useIncomeSplitStore';
 import type {
   CreateRecurringPayload,
   PendingOccurrence,
@@ -140,7 +141,10 @@ export function useConfirmRecurring() {
           amount: amount ?? null,
         })
       ).data as Transaction,
-    onSuccess: (tx) => toast.success(`Registrado: ${tx.description ?? 'recurrente'}`),
+    onSuccess: (tx) => {
+      toast.success(`Registrado: ${tx.description ?? 'recurrente'}`);
+      if (tx.type === 'income') useIncomeSplitStore.getState().offer(tx.id);
+    },
     onError: (error) => toast.error(getApiError(error)),
     onSettled: async (_data, error) => {
       // Un 409/404 no movió dinero: basta re-leer lo recurrente.

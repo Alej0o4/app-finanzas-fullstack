@@ -135,6 +135,7 @@ def _crear_sobre(
     target_amount=None,
     target_months=None,
     target_date=None,
+    monthly_contribution=None,
     status="active",
 ):
     """Sobre de seed. `aportes`: (meses_atrás, día, monto, tipo_de_entrada) — el libro es la fuente
@@ -149,6 +150,7 @@ def _crear_sobre(
         target_amount=Decimal(str(target_amount)) if target_amount is not None else None,
         target_months=target_months,
         target_date=mediodia_local(target_date, tz) if target_date else None,
+        monthly_contribution=Decimal(str(monthly_contribution)) if monthly_contribution is not None else None,
         status=status,
     )
     db.add(sobre)
@@ -205,6 +207,7 @@ def _seed_sobres(db, user, cuenta, ahorros, tarjeta, hoy: date):
         "Fondo de emergencia",
         "emergency",
         target_months=3,
+        monthly_contribution=300000,  # Fase 47: entra en "Reparte este ingreso"
         aportes=[(3, 2, 1000000, "contribution"), (1, 2, 500000, "contribution")],
     )
     _crear_sobre(  # meta en USD, otra moneda: poco aportado y vence en 3 meses

@@ -85,6 +85,8 @@ export interface DashboardSummary {
    * referencia visual ("· esperado <monto>", Fase 31 F8).
    */
   monthly_flow_balance: number;
+  /** Fase 47: % del ingreso real del mes que no se gastó. `null` sin ingresos; puede ser negativo. */
+  savings_rate: number | null;
   /**
    * @deprecated Fase 31 (B9, Q9): siempre `"actual"` — el balance ya no tiene dos bases
    * (la base "declared" que usaba `monthly_income` desapareció). Se conserva sin default
@@ -258,6 +260,8 @@ export interface Fund {
   target_amount: number | string | null;
   target_months: number | null;
   target_date: string | null;
+  /** Fase 47: aporte mensual fijo; excluyente con `target_date`. */
+  monthly_contribution: number | string | null;
   progress_pct: number | null;
   remaining: number | string | null;
   months_remaining: number | null;
@@ -310,6 +314,28 @@ export interface CreateFundPayload {
   target_amount?: number;
   target_months?: number;
   target_date?: string;
+  monthly_contribution?: number;
+}
+
+/** Reparto propuesto de un ingreso (Fase 47). `items` vacío = no hay nada que proponer. */
+export interface SplitProposal {
+  transaction_id: number;
+  currency: string;
+  income: number | string;
+  items: {
+    fund_id: number;
+    name: string;
+    kind: FundKind;
+    /** Cuota del mes que falta por aportar. */
+    suggested: number | string;
+    /** Lo que se propone de este ingreso; 0 si no alcanzó. */
+    amount: number | string;
+  }[];
+}
+
+export interface SplitPayload {
+  transaction_id: number;
+  items: { fund_id: number; amount: number }[];
 }
 
 export interface UpdateFundPayload {
@@ -318,6 +344,7 @@ export interface UpdateFundPayload {
   target_amount?: number;
   target_months?: number;
   target_date?: string | null;
+  monthly_contribution?: number | null;
 }
 
 export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';

@@ -36,6 +36,25 @@ def crear_sobre(
     return servicio.crear(db, current_user, datos, _ahora())
 
 
+# Antes de `/{fund_id}`: si no, "split-proposal" se leería como un id (422).
+@router.get("/split-proposal", response_model=schemas.SplitProposal)
+def proponer_reparto(
+    transaction_id: int = Query(..., description="Ingreso recién registrado"),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    return servicio.proponer_reparto(db, current_user, transaction_id, _ahora())
+
+
+@router.post("/split", response_model=list[schemas.FundEntryResponse])
+def repartir_ingreso(
+    datos: schemas.SplitCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    return servicio.repartir(db, current_user, datos.transaction_id, datos.items, _ahora())
+
+
 @router.get("/{fund_id}", response_model=schemas.FundDetailResponse)
 def obtener_sobre(fund_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     return servicio.detalle(db, current_user, fund_id, _ahora())
