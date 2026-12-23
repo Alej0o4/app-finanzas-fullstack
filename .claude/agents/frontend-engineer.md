@@ -1,6 +1,6 @@
 ---
 name: frontend-engineer
-description: "Use for client-side implementation work — UI components, pages, forms, client-side state, styling, and API integration from the frontend. Also use to review frontend code for correctness, state-management boundaries, and UX edge cases (loading/error/empty states). Not for backend/API implementation, and not for visual design exploration (use the design skill for that)."
+description: "Use for client-side implementation work — UI components, pages, forms, client-side state, styling, and API integration from the frontend. Also use to review frontend code for correctness, state-management boundaries, and UX edge cases (loading/error/empty states). Not for backend/API implementation, and not for visual design exploration."
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
 ---
