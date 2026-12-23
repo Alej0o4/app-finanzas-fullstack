@@ -1,6 +1,6 @@
 # Fase 46 — "Libre este mes", filtros de transacciones y moneda del dashboard
 
-> **Estado:** borrador, pendiente de revisión del dueño. Sin código todavía.
+> **Estado:** aprobada por el dueño (2026-12-23), en implementación.
 > **Rama:** `fase-46-disponible-filtros-moneda`. Con migración (dos columnas) y cambios en la API.
 > **Origen:** tres molestias de uso diario que reportó el dueño, revisadas punto por punto el 2026-12-23.
 > La cuarta (barra de 1.000 COP en el flujo de caja) va aparte, en `fix/barra-minima-flujo-caja`.
@@ -42,7 +42,7 @@
   cuentas: no depende del mes consultado ni de las cuentas destacadas.
 - **D46-2 — Qué cuenta como pendiente.** Las ocurrencias sin resolver de reglas de **gasto** activas, desde
   `next_date` hasta el último día del mes en curso (zona del usuario). Incluye las vencidas, también de meses
-  anteriores. No cuentan ingresos, reglas pausadas ni reglas con la cuenta o la categoría borradas.
+  anteriores, sin el tope de 12 por regla que tiene la lista de pendientes. No cuentan ingresos, reglas pausadas ni reglas con la cuenta o la categoría borradas.
 - **D46-3 — Contrato.** `GET /dashboard/summary` suma `pending_recurring` y `free_this_month`, listas por moneda
   con las mismas monedas y el mismo orden que `free_to_spend`.
 - **D46-4 — Tarjeta (dueño).** Con `pending_recurring > 0` en la moneda principal, la cifra grande es "Libre este
@@ -60,12 +60,12 @@
 - **D46-7 — Resta solo lo que falta.** Para las ocurrencias pendientes enlazadas a un mismo sobre activo se resta
   `max(0, suma de ocurrencias − saldo del sobre)`. Se agrupa por sobre, así dos reglas no usan el mismo saldo.
 - **D46-8 — Confirmar enlaza el gasto.** `confirm` crea el gasto y le aplica el sobre con el camino existente:
-  `min(monto, saldo)`. Orden de locks: regla → sobre → cuenta, compatible con transacción → sobre → cuentas porque
-  la transacción es nueva. Si el sobre ya no está activo, el gasto se registra sin enlace: nunca bloquea el pago.
+  `min(monto, saldo)`. Orden de locks: regla → sobre → cuenta en toda operación que toque reglas y sobres (crear,
+  editar, confirmar y borrar el sobre). Es compatible con transacción → sobre → cuentas: la transacción es nueva. Si el sobre ya no está activo, el gasto se registra sin enlace: nunca bloquea el pago.
   La respuesta trae `fund_id` y `fund_applied_amount`, como al crear un gasto con sobre.
 - **D46-9 — Cambios posteriores.** Mover la regla a otra cuenta exige quitar o cambiar el sobre en la misma edición
-  (`422`). Un sobre con reglas enlazadas no cambia de cuenta (`409`). Borrar el sobre deja `fund_id = null` en sus
-  reglas. Archivarlo conserva el enlace, pero no cubre nada mientras esté archivado. `delete_user_cascade` hoy borra
+  (`422`). Un sobre con reglas enlazadas no cambia de cuenta (`409`). Borrar el sobre bloquea primero sus reglas y
+  las deja con `fund_id = null`. Archivarlo conserva el enlace, pero no cubre nada mientras esté archivado. `delete_user_cascade` hoy borra
   los sobres antes que las reglas: con la FK nueva, el orden se invierte.
 - **D46-10 — Formulario.** `RecurringFormModal` reutiliza `PayWithFundSelect`, solo para gastos. Cambiar de cuenta o
   de tipo limpia la selección.
@@ -76,7 +76,8 @@
 
 - **D46-12 — Varias categorías (dueño).** `GET /movements/` acepta `category_id` repetido
   (`?category_id=3&category_id=7`) y devuelve los movimientos de **cualquiera** de ellas. Un solo valor funciona como
-  hoy. `GET /transactions/` no cambia.
+  hoy. El frontend serializa la lista repitiendo el parámetro: por defecto axios manda `category_id[]`, que el
+  backend ignoraría sin error. `GET /transactions/` no cambia.
 - **D46-13 — URL.** `?category=3,7`. Los enlaces existentes con un id siguen sirviendo. Los valores que no son
   números se descartan; si no queda ninguno, es "todas".
 - **D46-14 — Pastilla de selección múltiple (dueño).** El menú no se cierra al marcar. Texto: el nombre con una
@@ -97,7 +98,8 @@
 - **D46-19 — Solo en Ajustes (dueño).** El interruptor va junto a "Moneda principal". El dashboard no lleva ningún
   control ni aviso para cambiarlo.
 - **D46-20 — Qué filtra.** Apagado, el dashboard muestra solo la moneda principal en la tarjeta de disponible,
-  ingresos, gastos, presupuestos y gastos por categoría (sin selector de moneda). Encendido, se ve como hoy.
+  ingresos, gastos, presupuestos y gastos por categoría (sin selector de moneda). Si la principal no tiene
+  cuentas, la tarjeta muestra 0 en ella, no otra moneda. Encendido, se ve como hoy.
 - **D46-21 — Qué no filtra (dueño).** "Últimas transacciones" y "Por revisar" muestran todas las monedas. Cuentas,
   Analítica, Presupuestos y Transacciones no cambian.
 - **D46-22 — Dónde se filtra.** En el frontend, sobre las listas por moneda que ya manda el backend: es presentación,
@@ -117,9 +119,10 @@ Los tests ejercitan la API, como los existentes de recurrentes, sobres, movimien
   el día UTC y el local caen en meses distintos; `free_to_spend` intacto.
 - **Sobre (D46-6 a D46-9):** cubierto por completo, en parte y con saldo 0; dos reglas con el mismo sobre; confirmar
   enlaza y deja "Libre este mes" igual; confirmar con otro monto; sobre archivado; validaciones; borrar el sobre;
-  borrar el usuario con reglas enlazadas; concurrencia de confirmar contra un retiro del sobre.
+  borrar el usuario con reglas enlazadas; concurrencia de confirmar contra un retiro y contra el borrado del sobre.
 - **Filtros (D46-12):** una y varias categorías, categoría con tipo, total y paginación, exclusión de transferencias.
 - **Preferencia (D46-18):** valor por defecto, encender y apagar, y que no altere `preferred_currency`.
+- **Seed:** una regla pendiente enlazada a un sobre con saldo parcial, para revisar la tarjeta.
 - **Migración:** `test_migrations.py` ya falla si el modelo y la cadena divergen.
 - **Frontend:** vitest para la lectura y escritura de `?category=` (función pura en `lib/`). Lo demás, en el navegador
   con el seed a 1440 y 390 px: las variantes de la tarjeta, los filtros combinados y el interruptor en ambos estados.
@@ -136,7 +139,7 @@ Los tests ejercitan la API, como los existentes de recurrentes, sobres, movimien
 1. [backend] Columnas en `models.py` y migración — D46-6, D46-18, D46-23.
    Depende de: —
 2. [backend] Enlace regla–sobre: esquemas, validaciones, confirmar, cambios y borrado del sobre, borrado de usuario,
-   con tests — D46-6, D46-8, D46-9.
+   con tests y seed — D46-6, D46-8, D46-9.
    Depende de: 1
 3. [backend] `pending_recurring` y `free_this_month` en el resumen, con tests — D46-1, D46-2, D46-3, D46-7.
    Depende de: 2
@@ -144,7 +147,7 @@ Los tests ejercitan la API, como los existentes de recurrentes, sobres, movimien
    Depende de: —
 5. [backend] [P] `show_other_currencies` en preferencias, con tests — D46-18.
    Depende de: 1
-6. [docs] `API_REFERENCE.md`, `API_CONTRACT.md` y tipos generados — D46-3, D46-6, D46-12, D46-18.
+6. [docs] `API_REFERENCE.md`, `API_CONTRACT.md`, `types/api.ts` y tipos generados — D46-3, D46-6, D46-12, D46-18.
    Depende de: 2, 3, 4, 5
 7. [frontend] [P] Filtros: `FilterPill`, `TransactionFilters` y la página — D46-12 a D46-17.
    Depende de: 6
@@ -169,5 +172,5 @@ Los tests ejercitan la API, como los existentes de recurrentes, sobres, movimien
 | ¿"Indiferente" como moneda o un interruptor aparte? | Interruptor aparte (D46-18), solo en Ajustes (D46-19). |
 | ¿Qué secciones conservan todas las monedas? | "Últimas transacciones" y "Por revisar" (D46-21). |
 
-D46-2, D46-5, D46-7 a D46-11, D46-13, D46-20, D46-22 y D46-23 las propuso el agente a partir de lo conversado; el
-dueño las revisa en esta spec.
+Las demás decisiones las propuso el agente. El dueño las aprobó el 2026-12-23, junto con las correcciones de
+`/analyze-spec` (locks, serialización de categorías, tope de 12, tipos, seed y moneda sin cuentas).
