@@ -43,6 +43,11 @@ const formatXAxisLabel = (label: string, period: 'day' | 'month') => {
 const HOVER_GROW_PX = 3;
 const HOVER_MS = 160;
 
+/** Alto mínimo de una barra con valor: un monto muy chico frente al eje mediría menos de 1 px y el
+ *  día parecería vacío. El 0 (también el de una serie oculta) sigue sin barra. */
+const MIN_BAR_PX = 3;
+const minBarSize = (value: number | null | undefined) => (Number(value) > 0 ? MIN_BAR_PX : 0);
+
 type BarShapeProps = {
   x?: number;
   y?: number;
@@ -271,6 +276,7 @@ export default function CashflowChart({
                   fill="var(--color-success)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
+                  minPointSize={minBarSize}
                   shape={renderBar}
                 >
                   {periodType === 'month' && (
@@ -290,6 +296,7 @@ export default function CashflowChart({
                   fill="var(--color-danger)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
+                  minPointSize={minBarSize}
                   shape={renderBar}
                 >
                   {periodType === 'month' && (
