@@ -63,6 +63,7 @@ class PreferencesUpdate(BaseModel):
     preferred_locale: str | None = None
     preferred_theme: str | None = None
     weekly_summary_enabled: bool | None = None  # Fase 14
+    show_other_currencies: bool | None = None  # Fase 46 (D46-18)
     # Fase 34 §B4: zona IANA; el handler la valida con `core.timezones` (422 si es inválida).
     timezone: str | None = None
     # Fase 22 §22.1 (Decisión A5): instrucción de "además, cascadeá" para esta request

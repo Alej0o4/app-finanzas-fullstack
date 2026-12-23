@@ -11,7 +11,10 @@ import { fundSpendNotice } from '@/lib/fundSpendNotice';
 import { useMovements } from '@/lib/hooks/useTransactions';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
-import TransactionFilters, { type DatePreset } from '@/components/transactions/TransactionFilters';
+import TransactionFilters, {
+  type DatePreset,
+  type TypeFilter,
+} from '@/components/transactions/TransactionFilters';
 import TransactionList from '@/components/transactions/TransactionList';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
 import Skeleton from '@/components/ui/Skeleton';
@@ -20,6 +23,11 @@ import { useDeleteTransfer } from '@/lib/hooks/useTransfers';
 import { Repeat } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import type { Movement, Transaction, Transfer, UpdateTransactionPayload } from '@/types/api';
+import {
+  normalizeCategoryParam,
+  selectedCategoryIds,
+  toggleCategoryParam,
+} from '@/lib/categoryFilter';
 import { currentCalendarPeriodRange } from '@/lib/dateRanges';
 import { todayInZone } from '@/lib/dates';
 import { useTimezone } from '@/lib/hooks/useTimezone';
@@ -53,6 +61,9 @@ const validatePreset = (raw: string): DatePreset =>
 
 const validateIdOrAll = (raw: string) => (raw === 'all' || /^\d+$/.test(raw) ? raw : 'all');
 
+const validateType = (raw: string): TypeFilter =>
+  raw === 'income' || raw === 'expense' ? raw : 'all';
+
 const validateFlag = (raw: string) => (raw === '1' ? '1' : '');
 
 const validateDateParam = (raw: string) => (/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '');
@@ -65,11 +76,8 @@ function TransactionsPageContent() {
   // valor pasa por su validator a lectura (whitelist / formato), los seeds quedan normalizados.
   const [startDate] = useQueryParamState('start', '', validateDateParam);
   const [endDate] = useQueryParamState('end', '', validateDateParam);
-  const [categoryFilter, setCategoryFilter] = useQueryParamState(
-    'category',
-    'all',
-    validateIdOrAll
-  );
+  const [categoryFilter] = useQueryParamState('category', 'all', normalizeCategoryParam);
+  const [typeFilter, setTypeFilter] = useQueryParamState('type', 'all', validateType);
   const [accountFilter, setAccountFilter] = useQueryParamState('account', 'all', validateIdOrAll);
   // Fase 39: `?notransfers=1` oculta las transferencias (include_transfers=false).
   const [hideTransfersParam, setHideTransfersParam] = useQueryParamState(
@@ -126,11 +134,23 @@ function TransactionsPageContent() {
   const [allItems, setAllItems] = useState<Movement[]>([]);
   const [total, setTotal] = useState(0);
 
-  const resetPagination = () => {
+  // La lista se reinicia cuando un filtro cambia de verdad, no en cada clic: elegir la opción que ya
+  // estaba no cambia la consulta, y vaciar la lista ahí la dejaba en blanco (Fase 46).
+  const filterKey = [
+    startDate,
+    endDate,
+    accountFilter,
+    typeFilter,
+    categoryFilter,
+    hideTransfers,
+  ].join('|');
+  const [listKey, setListKey] = useState(filterKey);
+  if (listKey !== filterKey) {
+    setListKey(filterKey);
     setSkip(0);
     setAllItems([]);
     setTotal(0);
-  };
+  }
 
   // Fase 34 F3: los límites viajan como días `YYYY-MM-DD` (el valor del `<input type="date">` /
   // del preset), sin sufijo de hora ni conversión: el backend los resuelve en la zona del usuario.
@@ -143,16 +163,25 @@ function TransactionsPageContent() {
   const dateRangeInverted = Boolean(startDate && endDate && startDate > endDate);
 
   const params = useMemo(() => {
-    const p: Record<string, string | number | boolean> = { skip, limit: PAGE_SIZE };
+    const p: Record<string, string | number | boolean | number[]> = { skip, limit: PAGE_SIZE };
 
     if (startDateParam) p.start_date = startDateParam;
     if (endDateParam) p.end_date = endDateParam;
-    if (categoryFilter !== 'all') p.category_id = Number(categoryFilter);
+    if (categoryFilter !== 'all') p.category_id = selectedCategoryIds(categoryFilter).map(Number);
+    if (typeFilter !== 'all') p.type = typeFilter;
     if (accountFilter !== 'all') p.account_id = Number(accountFilter);
     if (hideTransfers) p.include_transfers = false;
 
     return p;
-  }, [skip, startDateParam, endDateParam, categoryFilter, accountFilter, hideTransfers]);
+  }, [
+    skip,
+    startDateParam,
+    endDateParam,
+    categoryFilter,
+    typeFilter,
+    accountFilter,
+    hideTransfers,
+  ]);
 
   const { data, isFetching, isError, error, refetch } = useMovements(params, {
     enabled: !dateRangeInverted && timezoneReady,
@@ -178,7 +207,7 @@ function TransactionsPageContent() {
   }, [data]);
 
   // Fase 31 F6: un rango invertido limpia lo que hubiera cargado antes (como
-  // resetPagination) — el área de la lista no debe mostrar ítems de un filtro previo ni
+  // al cambiar de filtro) — el área de la lista no debe mostrar ítems de un filtro previo ni
   // el mensaje de "Aún no tienes movimientos", solo el error de campo bajo "Fecha final".
   useEffect(() => {
     if (dateRangeInverted) {
@@ -218,7 +247,6 @@ function TransactionsPageContent() {
       return;
     }
     const nextDates = getPresetDates(preset, today);
-    resetPagination();
     setFilterParams({
       start: nextDates.startDate || null,
       end: nextDates.endDate || null,
@@ -226,12 +254,24 @@ function TransactionsPageContent() {
     });
   };
 
+  // El menú queda abierto y se marcan varias seguidas: la selección parte de la URL real y no de
+  // `useSearchParams`, que se actualiza después y perdería la anterior. `replaceState` es síncrono
+  // y Next lo sincroniza con `useSearchParams`.
+  const toggleCategory = (option: string) => {
+    const url = new URL(window.location.href);
+    const current = normalizeCategoryParam(url.searchParams.get('category') ?? 'all');
+    const next = toggleCategoryParam(current, option);
+    if (next === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', next);
+    window.history.replaceState(null, '', url);
+  };
+
   const clearFilters = () => {
-    resetPagination();
     setFilterParams({
       start: null,
       end: null,
       category: null,
+      type: null,
       account: null,
       preset: null,
       notransfers: null,
@@ -337,30 +377,29 @@ function TransactionsPageContent() {
         startDate={startDate}
         endDate={endDate}
         accountFilter={accountFilter}
+        typeFilter={typeFilter}
         categoryFilter={categoryFilter}
         accounts={accounts}
         categories={categories}
         onPeriodChange={changePeriod}
         onStartDateChange={(value) => {
-          resetPagination();
           setFilterParams({ start: value || null, preset: 'custom' });
         }}
         onEndDateChange={(value) => {
-          resetPagination();
           setFilterParams({ end: value || null, preset: 'custom' });
         }}
         onAccountFilterChange={(value) => {
-          resetPagination();
           setAccountFilter(value);
         }}
-        onCategoryFilterChange={(value) => {
-          resetPagination();
-          setCategoryFilter(value);
+        onTypeFilterChange={(value) => {
+          setTypeFilter(value);
+        }}
+        onCategoryToggle={(option) => {
+          toggleCategory(option);
         }}
         onClearFilters={clearFilters}
         hideTransfers={hideTransfers}
         onHideTransfersChange={(value) => {
-          resetPagination();
           setHideTransfersParam(value ? '1' : '');
         }}
         endDateError={dateRangeInverted ? 'La fecha final es anterior a la inicial' : undefined}
@@ -371,6 +410,13 @@ function TransactionsPageContent() {
       ) : (
         <TransactionList
           items={allItems}
+          filtered={
+            typeFilter !== 'all' ||
+            categoryFilter !== 'all' ||
+            accountFilter !== 'all' ||
+            datePreset !== 'all' ||
+            hideTransfers
+          }
           accounts={accounts}
           categories={categories}
           total={total}

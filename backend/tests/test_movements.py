@@ -193,6 +193,28 @@ def _listar_status(client, headers, **params) -> int:
     return client.get(URL, params=params, headers=headers).status_code
 
 
+class TestVariasCategorias:
+    """Fase 46 (D46-12): `category_id` repetible."""
+
+    def _pedir(self, client, headers, **params):
+        r = client.get(URL, params=params, headers=headers)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def test_union_de_categorias_combinable_con_tipo_y_paginada(self, client, auth_headers, escenario):
+        gasto, ingreso = escenario["gasto"]["id"], escenario["ingreso"]["id"]
+        solo_gasto = self._pedir(client, auth_headers, category_id=gasto)["total"]
+        solo_ingreso = self._pedir(client, auth_headers, category_id=[ingreso])["total"]
+        assert solo_gasto and solo_ingreso
+        ambas = self._pedir(client, auth_headers, category_id=[gasto, ingreso])
+        assert ambas["total"] == solo_gasto + solo_ingreso == 4
+        assert {i["kind"] for i in ambas["items"]} == {"transaction"}  # sin transferencias
+        con_tipo = self._pedir(client, auth_headers, category_id=[gasto, ingreso], type="income")
+        assert con_tipo["total"] == solo_ingreso
+        pagina = self._pedir(client, auth_headers, category_id=[gasto, ingreso], skip=3, limit=3)
+        assert (pagina["total"], len(pagina["items"])) == (4, 1)
+
+
 class TestKpisNoCambian:
     def test_get_transactions_sigue_sin_transferencias(self, client, auth_headers, escenario):
         data = client.get(TX, headers=auth_headers).json()

@@ -36,6 +36,8 @@ interface TransactionListProps {
    *  muestra "No se pudieron cargar los movimientos." con "Reintentar" en vez del vacío de
    *  "Aún no tienes movimientos", que mentiría (la app no sabe si hay movimientos o no). */
   isError?: boolean;
+  /** Hay filtros puestos: una lista vacía significa "nada coincide", no "no hay movimientos". */
+  filtered?: boolean;
   onRetry?: () => void;
 }
 
@@ -52,6 +54,7 @@ export default function TransactionList({
   onDeleteTransfer,
   onLoadMore,
   isError,
+  filtered = false,
   onRetry,
 }: TransactionListProps) {
   const { config } = useAppConfig();
@@ -65,7 +68,11 @@ export default function TransactionList({
         ) : items.length === 0 ? (
           <EmptyState
             icon={<ArrowRightLeft size={48} className="opacity-20" />}
-            message="Aún no tienes movimientos registrados."
+            message={
+              filtered
+                ? 'Ningún movimiento coincide con los filtros.'
+                : 'Aún no tienes movimientos registrados.'
+            }
           />
         ) : (
           <>

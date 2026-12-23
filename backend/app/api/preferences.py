@@ -18,6 +18,7 @@ def get_preferences(current_user: models.User = Depends(get_current_user)):
         "preferred_locale": current_user.preferred_locale,
         "preferred_theme": current_user.preferred_theme,
         "weekly_summary_enabled": current_user.weekly_summary_enabled,
+        "show_other_currencies": current_user.show_other_currencies,
         "timezone": current_user.timezone,
     }
 
@@ -73,5 +74,6 @@ def update_preferences(
         "preferred_locale": current_user.preferred_locale,
         "preferred_theme": current_user.preferred_theme,
         "weekly_summary_enabled": current_user.weekly_summary_enabled,
+        "show_other_currencies": current_user.show_other_currencies,
         "timezone": current_user.timezone,
     }

@@ -84,12 +84,15 @@ export function useFundMovement(id: string | number, kind: 'contributions' | 'wi
  *  "Disponible real" sí se invalidan. */
 export function useDeleteFund(id: string | number) {
   const invalidate = useInvalidateFunds();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       await api.delete(`funds/${id}`);
     },
     onSuccess: () => {
       invalidate();
+      // Las reglas que se pagaban con él quedan sin sobre (Fase 46).
+      queryClient.invalidateQueries({ queryKey: queryKeys.recurring.all() });
     },
   });
 }

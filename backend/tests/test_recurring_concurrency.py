@@ -141,3 +141,44 @@ class TestConfirmarVsBorrar:
         )
         assert saldo == Decimal("1000.00") - Decimal("100.00") * confirmadas
         assert real_session.query(models.RecurringRule).filter(models.RecurringRule.id == regla["id"]).count() == 0
+
+
+class TestConfirmarVsSobre:
+    """Fase 46 (D46-8): regla → sobre → cuenta en todas las operaciones, sin interbloqueos."""
+
+    @pytest.mark.parametrize("accion", ["borrar", "retirar"])
+    def test_confirmar_en_paralelo_con_el_sobre(
+        self, real_client, real_register_and_login, real_make_account, real_make_category, real_session, accion
+    ):
+        for ronda in range(4):
+            usuario, cuenta, regla = _preparar(
+                real_client,
+                real_register_and_login,
+                real_make_account,
+                real_make_category,
+                f"{accion}{ronda}@example.com",
+            )
+            headers = usuario["headers"]
+            body = {"name": "S", "kind": "goal", "target_amount": "500.00", "account_id": cuenta["id"]}
+            sobre = real_client.post("/api/v1/funds/", json=body, headers=headers).json()
+            url = f"/api/v1/funds/{sobre['id']}"
+            real_client.post(f"{url}/contributions", json={"amount": "100.00"}, headers=headers)
+            r = real_client.put(f"{URL}{regla['id']}", json={"fund_id": sobre["id"]}, headers=headers)
+            assert r.status_code == 200, r.text
+
+            def _trabajo(i: int, headers=headers, url=url, regla=regla) -> int:
+                if i == 0:
+                    return real_client.post(
+                        f"{URL}{regla['id']}/confirm", json={"occurrence_date": regla["next_date"]}, headers=headers
+                    ).status_code
+                if accion == "borrar":
+                    return real_client.delete(url, headers=headers).status_code
+                return real_client.post(f"{url}/withdrawals", json={"amount": "60.00"}, headers=headers).status_code
+
+            resultados = _disparar(2, _trabajo)
+            assert resultados[0] == 200, resultados  # el sobre nunca bloquea el pago
+            assert resultados[1] in (200, 201, 204, 422), resultados
+            saldo = real_client.get(f"/api/v1/accounts/{cuenta['id']}", headers=headers).json()["balance"]
+            assert Decimal(str(saldo)) == Decimal("900.00")
+            if accion == "retirar":
+                assert Decimal(str(real_client.get(url, headers=headers).json()["balance"])) >= 0

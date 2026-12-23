@@ -259,7 +259,9 @@ def _seed_recurrentes(db, user, cuenta, ahorros, hoy: date, today: datetime):
     en otra moneda, y un cargo anual detectable que todavía NO es regla (sugerencias)."""
     tz = get_zoneinfo(DEFAULT_TIMEZONE)
 
-    def regla(nombre, tipo, monto, cuenta_, categoria, frecuencia, inicio, *, estado="active", al_dia=False):
+    def regla(
+        nombre, tipo, monto, cuenta_, categoria, frecuencia, inicio, *, estado="active", al_dia=False, sobre_id=None
+    ):
         siguiente = recurring_service.primera_desde(inicio, frecuencia, hoy + timedelta(days=1)) if al_dia else inicio
         db.add(
             models.RecurringRule(
@@ -273,6 +275,7 @@ def _seed_recurrentes(db, user, cuenta, ahorros, hoy: date, today: datetime):
                 start_date=inicio,
                 next_date=siguiente,
                 status=estado,
+                fund_id=sobre_id,
             )
         )
 
@@ -284,6 +287,10 @@ def _seed_recurrentes(db, user, cuenta, ahorros, hoy: date, today: datetime):
     regla("Seguro del carro", "expense", 900000, cuenta, "Transporte", "yearly", hoy + timedelta(days=45))
     regla("Gimnasio", "expense", 90000, cuenta, "Cuidado personal", "monthly", sumar_meses(hoy, -1), estado="paused")
     regla("iCloud", "expense", 3, ahorros, "Suscripción", "monthly", hoy + timedelta(days=3))  # USD
+
+    # Fase 46: vence hoy y se paga con un sobre que cubre solo una parte (faltan 200.000).
+    soat = db.query(models.Fund).filter(models.Fund.user_id == user.id, models.Fund.name == "SOAT").one()
+    regla("SOAT", "expense", 800000, cuenta, "Transporte", "yearly", hoy, sobre_id=soat.id)
 
     # Cargo anual detectable (sugerencias): dos cobros separados 365 días con montos parecidos, el
     # último hace ~10 meses, para que la próxima caiga dentro de los 12 meses del calendario.

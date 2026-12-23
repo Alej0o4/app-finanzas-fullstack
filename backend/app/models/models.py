@@ -13,6 +13,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import false
 
 from app.core.database import Base, SoftDeleteMixin
 
@@ -29,6 +30,8 @@ class User(Base, SoftDeleteMixin):
     preferred_theme = Column(String(10), default="dark")
     # Fase 14 §14.1.1: toggle opt-out (default=True) para el resumen semanal automático.
     weekly_summary_enabled = Column(Boolean, nullable=False, default=True)
+    # Fase 46 (D46-18): apagado, el dashboard muestra solo `preferred_currency`.
+    show_other_currencies = Column(Boolean, nullable=False, default=False, server_default=false())
     # Fase 44 (D44-1): semana ISO ("2026-W51") del último resumen generado. Vive aquí y no en
     # `notifications` porque borrar un aviso borra su fila, y el job reintenta cada hora.
     last_weekly_summary_period = Column(String(10), nullable=True)
@@ -440,6 +443,8 @@ class RecurringRule(Base):
     type = Column(String(10), nullable=False)
     amount = Column(Numeric(14, 2), nullable=False)
     frequency = Column(String(10), nullable=False)
+    # Fase 46 (D46-6): sobre con el que se paga (solo gastos, misma cuenta). `None` = sin sobre.
+    fund_id = Column(Integer, ForeignKey("funds.id", name="fk_recurring_rules_fund_id_funds"), nullable=True)
     start_date = Column(Date, nullable=False)
     next_date = Column(Date, nullable=False)
     status = Column(String(10), nullable=False, default="active", server_default="active")

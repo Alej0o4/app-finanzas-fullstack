@@ -309,7 +309,7 @@ Analítica depende de las cuentas) tiene que mostrar el error de la que falla.
 
 ### Dashboard
 
-- Dos columnas (Fase 45): `ReviewStrip`, balance + `AvailableCard`, presupuestos | categorías y últimos movimientos. Las secciones usan `components/ui/SectionCard` (título + acción) y resumen sus listas con `components/ui/ShowMoreButton` ("Ver N más", despliega en el mismo sitio).
+- Dos columnas (Fase 45): `ReviewStrip`, balance + `AvailableCard`, presupuestos | categorías y últimos movimientos. Las secciones usan `components/ui/SectionCard` (título + acción) y resumen sus listas con `components/ui/ShowMoreButton` ("Ver N más", despliega en el mismo sitio). `AvailableCard` (Fase 46) muestra "Libre este mes" en grande si `pending_recurring > 0` y "Disponible real" si no; todas las cifras vienen del resumen. Salvo `RecentTransactionsSection` y `ReviewStrip`, el dashboard filtra por la moneda principal mientras `show_other_currencies` esté apagado (se cambia solo en Ajustes).
 - `components/charts/BudgetProgressBars.tsx`: presupuestos en barras, por `percentage` descendente, 4 visibles; mismos umbrales que `BudgetRing`, que queda para los detalles de cuenta y de categoría.
 - Puede incluir bloques de métricas y transacciones recientes.
 - Debe delegar el formulario de creación a `TransactionModal`.
@@ -357,7 +357,7 @@ Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 ### Transferencias (Fase 39)
 
 - `components/modals/TransferModal.tsx` — "Transferir" (crear) y editar transferencia cuenta↔cuenta. Monto de entrada o tasa según las monedas; toasts con tasa implícita y avisos. Se abre desde el FAB (`FabManager`) y desde el botón de `/transactions`; para editar se monta con `key` y la prop `transfer`.
-- `TransactionList` renderiza filas `kind: 'transfer'` (icono de flechas, sin signo, `origen → destino`, ambos montos si cambia la moneda; las de CDT son solo lectura con nota). `TransactionFilters` (rediseño 2026-12-22) es una fila de pastillas `components/ui/FilterPill` (menú de opción única: Escape, clic afuera y Tab lo cierran; se ancla a la derecha si no cabe): período, cuenta y categoría, más el botón "Sin transferencias". Con "Personalizado" las dos fechas se editan dentro de la pastilla del período. "Limpiar" solo aparece con algún filtro activo.
+- `TransactionList` renderiza filas `kind: 'transfer'` (icono de flechas, sin signo, `origen → destino`, ambos montos si cambia la moneda; las de CDT son solo lectura con nota). `TransactionFilters` (rediseño 2026-12-22) es una fila de pastillas `components/ui/FilterPill` (menú de opción única: Escape, clic afuera y Tab lo cierran; se ancla a la derecha si no cabe): período, cuenta y categoría, más el botón "Sin transferencias". Con "Personalizado" las dos fechas se editan dentro de la pastilla del período. "Limpiar" solo aparece con algún filtro activo. Fase 46: `FilterPill` acepta un arreglo en `value` (selección múltiple: el menú queda abierto y `onChange` recibe la opción tocada); la pastilla de categoría lo usa y hay una de tipo. Con tipo o categoría activos, "Sin transferencias" se oculta. `?category=` lleva ids separados por coma (`lib/categoryFilter.ts`).
 
 ### Cuentas y categorías
 

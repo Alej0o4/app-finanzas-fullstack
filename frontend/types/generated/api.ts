@@ -284,7 +284,7 @@ export interface paths {
     /**
      * Reconciliar Cuenta
      * @description Reconcilia el saldo de una cuenta (Fase 16 §16.4, Decisión 16.4.2): recalcula
-     *     `balance` desde `opening_balance` + historial de transacciones no eliminadas y aplica
+     *     `balance` desde `opening_balance` + historial de transacciones no eliminadas + transferencias y aplica
      *     la corrección de inmediato (sin preview — la operación es explícita y no destructiva).
      */
     post: operations['reconciliar_cuenta_api_v1_accounts__account_id__reconcile_post'];
@@ -826,6 +826,60 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/transfers/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Listar Transferencias */
+    get: operations['listar_transferencias_api_v1_transfers__get'];
+    put?: never;
+    /** Crear Transferencia */
+    post: operations['crear_transferencia_api_v1_transfers__post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/transfers/{transfer_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Obtener Transferencia */
+    get: operations['obtener_transferencia_api_v1_transfers__transfer_id__get'];
+    /** Actualizar Transferencia */
+    put: operations['actualizar_transferencia_api_v1_transfers__transfer_id__put'];
+    post?: never;
+    /** Eliminar Transferencia */
+    delete: operations['eliminar_transferencia_api_v1_transfers__transfer_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/movements/': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Listar Movimientos */
+    get: operations['listar_movimientos_api_v1_movements__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/users/me/preferences': {
     parameters: {
       query?: never;
@@ -1326,6 +1380,8 @@ export interface components {
       amount_limit: string;
       /** Spent */
       spent: string;
+      /** Remaining */
+      remaining: string;
       /** Percentage */
       percentage: number;
       /** Currency */
@@ -1470,6 +1526,8 @@ export interface components {
       category_icon?: string | null;
       /** Total */
       total: string;
+      /** Rest Total */
+      rest_total: string;
     };
     /**
      * CategoryMonthlyAverage
@@ -1528,6 +1586,8 @@ export interface components {
        * Format: date
        */
       maturity_on: string;
+      /** Source Account Id */
+      source_account_id?: number | null;
     };
     /** CdtListResponse */
     CdtListResponse: {
@@ -1542,6 +1602,8 @@ export interface components {
       redeemed_on?: string | null;
       /** Final Amount */
       final_amount?: number | string | null;
+      /** Account Id */
+      account_id?: number | null;
     };
     /** CdtResponse */
     CdtResponse: {
@@ -1593,6 +1655,14 @@ export interface components {
       alert: 'ok' | 'due_soon' | 'matured';
       /** Created At */
       created_at?: string | null;
+      /** Source Account Id */
+      source_account_id?: number | null;
+      /** Source Transfer Id */
+      source_transfer_id?: number | null;
+      /** Redeem Account Id */
+      redeem_account_id?: number | null;
+      /** Redeem Transfer Id */
+      redeem_transfer_id?: number | null;
     };
     /**
      * CdtStatus
@@ -1630,6 +1700,8 @@ export interface components {
       opened_on?: string | null;
       /** Maturity On */
       maturity_on?: string | null;
+      /** Source Account Id */
+      source_account_id?: number | null;
     };
     /** DashboardSummary */
     DashboardSummary: {
@@ -1657,6 +1729,10 @@ export interface components {
       committed: components['schemas']['BalanceByCurrency'][];
       /** Free To Spend */
       free_to_spend: components['schemas']['BalanceByCurrency'][];
+      /** Pending Recurring */
+      pending_recurring: components['schemas']['BalanceByCurrency'][];
+      /** Free This Month */
+      free_this_month: components['schemas']['BalanceByCurrency'][];
       /** Cdt Total */
       cdt_total: components['schemas']['BalanceByCurrency'][];
       /** Net Worth */
@@ -1902,6 +1978,19 @@ export interface components {
       /** Amount */
       amount: string;
     };
+    /** MovementsResponse */
+    MovementsResponse: {
+      /** Items */
+      items: (
+        components['schemas']['TransactionMovement'] | components['schemas']['TransferMovement']
+      )[];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+    };
     /** NotificationResponse */
     NotificationResponse: {
       /** Id */
@@ -1939,6 +2028,17 @@ export interface components {
     PaginatedResponse_TransactionResponse_: {
       /** Items */
       items: components['schemas']['TransactionResponse'][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+    };
+    /** PaginatedResponse[TransferResponse] */
+    PaginatedResponse_TransferResponse_: {
+      /** Items */
+      items: components['schemas']['TransferResponse'][];
       /** Total */
       total: number;
       /** Page */
@@ -2000,6 +2100,8 @@ export interface components {
       preferred_theme?: string | null;
       /** Weekly Summary Enabled */
       weekly_summary_enabled?: boolean | null;
+      /** Show Other Currencies */
+      show_other_currencies?: boolean | null;
       /** Timezone */
       timezone?: string | null;
       /**
@@ -2068,6 +2170,8 @@ export interface components {
        * Format: date
        */
       start_date: string;
+      /** Fund Id */
+      fund_id?: number | null;
     };
     /**
      * RecurringFrequency
@@ -2101,6 +2205,8 @@ export interface components {
        */
       next_date: string;
       status: components['schemas']['RecurringStatus'];
+      /** Fund Id */
+      fund_id?: number | null;
       /** Monthly Equivalent */
       monthly_equivalent: string;
       /** Is Annual */
@@ -2146,6 +2252,8 @@ export interface components {
       account_id?: number | null;
       /** Category Id */
       category_id?: number | null;
+      /** Fund Id */
+      fund_id?: number | null;
       status?: components['schemas']['RecurringStatus'] | null;
     };
     /** RefreshRequest */
@@ -2225,6 +2333,47 @@ export interface components {
       /** Fund Id */
       fund_id?: number | null;
     };
+    /** TransactionMovement */
+    TransactionMovement: {
+      /**
+       * Amount
+       * @description El monto debe ser mayor a cero
+       */
+      amount: string;
+      /**
+       * Currency
+       * @default COP
+       */
+      currency: string;
+      type: components['schemas']['TransactionType'];
+      /** Description */
+      description?: string | null;
+      /** Account Id */
+      account_id?: number | null;
+      /** Category Id */
+      category_id?: number | null;
+      /** Category */
+      category?: string | null;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      payment_method?: components['schemas']['PaymentMethod'] | null;
+      /** Id */
+      id: number;
+      /** User Id */
+      user_id: number;
+      /** Fund Id */
+      fund_id?: number | null;
+      /** Fund Applied Amount */
+      fund_applied_amount?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'transaction';
+    };
     /** TransactionResponse */
     TransactionResponse: {
       /**
@@ -2296,6 +2445,143 @@ export interface components {
       payment_method?: components['schemas']['PaymentMethod'] | null;
       /** Fund Id */
       fund_id?: number | null;
+    };
+    /** TransferCreate */
+    TransferCreate: {
+      /** From Account Id */
+      from_account_id: number;
+      /** To Account Id */
+      to_account_id: number;
+      /** Amount Out */
+      amount_out: number | string;
+      /** Amount In */
+      amount_in?: number | string | null;
+      /** Exchange Rate */
+      exchange_rate?: number | string | null;
+      /** Date */
+      date?: string | null;
+      /** Description */
+      description?: string | null;
+    };
+    /** TransferMovement */
+    TransferMovement: {
+      /** Id */
+      id: number;
+      /** From Account Id */
+      from_account_id?: number | null;
+      /** To Account Id */
+      to_account_id?: number | null;
+      /** Cdt Id */
+      cdt_id?: number | null;
+      /** Cdt Name */
+      cdt_name?: string | null;
+      /** Amount Out */
+      amount_out: string;
+      /** Currency Out */
+      currency_out: string;
+      /** Amount In */
+      amount_in: string;
+      /** Currency In */
+      currency_in: string;
+      /** Exchange Rate */
+      exchange_rate?: string | null;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Description */
+      description?: string | null;
+      /** Created At */
+      created_at?: string | null;
+      /** Updated At */
+      updated_at?: string | null;
+      /**
+       * Warnings
+       * @default []
+       */
+      warnings: components['schemas']['TransferWarning'][];
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'transfer';
+    };
+    /** TransferResponse */
+    TransferResponse: {
+      /** Id */
+      id: number;
+      /** From Account Id */
+      from_account_id?: number | null;
+      /** To Account Id */
+      to_account_id?: number | null;
+      /** Cdt Id */
+      cdt_id?: number | null;
+      /** Cdt Name */
+      cdt_name?: string | null;
+      /** Amount Out */
+      amount_out: string;
+      /** Currency Out */
+      currency_out: string;
+      /** Amount In */
+      amount_in: string;
+      /** Currency In */
+      currency_in: string;
+      /** Exchange Rate */
+      exchange_rate?: string | null;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Description */
+      description?: string | null;
+      /** Created At */
+      created_at?: string | null;
+      /** Updated At */
+      updated_at?: string | null;
+      /**
+       * Warnings
+       * @default []
+       */
+      warnings: components['schemas']['TransferWarning'][];
+    };
+    /**
+     * TransferUpdate
+     * @description `PUT`: reemplazo completo de cuentas y montos. `date` ausente/`null` conserva la fecha;
+     *     `description` ausente conserva, `null` explícito la limpia (`model_fields_set`).
+     */
+    TransferUpdate: {
+      /** From Account Id */
+      from_account_id: number;
+      /** To Account Id */
+      to_account_id: number;
+      /** Amount Out */
+      amount_out: number | string;
+      /** Amount In */
+      amount_in?: number | string | null;
+      /** Exchange Rate */
+      exchange_rate?: number | string | null;
+      /** Date */
+      date?: string | null;
+      /** Description */
+      description?: string | null;
+    };
+    /** TransferWarning */
+    TransferWarning: {
+      /**
+       * Code
+       * @constant
+       */
+      code: 'BELOW_COMMITTED';
+      /** Account Id */
+      account_id: number;
+      /** Currency */
+      currency: string;
+      /** Committed */
+      committed: string;
+      /** Balance After */
+      balance_after: string;
     };
     /** UnreadCountResponse */
     UnreadCountResponse: {
@@ -4421,6 +4707,217 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CdtResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  listar_transferencias_api_v1_transfers__get: {
+    parameters: {
+      query?: {
+        skip?: number;
+        limit?: number;
+        /** @description Origen o destino */
+        account_id?: number | null;
+        /** @description Día `YYYY-MM-DD` (interpretado en la zona horaria del usuario; `end_date` incluye todo ese día) o datetime ISO 8601 completo (instante; `end_date` inclusivo). */
+        start_date?: string | null;
+        /** @description Día `YYYY-MM-DD` (interpretado en la zona horaria del usuario; `end_date` incluye todo ese día) o datetime ISO 8601 completo (instante; `end_date` inclusivo). */
+        end_date?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaginatedResponse_TransferResponse_'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  crear_transferencia_api_v1_transfers__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransferCreate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TransferResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  obtener_transferencia_api_v1_transfers__transfer_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        transfer_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TransferResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  actualizar_transferencia_api_v1_transfers__transfer_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        transfer_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransferUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TransferResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  eliminar_transferencia_api_v1_transfers__transfer_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        transfer_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  listar_movimientos_api_v1_movements__get: {
+    parameters: {
+      query?: {
+        skip?: number;
+        limit?: number;
+        /** @description Una transferencia aparece si la cuenta es origen o destino */
+        account_id?: number | null;
+        /** @description Repetible: movimientos de cualquiera de las categorías; excluye las transferencias */
+        category_id?: number[] | null;
+        /** @description income | expense; excluye las transferencias */
+        type?: components['schemas']['TransactionType'] | null;
+        /** @description Texto en la descripción; excluye las transferencias */
+        search?: string | null;
+        /** @description Día `YYYY-MM-DD` (interpretado en la zona horaria del usuario; `end_date` incluye todo ese día) o datetime ISO 8601 completo (instante; `end_date` inclusivo). */
+        start_date?: string | null;
+        /** @description Día `YYYY-MM-DD` (interpretado en la zona horaria del usuario; `end_date` incluye todo ese día) o datetime ISO 8601 completo (instante; `end_date` inclusivo). */
+        end_date?: string | null;
+        include_transfers?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MovementsResponse'];
         };
       };
       /** @description Validation Error */

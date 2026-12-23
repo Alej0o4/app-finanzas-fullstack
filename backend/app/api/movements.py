@@ -19,7 +19,9 @@ def listar_movimientos(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     account_id: int | None = Query(None, description="Una transferencia aparece si la cuenta es origen o destino"),
-    category_id: int | None = Query(None, description="Excluye las transferencias"),
+    category_id: list[int] | None = Query(
+        None, description="Repetible: movimientos de cualquiera de las categorías; excluye las transferencias"
+    ),
     type: TransactionType | None = Query(None, description="income | expense; excluye las transferencias"),
     search: str | None = Query(None, max_length=100, description="Texto en la descripción; excluye las transferencias"),
     start_date: str | None = Query(None, description=RANGO_DESC),
@@ -32,7 +34,7 @@ def listar_movimientos(
         db,
         current_user,
         account_id=account_id,
-        category_id=category_id,
+        category_ids=category_id,
         tipo=type.value if type else None,
         busqueda=search,
         start_date=start_date,

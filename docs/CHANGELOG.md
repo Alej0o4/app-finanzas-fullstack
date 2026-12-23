@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 46: libre este mes, filtros de transacciones y moneda del dashboard (2026-12-23)
+
+Backend y frontend, con migración (`a9d4c7e2b516`, dos columnas aditivas). Spec `docs/specs/fase_46_spec.md`; decisiones revisadas y aprobadas por el dueño.
+
+- **Libre este mes:** la tarjeta del dashboard descuenta del disponible real los gastos recurrentes que faltan hasta fin de mes. Sin pendientes queda como antes.
+- **Recurrente pagado con un sobre:** campo opcional en la regla. Resta solo lo que le falte al sobre y, al confirmar, enlaza el gasto.
+- **Transacciones:** varias categorías a la vez y una pastilla de tipo (ingresos o gastos). Una lista vacía con filtros ya no dice que no hay movimientos.
+- **Moneda:** el dashboard muestra solo la principal; "Mostrar otras monedas en el dashboard" en Ajustes las devuelve. "Últimos movimientos" y "Por revisar" conservan todas.
+- **Renumeración:** "págate primero" pasa a la Fase 47 y el cierre de mes a la 48.
+
+---
+
 ## Fase 45: dashboard más limpio (2026-12-22)
 
 Frontend y dos campos aditivos en la API, sin migración. Spec `docs/specs/fase_45_spec.md`; D45-1, D45-2, D45-4 y D45-5 las decidió el dueño sobre tres maquetas y el resto las propuso el agente (a revisar por el dueño).

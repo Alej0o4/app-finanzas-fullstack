@@ -235,7 +235,9 @@ def test_run_seed_incluye_sobres_y_recurrentes_para_probar_fases_35_a_37(engine_
         pendientes = recurring_service.pendientes(db, user, ahora)
         assert len([p for p in pendientes if p["is_next"]]) >= 2
         reglas = recurring_service.listar(db, user, ahora)
-        assert len(reglas) == 7
+        assert len(reglas) == 8
+        soat = next(r for r in reglas if r["name"] == "SOAT")  # Fase 46: se paga con un sobre
+        assert soat["fund_id"] == sobres["SOAT"]["id"]
         assert {r["status"] for r in reglas} == {"active", "paused"}
         sugerencias = recurring_service.sugerencias(db, user, ahora)
         assert [s["name"] for s in sugerencias] == ["Seguro de moto"]

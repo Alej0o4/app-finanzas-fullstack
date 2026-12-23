@@ -46,7 +46,11 @@ export function useMovements(params: Record<string, unknown>, options?: { enable
   return useQuery({
     queryKey: queryKeys.transactions.movements(params),
     queryFn: async () => {
-      const response = await api.get('movements/', { params });
+      // Sin `indexes: null` axios manda `category_id[]=3`, que el backend ignora sin error.
+      const response = await api.get('movements/', {
+        params,
+        paramsSerializer: { indexes: null },
+      });
       return response.data as PaginatedResponse<Movement>;
     },
     ...options,

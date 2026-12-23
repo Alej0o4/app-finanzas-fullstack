@@ -18,6 +18,7 @@ from app.core.security import get_current_user
 from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.schemas import schemas
+from app.services import funds as funds_service
 from app.services import recurring as servicio
 
 router = APIRouter()
@@ -112,6 +113,9 @@ def confirmar_ocurrencia(
             f"confirmar recurrente {rule_id} (transacción {transaccion.id}) del usuario {current_user.id}",
             get_zoneinfo(current_user.timezone),
         )
+    # Mismos campos de sobre que `POST /transactions` (Fase 46, D46-8).
+    enlace = funds_service.vinculos(db, [transaccion.id]).get(transaccion.id, (None, None))
+    transaccion.fund_id, transaccion.fund_applied_amount = enlace
     return transaccion
 
 

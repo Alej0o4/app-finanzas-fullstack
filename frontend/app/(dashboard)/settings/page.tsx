@@ -309,6 +309,22 @@ export default function SettingsPage() {
             ))}
           </Select>
         )}
+        {/* Fase 46 (D46-19): solo aquí; el dashboard no lleva ningún control de monedas. */}
+        {preferences && (
+          <Switch
+            className="mt-4"
+            label="Mostrar otras monedas en el dashboard"
+            description="Apagado, el dashboard muestra solo tu moneda principal. Cuentas y Analítica no cambian."
+            checked={preferences.show_other_currencies}
+            onChange={(e) =>
+              updatePreferences.mutate(
+                { show_other_currencies: e.target.checked },
+                { onError: (err) => toast.error(getApiError(err)) }
+              )
+            }
+            disabled={updatePreferences.isPending}
+          />
+        )}
       </section>
 
       {/* Fase 34 F6 (Q9): zona horaria. Cambiarla no recalcula ni modifica movimientos. */}

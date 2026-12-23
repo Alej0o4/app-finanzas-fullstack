@@ -14,7 +14,9 @@ interface FilterPillProps {
   label: string;
   icon: ReactNode;
   options: readonly FilterPillOption[];
-  value: string;
+  /** Con un arreglo la selección es múltiple: el menú queda abierto y `onChange` recibe la opción
+   *  tocada (el padre decide si la marca o la desmarca). */
+  value: string | readonly string[];
   onChange: (value: string) => void;
   /** Texto de la pastilla con una opción elegida. `undefined` = se muestra `label`. */
   selectedLabel?: string;
@@ -26,7 +28,7 @@ interface FilterPillProps {
 
 const MENU_WIDTH = 240;
 
-/** Pastilla de filtro con menú de opción única. Cierra con Escape, clic afuera o al salir con Tab. */
+/** Pastilla de filtro con menú de opción única o múltiple. Cierra con Escape, clic afuera o al salir con Tab. */
 export default function FilterPill({
   label,
   icon,
@@ -126,7 +128,8 @@ export default function FilterPill({
           }`}
         >
           {options.map((option) => {
-            const selected = option.value === value;
+            const selected =
+              typeof value === 'string' ? option.value === value : value.includes(option.value);
             return (
               <li key={option.value}>
                 <button
@@ -134,7 +137,7 @@ export default function FilterPill({
                   aria-pressed={selected}
                   onClick={() => {
                     onChange(option.value);
-                    closeToTrigger();
+                    if (typeof value === 'string') closeToTrigger();
                   }}
                   className={`hover:bg-surface focus-visible:ring-primary/50 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none ${
                     selected ? 'text-primary font-medium' : 'text-text'

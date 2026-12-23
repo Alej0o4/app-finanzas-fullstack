@@ -462,6 +462,9 @@ def actualizar(db: Session, user: models.User, fund_id: int, datos, ahora: datet
             raise ConflictError(
                 "El sobre tiene gastos pagados con él: desvincúlalos o bórralos antes de cambiar su cuenta."
             )
+        # Fase 46 (D46-9): una regla solo se paga con un sobre de su misma cuenta.
+        if db.query(models.RecurringRule.id).filter(models.RecurringRule.fund_id == fund.id).first():
+            raise ConflictError("El sobre paga reglas recurrentes: quítalo de ellas antes de cambiar su cuenta.")
         cuenta = _cuenta_del_usuario(db, user.id, datos.account_id)
         if cuenta.currency != fund.currency:
             raise ValidationError("La cuenta debe tener la misma moneda del sobre.")
@@ -546,8 +549,14 @@ def eliminar(db: Session, user: models.User, fund_id: int) -> None:
     al disponible porque el sobre deja de contar; `Account.balance` nunca se tocó. Sin
     `ON DELETE CASCADE`: se borran las entradas y luego el sobre en la misma transacción. El
     `FOR UPDATE` serializa contra aportes/retiros: los que esperan el lock ven el sobre borrado
-    y responden 404 en vez de dejar entradas huérfanas."""
+    y responden 404 en vez de dejar entradas huérfanas. Las reglas recurrentes que lo usaban quedan
+    sin sobre (Fase 46, D46-9) y se bloquean ANTES que él: confirmar una regla toma regla → sobre."""
+    reglas = db.query(models.RecurringRule).filter(
+        models.RecurringRule.user_id == user.id, models.RecurringRule.fund_id == fund_id
+    )
+    reglas.order_by(models.RecurringRule.id).with_for_update().all()
     fund = _obtener(db, user.id, fund_id, bloquear=True)
+    reglas.update({models.RecurringRule.fund_id: None}, synchronize_session=False)
     db.query(models.FundEntry).filter(models.FundEntry.fund_id == fund.id).delete(synchronize_session=False)
     db.delete(fund)
     db.commit()
@@ -600,6 +609,25 @@ def bloquear_para_gasto(db: Session, user: models.User, fund_id: int, *, account
     if fund.account_id != account_id:
         raise ValidationError("El gasto debe salir de la misma cuenta que respalda el sobre.")
     return fund
+
+
+def bloquear_para_recurrente(db: Session, user: models.User, fund_id: int, *, account_id: int) -> models.Fund | None:
+    """Sobre de una regla recurrente al confirmarla (Fase 46, D46-8), bloqueado. `None` si ya no
+    puede pagar (archivado o de otra cuenta): el gasto se registra igual, sin enlace."""
+    fund = _fondo_del_enlace(db, user, fund_id)
+    if fund is None or fund.status != "active" or fund.account_id != account_id:
+        return None
+    return fund
+
+
+def saldos_activos(db: Session, user_id: int, fund_ids: set[int]) -> dict[int, Decimal]:
+    """Saldo de los sobres activos entre `fund_ids`. Los archivados no salen."""
+    if not fund_ids:
+        return {}
+    activos = db.query(models.Fund.id).filter(
+        models.Fund.user_id == user_id, models.Fund.id.in_(fund_ids), models.Fund.status == "active"
+    )
+    return _saldos(db, [f.id for f in activos])
 
 
 def aplicar_gasto(

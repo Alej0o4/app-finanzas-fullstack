@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { formatCurrency, getApiError } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useSetMonthlyIncome } from '@/lib/hooks/useSetMonthlyIncome';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import { Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -83,6 +84,12 @@ function DashboardScreen() {
 
   // La moneda preferida del usuario; config.currency es su espejo desde preferencias.
   const preferredCurrency = user?.preferred_currency ?? config.currency;
+  // Fase 46 (D46-20): el dashboard muestra solo la moneda principal salvo que Ajustes diga otra
+  // cosa. Se filtran las listas por moneda que ya vienen del backend; nada se suma aquí.
+  const { preferences } = useUserPreferences();
+  const showOtherCurrencies = preferences?.show_other_currencies ?? false;
+  const isVisibleCurrency = (item: { currency: string }) =>
+    showOtherCurrencies || item.currency === preferredCurrency;
 
   const {
     data: summary,
@@ -116,9 +123,12 @@ function DashboardScreen() {
   // gasto en el mes, sobre TODAS las cuentas) más la preferida, con la preferida primera. El
   // backend ya la ordena así cuando tiene gasto; el `Set` la agrega si no.
   const currencyOptions = useMemo(() => {
-    const fromBackend = summary?.expense_currencies ?? [];
+    const fromBackend = showOtherCurrencies ? (summary?.expense_currencies ?? []) : [];
     return [...new Set([preferredCurrency, ...fromBackend])];
-  }, [summary?.expense_currencies, preferredCurrency]);
+  }, [summary?.expense_currencies, preferredCurrency, showOtherCurrencies]);
+  const visibleIncome = summary?.monthly_income_by_currency.filter(isVisibleCurrency) ?? [];
+  const visibleExpense = summary?.monthly_expense_by_currency.filter(isVisibleCurrency) ?? [];
+  const visibleBudgets = budgetsProgress?.filter(isVisibleCurrency) ?? [];
 
   // Fase 11 §11.3, Decisión 11.3.2: vía de escape inline para fijar el ingreso mensual sin
   // salir del dashboard (el flujo guiado completo llega con el onboarding de Fase 15).
@@ -190,8 +200,8 @@ function DashboardScreen() {
           <div className="text-success mt-0.5 font-semibold tabular-nums">
             {summaryIsStale ? (
               <Skeleton className="mt-1 h-5 w-28" />
-            ) : summary?.monthly_income_by_currency.length ? (
-              summary.monthly_income_by_currency.map((b) => (
+            ) : visibleIncome.length ? (
+              visibleIncome.map((b) => (
                 <p key={b.currency}>
                   {formatCurrency(b.total, b.currency)}
                   {b.currency === preferredCurrency && expectedIncomeLabel && (
@@ -218,11 +228,11 @@ function DashboardScreen() {
           <div className="text-danger mt-0.5 font-semibold tabular-nums">
             {summaryIsStale ? (
               <Skeleton className="mt-1 h-5 w-28" />
-            ) : summary?.monthly_expense_by_currency.length ? (
-              summary.monthly_expense_by_currency.map((b) => {
+            ) : visibleExpense.length ? (
+              visibleExpense.map((b) => {
                 // Fase 36 (D9): desglose del backend; el total de arriba no cambia.
                 const planned = Number(
-                  summary.planned_expense?.find((p) => p.currency === b.currency)?.total ?? 0
+                  summary?.planned_expense?.find((p) => p.currency === b.currency)?.total ?? 0
                 );
                 return (
                   <div key={b.currency}>
@@ -369,6 +379,7 @@ function DashboardScreen() {
           <AvailableCard
             summary={summary}
             preferredCurrency={preferredCurrency}
+            showOtherCurrencies={showOtherCurrencies}
             isStale={summaryIsStale}
           />
         ) : (
@@ -407,19 +418,22 @@ function DashboardScreen() {
               message="No se pudo cargar el progreso de presupuestos."
               onRetry={() => refetchBudgets()}
             />
-          ) : !budgetsProgress || budgetsProgress.length === 0 ? (
+          ) : visibleBudgets.length === 0 ? (
             // Fase 29 §F5.4 (Q7): en un mes cerrado "vacío" significa "no había", no "todavía no
             // definiste" (el backend no genera recurrentes retroactivos).
             <EmptyState
               icon={<PieChart size={48} className="opacity-20" />}
               message={
-                isCurrentMonth
-                  ? 'Aún no tienes presupuestos este mes.'
-                  : `No había presupuestos en ${monthNameLower}`
+                budgetsProgress?.length
+                  ? // Fase 46: hay, pero solo en monedas que el dashboard no muestra.
+                    `Sin presupuestos en ${preferredCurrency} en ${monthNameLower}.`
+                  : isCurrentMonth
+                    ? 'Aún no tienes presupuestos este mes.'
+                    : `No había presupuestos en ${monthNameLower}`
               }
             />
           ) : (
-            <BudgetProgressBars budgets={budgetsProgress} month={{ year, month }} />
+            <BudgetProgressBars budgets={visibleBudgets} month={{ year, month }} />
           )}
         </SectionCard>
 

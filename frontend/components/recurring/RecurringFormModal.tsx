@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
 import { FREQUENCY_LABELS, formatDay } from '@/components/recurring/recurringPresentation';
 import { useCreateRecurring, useUpdateRecurring } from '@/lib/hooks/useRecurring';
 import { useTimezone } from '@/lib/hooks/useTimezone';
@@ -80,6 +81,8 @@ export default function RecurringFormModal({
   const [startDate, setStartDate] = useState(
     rule?.start_date ?? suggestion?.suggested_start_date ?? today
   );
+  // Fase 46 (D46-10): sobre con el que se paga. Se limpia al cambiar de cuenta o de tipo.
+  const [fundId, setFundId] = useState(rule?.fund_id != null ? String(rule.fund_id) : '');
   const [errors, setErrors] = useState<{
     name?: string;
     amount?: string;
@@ -101,6 +104,7 @@ export default function RecurringFormModal({
 
   const handleTypeChange = (next: 'income' | 'expense') => {
     setType(next);
+    setFundId('');
     // Si la categoría elegida deja de estar entre las opciones, se vuelve a pedir.
     const stillVisible = getVisibleCategories(categories, next, false, currentCategoryId).some(
       (c) => String(c.id) === categoryId
@@ -136,6 +140,8 @@ export default function RecurringFormModal({
       if (Number(amount) !== Number(rule.amount)) payload.amount = Number(amount);
       if (Number(accountId) !== rule.account_id) payload.account_id = Number(accountId);
       if (Number(categoryId) !== rule.category_id) payload.category_id = Number(categoryId);
+      const nextFundId = fundId ? Number(fundId) : null;
+      if (nextFundId !== rule.fund_id) payload.fund_id = nextFundId;
       if (Object.keys(payload).length === 0) return onClose();
       updateMutation.mutate(payload, {
         onSuccess: () => {
@@ -155,6 +161,7 @@ export default function RecurringFormModal({
       category_id: Number(categoryId),
       frequency,
       start_date: startDate,
+      fund_id: fundId ? Number(fundId) : null,
     };
     createMutation.mutate(payload, {
       onSuccess: () => {
@@ -228,7 +235,10 @@ export default function RecurringFormModal({
         <Select
           label="Cuenta"
           value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
+          onChange={(e) => {
+            setAccountId(e.target.value);
+            setFundId('');
+          }}
           error={errors.account}
           className="bg-background"
         >
@@ -245,6 +255,15 @@ export default function RecurringFormModal({
           <p role="alert" className="text-danger -mt-2 text-xs">
             La cuenta original se borró: elige otra para que la regla vuelva a proponer.
           </p>
+        )}
+
+        {type === 'expense' && (
+          <PayWithFundSelect
+            accountId={accountId}
+            value={fundId}
+            onChange={setFundId}
+            linkedFundId={rule?.fund_id}
+          />
         )}
 
         <Select

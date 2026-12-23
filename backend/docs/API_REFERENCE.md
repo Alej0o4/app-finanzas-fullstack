@@ -429,6 +429,8 @@ Salida:
 - `preferred_theme`: string (default `"dark"`)
 - `weekly_summary_enabled`: bool (default `true`, Fase 14) — si el usuario recibe el
   resumen semanal automático
+- `show_other_currencies`: bool (default `false`, Fase 46) — si el dashboard muestra otras monedas además de la
+  preferida. Es una preferencia de presentación: ningún endpoint filtra por ella.
 - `timezone`: string (default `"America/Bogota"`, Fase 34 §B4) — zona IANA
 
 ### `PATCH /api/v1/users/me/preferences`
@@ -442,6 +444,7 @@ Entrada (campos opcionales):
 - `preferred_locale`: string
 - `preferred_theme`: string
 - `weekly_summary_enabled`: bool (Fase 14)
+- `show_other_currencies`: bool (Fase 46)
 - `timezone`: string (Fase 34 §B4) — nombre de zona IANA válido (`America/Bogota`, `Asia/Tokyo`…,
   validado contra `zoneinfo.available_timezones()`). Inexistente → `422` de dominio con `detail`
   string. Cambiarla **no recalcula ni modifica ningún movimiento guardado**: solo reagrupa los
@@ -1011,14 +1014,16 @@ Todas las reglas del usuario (activas y pausadas), ordenadas por `next_date`.
 ### `POST /api/v1/recurring/` → `RecurringResponse`
 
 Body: `name` (1-100, recortado), `type`, `amount` (> 0, 2 decimales, 14 dígitos), `account_id`, `category_id`,
-`frequency`, `start_date`. `next_date` arranca igual a `start_date`. La moneda es la de la cuenta. La
+`frequency`, `start_date`, `fund_id?` (Fase 46: sobre con el que se paga). `next_date` arranca igual a `start_date`. La moneda es la de la cuenta. La
 categoría puede ser de cualquier tipo (reembolsos cruzados, Fase 31). Errores: `404` cuenta ajena/borrada o
 categoría ajena/borrada; `422` monto inválido, `start_date` anterior a un año atrás (o a más de 10 años en el
-futuro), esquema inválido, o tope de **100 reglas por usuario**.
+futuro), esquema inválido, o tope de **100 reglas por usuario**. Con `fund_id`: `404` sobre ajeno, `409` archivado,
+`422` en una regla de ingreso o si el sobre es de otra cuenta.
 
 ### `PUT /api/v1/recurring/{rule_id}` → `RecurringResponse`
 
-Parcial: `name`, `amount`, `account_id`, `category_id`, `status`. **`frequency`, `start_date` y `type` no se
+Parcial: `name`, `amount`, `account_id`, `category_id`, `status`, `fund_id` (ausente lo conserva, `null` lo quita;
+mismos errores que al crear). Mover a otra cuenta una regla con sobre exige cambiar o quitar el sobre (`422`). **`frequency`, `start_date` y `type` no se
 editan: enviarlos es `422`** (borrar y recrear). `account_id` solo puede cambiar a una cuenta de la **misma moneda** (`422` si no).
 Reanudar (`paused` → `active`) mueve `next_date` a la primera ocurrencia `>= hoy` (no se acumulan las de la
 pausa); pausar no toca `next_date`.
@@ -1038,12 +1043,14 @@ regla se puede confirmar o saltar).
 ### `POST /api/v1/recurring/{rule_id}/confirm` → `TransactionResponse`
 
 Body `{occurrence_date, amount?}` (`amount` opcional > 0; por defecto el de la regla). Crea una transacción
-normal (`description` = nombre de la regla, moneda de la cuenta, sin `payment_method` ni `fund_id`; `date` =
+normal (`description` = nombre de la regla, moneda de la cuenta, sin `payment_method`; `date` =
 hora real si la ocurrencia es hoy, si no las 12:00 locales de ese día), mueve `Account.balance` con el mismo
 delta que `POST /transactions`, avanza `next_date` y, si es gasto, evalúa las alertas de presupuesto. Una sola
 transacción SQL. Errores: `409` si `occurrence_date != next_date` (se resuelve en orden), si todavía no vence
 o si la regla está pausada; `404` regla ajena, cuenta o categoría borradas; `422` monto o fecha inválidos o
-saldo fuera de rango. Dos confirmaciones concurrentes de la misma ocurrencia: una `200`, el resto `409`.
+saldo fuera de rango. Si la regla tiene un sobre activo, el gasto queda enlazado a él por `min(monto, saldo)` y la
+respuesta trae `fund_id`/`fund_applied_amount`; con el sobre archivado o en 0 se registra sin enlace (Fase 46).
+Dos confirmaciones concurrentes de la misma ocurrencia: una `200`, el resto `409`.
 
 ### `POST /api/v1/recurring/{rule_id}/skip` → `RecurringResponse`
 
@@ -1181,7 +1188,7 @@ Feed unificado de transacciones (no eliminadas) y transferencias, paginado y ord
 `date` desc, `id` desc. Respuesta `{ items, total, page, page_size }`; cada ítem trae `kind`:
 `"transaction"` (campos de `TransactionResponse`, incluidos los de sobre) o `"transfer"` (campos de
 `TransferResponse`). Query: `skip`, `limit` (1-1000, default 100), `account_id` (una transferencia aparece si
-la cuenta es origen o destino), `category_id`, `type` (`income|expense`), `search` (<= 100), `start_date`,
+la cuenta es origen o destino), `category_id` (repetible, `?category_id=3&category_id=7`: cualquiera de ellas, Fase 46), `type` (`income|expense`), `search` (<= 100), `start_date`,
 `end_date`, `include_transfers` (default `true`). `category_id`, `type` y `search` **excluyen** las
 transferencias. Los totales/KPI no salen de este endpoint.
 
@@ -1268,6 +1275,10 @@ Devuelve (`DashboardSummary`):
   `accounts_total − committed`. **Pueden ser negativos** (`free_to_spend < 0` = estás usando
   dinero apartado; el backend no bloquea nada). Son una foto de **hoy**: no dependen de
   `year`/`month`. Sin conversión entre monedas. `balances` (cuentas destacadas) no cambia.
+- `pending_recurring`, `free_this_month` (Fase 46, **libre este mes**): dos arrays con las mismas monedas y orden que
+  `free_to_spend`. `pending_recurring` = ocurrencias sin resolver de las reglas de **gasto** activas hasta fin de mes
+  (zona del usuario), incluidas todas las vencidas; lo que se paga con un sobre activo cuenta solo por lo que le falte
+  al sobre. `free_this_month = free_to_spend − pending_recurring`; puede ser negativo. Foto de **hoy**.
 - `cdt_total`, `net_worth` (Fase 38, **patrimonio total**): dos arrays de `{currency, total}` con la
   misma lista de monedas que `accounts_total` (unión con las monedas de los CDT vigentes, preferida
   primero). `cdt_total` = Σ (capital + interés causado a hoy) de los CDT **vigentes**; `net_worth` =
