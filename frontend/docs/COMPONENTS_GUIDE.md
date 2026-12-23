@@ -347,7 +347,7 @@ Página `app/(dashboard)/recurring/page.tsx` y subcomponentes en `components/rec
 
 Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 
-- `CdtCard` — tarjeta de CDT vigente (valor hoy, barra `elapsed_days / term_days`, rendimiento a hoy, valor al vencimiento, insignia de alerta; Redimir / Editar / Eliminar con confirmación vía `useConfirmStore`) o redimido (rendimiento realizado, fecha).
+- `CdtCard` — tarjeta de CDT vigente (valor hoy, barra `elapsed_days / term_days`, rendimiento a hoy, valor al vencimiento, insignia de alerta; Redimir / Editar / Eliminar con confirmación vía `useConfirmStore`) o redimido (rendimiento realizado, fecha; sin Eliminar si tiene transferencias vinculadas, porque el servidor responde `409`). `/cdts` oculta los redimidos salvo con el interruptor "Mostrar redimidos (N)".
 - `CdtFormModal` — crear/editar sobre `ModalShell`; selector opcional de cuenta de origen (misma moneda; sin cuenta no mueve saldos). Fechas como `YYYY-MM-DD`.
 - `CdtRedeemModal` — fecha de redención, monto recibido opcional (vacío = lo calcula el backend) y cuenta de destino opcional (misma moneda).
 - `DueCdtCard` — aviso del dashboard "N CDT por vencer" (solo si hay `due_soon`/`matured`).
