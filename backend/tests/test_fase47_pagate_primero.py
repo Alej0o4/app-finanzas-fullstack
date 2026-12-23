@@ -352,3 +352,61 @@ class TestTasaDeAhorro:
         crear_tx("150.00", type="expense", category_id=comida["id"], date="2026-02-11")
         assert tasa() == 100.0
         assert tasa(year=2026, month=2) == 25.0
+
+
+class TestTasaDeAhorroEnAnalitica:
+    """Fase 49: la misma tasa en `cashflow-series`, sobre los totales del rango pedido."""
+
+    @pytest.fixture
+    def serie(self, client, auth_headers):
+        def _leer(start_date="2026-03-01", end_date="2026-03-15", **params):
+            params |= {"start_date": start_date, "end_date": end_date, "period": "month"}
+            r = client.get("/api/v1/dashboard/cashflow-series", params=params, headers=auth_headers)
+            assert r.status_code == 200, r.text
+            return r.json()["savings_rate"]
+
+        return _leer
+
+    def test_sin_ingresos_es_null(self, crear_tx, comida, serie):
+        assert serie() is None
+        crear_tx("50.00", type="expense", category_id=comida["id"])
+        assert serie() is None
+
+    @pytest.mark.parametrize(
+        ("gasto", "esperada"), [("770.00", 23.0), ("1300.00", -30.0), ("1000.00", 0.0), ("333.33", 66.7)]
+    )
+    def test_igual_que_el_dashboard_en_el_mismo_mes(
+        self, client, auth_headers, crear_tx, comida, serie, gasto, esperada
+    ):
+        crear_tx("1000.00")
+        crear_tx(gasto, type="expense", category_id=comida["id"])
+        resumen = client.get("/api/v1/dashboard/summary", headers=auth_headers).json()
+        assert serie() == resumen["savings_rate"] == esperada
+
+    def test_varios_meses_usa_los_totales_y_no_el_promedio(self, crear_tx, comida, serie):
+        crear_tx("3000.00", date="2026-02-10")
+        crear_tx("1000.00")
+        crear_tx("1000.00", type="expense", category_id=comida["id"])
+        # Febrero 100 % y marzo 0 %: el promedio daría 50.
+        assert serie(start_date="2026-01-01") == 75.0
+        assert serie() == 0.0
+
+    def test_por_cuenta_y_por_moneda(self, make_account, auth_headers, crear_tx, comida, cuenta, serie):
+        otra = make_account(auth_headers, name="Otra", balance="1000.00")
+        usd = make_account(auth_headers, name="USD", balance="100.00", currency="USD")
+        crear_tx("1000.00")
+        crear_tx("400.00", type="expense", category_id=comida["id"], account_id=otra["id"])
+        crear_tx("100.00", account_id=usd["id"])
+        crear_tx("90.00", type="expense", category_id=comida["id"], account_id=usd["id"])
+        assert serie() == 60.0
+        assert serie(account_id=cuenta["id"]) == 100.0
+        assert serie(account_id=otra["id"]) is None
+        assert serie(currency="USD") == 10.0
+
+    def test_aportar_a_un_sobre_no_la_cambia_y_gastar_de_el_si(self, crear_tx, crear_sobre, mover, comida, serie):
+        crear_tx("1000.00")
+        s = crear_sobre()
+        mover(s, "200.00")
+        assert serie() == 100.0
+        crear_tx("100.00", type="expense", category_id=comida["id"], fund_id=s["id"])
+        assert serie() == 90.0

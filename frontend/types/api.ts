@@ -482,6 +482,8 @@ export interface CashflowSeries {
   net: number;
   /** Fase 36 (D9): parte de `total_expense` enlazada a sobres; decimal como string. */
   planned_expense: number | string;
+  /** Fase 49: % de `total_income` que no se gastó, a un decimal; `null` sin ingresos. */
+  savings_rate: number | null;
 }
 
 export interface CategoryDistributionItem {

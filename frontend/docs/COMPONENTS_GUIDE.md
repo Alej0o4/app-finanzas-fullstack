@@ -209,6 +209,7 @@ Props principales:
 - `totalIncome: number`
 - `totalExpense: number`
 - `net: number` — **Fase 30 F3 (H3)**: neto del período (ingresos − gastos), calculado por el backend. El frontend ya no resta; usa este valor directamente.
+- `savingsRate: number | null` — Fase 49: tasa de ahorro del período, del backend. Sale como frase bajo "Balance Neto" (`savingsCaption` de `lib/savings.ts`, compartida con el dashboard); con `null` no aparece.
 - `currency?: string` — Fase 29 §F7: moneda en la que vienen los montos. Si se omite, cae a la preferida global (`config.currency`); la página siempre pasa la moneda efectiva de la vista, para que una cuenta USD no se formatee como COP.
 
 Comportamiento:

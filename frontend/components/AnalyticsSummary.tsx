@@ -1,6 +1,7 @@
 'use client';
 
 import SummaryCard from '@/components/ui/SummaryCard';
+import { savingsCaption } from '@/lib/savings';
 import { formatCurrency } from '@/lib/utils';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 
@@ -14,6 +15,8 @@ interface AnalyticsSummaryProps {
   net: number;
   /** Fase 36 (D9): parte de `totalExpense` enlazada a sobres, del backend. Solo se muestra si > 0. */
   plannedExpense?: number;
+  /** Fase 49: % de los ingresos del período que no se gastó, del backend. `null` sin ingresos. */
+  savingsRate: number | null;
   /** Fase 29 §F7 (H3): moneda en la que vienen los montos. Antes se formateaban siempre con la
    *  preferida, así que una cuenta USD se leía como COP. Si se omite, cae a la preferida global
    *  (mismo criterio que `CategoryBreakdownBars`). */
@@ -27,6 +30,7 @@ export default function AnalyticsSummary({
   totalExpense,
   net,
   plannedExpense = 0,
+  savingsRate,
   currency,
   isError,
   onRetry,
@@ -65,6 +69,7 @@ export default function AnalyticsSummary({
       <SummaryCard
         label="Balance Neto"
         value={formatAmount(net)}
+        caption={savingsCaption(savingsRate)}
         color={net >= 0 ? 'var(--color-success)' : 'var(--color-danger)'}
       />
     </div>

@@ -1536,6 +1536,8 @@ export interface components {
       planned_expense: string;
       /** Net */
       net: string;
+      /** Savings Rate */
+      savings_rate: number | null;
     };
     /** CategoryBase */
     CategoryBase: {

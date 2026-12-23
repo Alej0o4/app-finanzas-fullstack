@@ -33,6 +33,13 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+def _tasa_de_ahorro(ingresos: Decimal, neto: Decimal) -> float | None:
+    """% de los ingresos que no se gastó, a un decimal (D47-17, D49-1). `None` sin ingresos."""
+    if ingresos <= 0:
+        return None
+    return float((neto / ingresos * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def _first_transaction_month(db: Session, user_id: int, tz: ZoneInfo) -> str | None:
     """Mes (en la zona `tz` del usuario, Fase 34 B8) `"YYYY-MM"` de la transacción más antigua del usuario, o `None`.
 
@@ -182,12 +189,7 @@ def obtener_resumen(
         Decimal("0.00"),
     )
     monthly_flow_balance = ingreso_real - gasto_moneda_preferida
-    # Fase 47 (D47-17): tasa de ahorro del mes.
-    savings_rate = (
-        float((monthly_flow_balance / ingreso_real * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
-        if ingreso_real > 0
-        else None
-    )
+    savings_rate = _tasa_de_ahorro(ingreso_real, monthly_flow_balance)
 
     # Fase 35 (B11, D1): disponible real. Foto de HOY sobre TODAS las cuentas y los sobres
     # activos; no depende del mes consultado.
@@ -391,6 +393,7 @@ def obtener_serie_flujo_caja(
             "total_expense": total_expense,
             "planned_expense": planned_expense,
             "net": net,
+            "savings_rate": _tasa_de_ahorro(total_income, net),
         }
     except Exception:
         logger.exception("Error in cashflow-series")
