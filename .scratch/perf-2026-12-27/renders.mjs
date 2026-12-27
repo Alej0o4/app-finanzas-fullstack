@@ -1,0 +1,11 @@
+// Commits y re-renders de React por interacción (hook de DevTools; build de producción).
+import { launch, ctx, settle } from './lib.mjs';
+const b = await launch(10000), c = await ctx(b, 10000);
+await c.addInitScript(() => { const R = (window.__R = { commits: 0, rend: 0, waste: 0 }); const walk = (f) => { while (f) { const fn = [0, 11, 14, 15].includes(f.tag); if (fn && f.alternate && f.flags & 1) { R.rend++; if (f.memoizedState === f.alternate.memoizedState) { const a = f.memoizedProps, z = f.alternate.memoizedProps, k = Object.keys(a ?? {}); if (a === z || (k.length === Object.keys(z ?? {}).length && k.every((x) => a[x] === z[x]))) R.waste++; } } if (f.child && f.child !== f.alternate?.child) walk(f.child); f = f.sibling; } };
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, renderers: new Map(), inject: () => 1, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onCommitFiberRoot(_, r) { R.commits++; try { walk(r.current.child); } catch {} } }; });
+const p = await c.newPage(), get = async (l) => { await p.waitForTimeout(700); console.log(l.padEnd(44), JSON.stringify(await p.evaluate(() => { const r = { ...window.__R }; window.__R.commits = window.__R.rend = window.__R.waste = 0; return r; }))); };
+await p.goto('https://oikos.test/'); await settle(p, 500); await get('dashboard: carga'); await p.waitForTimeout(5000); await get('dashboard: 5 s en reposo');
+await p.getByLabel('Registrar movimiento').click(); await get('abrir FAB'); await p.getByText('Gasto rápido').first().click(); await get('abrir gasto rápido'); await p.getByLabel('Valor').pressSequentially('12500', { delay: 50 }); await get('teclear 5 dígitos'); await p.getByRole('button', { name: 'Cancelar' }).click(); await get('cerrar');
+await p.locator('#main-content button[aria-label*="anterior" i]').first().click(); await settle(p, 500); await get('cambiar de mes');
+await p.goto('https://oikos.test/transactions'); await settle(p, 500); await get('transacciones: carga'); for (let i = 0; i < 5; i++) { await Promise.all([p.waitForResponse((r) => r.url().includes('movements/')), p.getByRole('button', { name: /Cargar más/ }).click()]); await p.waitForTimeout(300); } await get('cargar más x5'); await p.locator('button.fixed[aria-label="Abrir menú"]').click(); await get('abrir menú con 120 filas');
+await b.close();
