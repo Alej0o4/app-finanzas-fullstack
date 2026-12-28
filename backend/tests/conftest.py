@@ -191,12 +191,18 @@ def postgres_ephemeral():
     # otro usuario y otra base, y la guarda de nombre de QA-001 cortaría la corrida sin
     # explicación.
     try:
-        contenedor = PostgresContainer(
-            IMAGEN_TEST,
-            username="oikos",
-            password="oikos_test",
-            dbname="oikos_test",
-        ).start()
+        # Fase 50 (D50-24): sin `fsync`, el `TRUNCATE` que limpia cada test de concurrencia pasa de ~460 a
+        # ~46 ms. Solo se pierde durabilidad ante una caída, y este contenedor es desechable.
+        contenedor = (
+            PostgresContainer(
+                IMAGEN_TEST,
+                username="oikos",
+                password="oikos_test",
+                dbname="oikos_test",
+            )
+            .with_command("postgres -c fsync=off")
+            .start()
+        )
     except (DockerException, ContainerStartException) as exc:
         # `ContainerStartException` es un `RuntimeError`, NO un `DockerException` (hallazgo 12):
         # sin las dos, "no hay Docker" y "la imagen no arrancó" darían mensajes distintos.
