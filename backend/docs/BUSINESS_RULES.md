@@ -10,20 +10,22 @@
 
 ### Sesión por cookies (Fase 26)
 
-- La sesión de navegador vive en tres cookies (`access_token` HttpOnly — Path `/` — 15 min;
+- La sesión de navegador vive en cuatro cookies (`access_token` HttpOnly — Path `/` — 15 min;
   `refresh_token` HttpOnly — Path `/api/v1/auth` — 30 días; `csrf_token` NO HttpOnly
-  — 30 días — para el patrón double-submit). `SameSite=lax` en los tres; `Secure` según
-  `COOKIE_SECURE`.
+  — 30 días — para el patrón double-submit; `access_expires_at` NO HttpOnly — vida del JWT menos
+  30 s — con la hora de vencimiento). `SameSite=lax` en todas; `Secure` según `COOKIE_SECURE`.
+- `access_expires_at` (Fase 50) no autentica nada y el backend nunca la lee: su ausencia le dice al
+  frontend que renueve antes de pedir, en vez de esperar un `401`.
 - `get_current_user` acepta el header `Authorization` como camino **primario** y el cookie
   `access_token` como fallback solo si no vino header: los clientes no-browser (curl, API
   keys) no pasan por ninguna rama nueva.
 - Toda mutación autenticada **por cookie** debe mandar `X-CSRF-Token` con el valor del cookie
   `csrf_token`; sin cookie de sesión (API key / JWT por header) o en métodos seguros
   `GET`/`HEAD`/`OPTIONS` no se exige. Rechazo: `403 "Token CSRF inválido o ausente."`.
-- `logout` y `DELETE /users/me` limpian los tres cookies de sesión en su propia respuesta —
+- `logout` y `DELETE /users/me` limpian los cuatro cookies de sesión en su propia respuesta —
   los cookies `httpOnly` no pueden borrarse desde JS, así que cada endpoint que termina una
   sesión es responsable de limpiarlos.
-- **El `401` de `POST /auth/refresh` también limpia los tres cookies de sesión, siempre**
+- **El `401` de `POST /auth/refresh` también limpia los cuatro cookies de sesión, siempre**
   (Fase 31, Decisión B10, QA-021) — sin cookie ni body, con un token desconocido, o con uno
   recién revocado por una rotación legítima de otra pestaña (carrera rara y aceptada: en ese
   caso las dos pestañas pierden la sesión y hay que volver a iniciar sesión). Antes, ese `401`
@@ -560,6 +562,9 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - Un fallo del envío push nunca rompe la operación que lo originó (transacción o job);
   el aviso ya quedó en la bandeja. Sin VAPID configurado, el push se omite en silencio
   (con log) y solo queda la bandeja.
+- El push de las alertas de presupuesto sale **después de responder** la petición (Fase 50): el aviso
+  ya está guardado, así que si el servidor se reinicia en ese instante solo se pierde el push. El del
+  resumen semanal sale en el propio job.
 - El resumen semanal es opt-out (`User.weekly_summary_enabled`, default `true`); se
   genera desde el lunes 07:00 **en la zona del usuario** sobre la moneda preferida del usuario; la
   semana que resume es lunes–domingo **en la zona del usuario** (Fase 34, B10; ver "Zona horaria").
