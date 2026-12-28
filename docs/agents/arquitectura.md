@@ -45,6 +45,10 @@ post-logout tenga una ventana corta — sin blacklist en servidor, ver
 `/api/v1/auth/refresh`. Registro, login y pedidos de reset de contraseña tienen rate limit de
 5 req/min vía slowapi (en memoria — suficiente para el despliegue de un solo worker).
 
+**Desde la Fase 51 los flujos de correo están apagados por defecto** (`EMAIL_FLOWS_ENABLED`): el login no exige
+verificar, el registro no envía correo y `password-reset/request` y `resend-verification` responden `503`. Lo que
+sigue describe el comportamiento con la variable en `true`.
+
 Ciclo de vida de la cuenta (Fase 7): `POST /api/v1/auth/password-reset/request` + `.../confirm`
 (token de un solo uso, 45 min, revoca todos los refresh tokens activos al confirmar, nunca revela
 si un email está registrado) y `GET /api/v1/auth/verify-email` (token de un solo uso, 48 h).

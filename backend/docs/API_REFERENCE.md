@@ -76,7 +76,7 @@ Salida:
 Errores esperados:
 
 - `403` si las credenciales son inválidas (`detail` es un string, `"Credenciales Inválidas"`).
-- `403` si el email todavía no fue verificado — agregado 2026-09-12, reversa la decisión
+- `403` si el email todavía no fue verificado, solo con `EMAIL_FLOWS_ENABLED=true` (Fase 51) — agregado 2026-09-12, reversa la decisión
   original de Fase 7 de no bloquear el login. Acá `detail` es un objeto, no un string:
   `{"code": "EMAIL_NOT_VERIFIED", "mensaje": "..."}`. El frontend distingue este caso de
   credenciales inválidas mirando `detail.code`, no el status code (ambos son 403).
@@ -178,7 +178,8 @@ La respuesta limpia los cuatro cookies de sesión (`Max-Age=0`).
 
 Solicita un token de restablecimiento de contraseña (Fase 7, §2.1). Genera el token y lo
 envía por email si el correo existe — **siempre responde 200**, exista o no el correo, para
-no revelar qué emails están registrados. Rate limited (5 req/min por IP).
+no revelar qué emails están registrados. Rate limited (5 req/min por IP). Con `EMAIL_FLOWS_ENABLED` apagado (el
+default, Fase 51) responde siempre `503`.
 
 Entrada:
 
@@ -233,7 +234,7 @@ Reenvía el email de verificación (token nuevo, invalida implícitamente el ant
 sentido de que ambos quedan válidos hasta que uno se use o expire — no hay revocación
 explícita del token viejo). Mismo patrón anti-enumeración que `password-reset/request`:
 **siempre responde 200**, exista o no el correo, y no revela si ya estaba verificado. Rate
-limited (5 req/min por IP).
+limited (5 req/min por IP). Con `EMAIL_FLOWS_ENABLED` apagado (el default, Fase 51) responde siempre `503`.
 
 Entrada:
 
@@ -323,7 +324,7 @@ Errores esperados:
 
 Crea un usuario nuevo y su cuenta por defecto "Cuenta principal" (tipo `debit`, saldo 0,
 destacada, en la moneda preferida — Fase 8 §5, renombrada de "Efectivo"/`cash` en un ajuste
-posterior a Fase 15). Tras crearlo, envía un email de verificación (ver
+posterior a Fase 15). Tras crearlo, y solo con `EMAIL_FLOWS_ENABLED=true`, envía un email de verificación (ver
 `GET /api/v1/auth/verify-email` arriba) — no bloquea la respuesta del registro si falla el
 envío. Rate limited (5 req/min por IP).
 

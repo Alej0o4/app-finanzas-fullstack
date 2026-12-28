@@ -11,6 +11,9 @@ no estaba resuelta en el spec original).
   `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` de variables de entorno. Envío síncrono,
   timeout corto, sin reintentos ni cola — el spec desaconseja esa infraestructura a esta
   escala (bajo volumen, un solo backend).
+
+`EMAIL_FLOWS_ENABLED` es otra cosa (Fase 51): decide si existen los flujos que dependen de que un
+correo llegue (verificar el email y recuperar la contraseña). `EMAIL_PROVIDER` solo decide por dónde sale.
 """
 
 import logging
@@ -55,6 +58,11 @@ def render_email_html(heading: str, intro_html: str, cta_text: str, cta_link: st
   </div>
 </div>
 """
+
+
+def email_flows_enabled() -> bool:
+    """Verificación de email y recuperación por correo (Fase 51). Apagados salvo `true` explícito."""
+    return os.getenv("EMAIL_FLOWS_ENABLED", "false").strip().lower() == "true"
 
 
 def send_email(to: str, subject: str, html_body: str) -> None:

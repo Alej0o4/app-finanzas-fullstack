@@ -38,6 +38,7 @@ sale de ella: **disponible real = saldo de las cuentas − lo comprometido**. Co
 | 48 | **Cierre de mes con puntaje de cumplimiento** | Necesita jobs mensuales por zona del usuario y datos de todo lo anterior. |
 | 49 ✅ | **Tasa de ahorro en Analítica** | **Completada 2026-12-23** (ver `docs/CHANGELOG.md`). La tasa del período elegido, bajo "Balance Neto". Ver `docs/specs/fase_49_spec.md`. |
 | 50 ✅ | **Rendimiento** | **Completada 2026-12-27** (ver `docs/CHANGELOG.md`). Primera carga, sesión vencida, saltos de layout, registro y suite. Sin migración. Ver `docs/specs/fase_50_spec.md`. |
+| 51 ✅ | **Google y correos deshabilitados** | **Completada 2026-12-28** (ver `docs/CHANGELOG.md`). Verificación de email y recuperación por correo detrás de `EMAIL_FLOWS_ENABLED`, apagado. Sin migración. Ver `docs/specs/fase_51_spec.md`. |
 
 **Qué NO cambia:** sigue siendo un solo dueño (nada de esto reabre seguridad/auth), el listón de
 calidad (Alembic, tests, servicios, `DomainError`) y que el backend es la fuente de verdad de todo
@@ -271,18 +272,15 @@ dicen "Fase 35 (recurrentes)" son históricos y no se reescriben.
 
 ## Pendientes abiertos
 
-- [ ] **Login con Google caído en producción** (`disabled_client`) — sigue siendo prioritario
-      porque afecta directamente el uso diario del dueño del producto, no porque sea
-      "seguridad". Ver `docs/TODO.md` 🟠 para el estado de la apelación y el workaround activo.
+- [x] **Login con Google caído en producción** — cerrado 2026-12-28: deshabilitado a propósito (Fase 51).
 - [ ] **Acceder y verificar el flujo completo desde celular vía Tailscale** (heredado de Fase 4A)
       — sigue siendo el canal de acceso diario real.
 - [ ] **Seed automático tras el primer startup en Docker** (heredado de Fase 4B) — conveniencia
       personal, no bloqueante. Relacionado con QA-016 (orden seed/arranque).
 - [ ] **Script `scripts/deploy.sh`** (git pull → `docker compose up --build -d`) (heredado de
       Fase 4B) — conveniencia personal.
-- [ ] **Generar credenciales reales de Google Cloud Console** para el despliegue
-      (`GOOGLE_CLIENT_ID` / `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) — el plumbing de Docker ya las
-      propaga (Fase 20); depende de que se resuelva primero el `disabled_client` de arriba.
+- [x] **Generar credenciales reales de Google Cloud Console** — descartado 2026-12-28 con el login de Google
+      (Fase 51); se retoma si se reactiva.
 - [ ] **Evaluar reemplazar Lucide** por otra librería de íconos (Fase 12) — cambio de ~20
       archivos para un beneficio principalmente estético, sin prioridad.
 - [ ] **Deuda aceptada de las Fases 29–31**, sin fecha: ~~filtro de cuentas destacadas
@@ -345,7 +343,7 @@ abajo siguen el orden de `docs/VISION_FINANZAS_RESPONSABLES.md` §4.
 | ✅ Hecho | **Sobres virtuales + disponible real** (provisiones, fondo de emergencia, metas) | **Fase 35, completada 2026-10-17.** Absorbe la fila de *sinking funds* (validado por YNAB). Primitiva del enfoque de finanzas responsables: dinero comprometido pero no gastado. Aditiva, sin tocar `Transaction`. |
 | ✅ Hecho | **Gasto contra sobre** | **Fase 36, completada 2026-10-17.** `fund_id` en transacciones; `planned_expense` como desglose; sin tocar `ledger.py`. Deuda: presupuestos no distinguen lo planeado (D8), ver `docs/TODO.md`. |
 | ✅ Hecho | **Automatización de ingresos/gastos recurrentes** + calendario de cargos anuales | **Fase 37, completada 2026-10-18** (decisiones D1–D20 revisadas y mantenidas por el dueño). Propone y el dueño confirma; calendario 12 meses; sugerencias de cargos anuales. Queda: sobres sugeridos desde el calendario, pagar con sobre, push de pendientes (ver `docs/TODO.md`). El pronóstico de caja 30/60/90 días ya tiene su base. |
-| ✅ Hecho | **CDT** (capital, tasa E.A., vencimiento, interés causado, aviso) | **Fase 38, completada 2026-10-18** (D1–D16 del agente, a revisar por el dueño). Módulo independiente; no se mezcla con el fondo de emergencia. Desde la **Fase 39 (2026-10-24)** el CDT puede vincularse a cuentas: constituir y redimir mueven saldos vía transferencias y la ganancia entra como ingreso "Rendimientos". |
+| ✅ Hecho | **CDT** (capital, tasa E.A., vencimiento, interés causado, aviso) | **Fase 38, completada 2026-10-18** (D1–D16 confirmadas por el dueño el 2026-10-24). Módulo independiente; no se mezcla con el fondo de emergencia. Desde la **Fase 39 (2026-10-24)** el CDT puede vincularse a cuentas: constituir y redimir mueven saldos vía transferencias y la ganancia entra como ingreso "Rendimientos". |
 | ✅ Hecho | **Págate primero** (reparto a sobres al registrar un ingreso) y tasa de ahorro | **Fase 47, completada 2026-12-23.** Queda abierto lo anotado en `docs/TODO.md`. |
 | Media | **Cierre de mes con puntaje de cumplimiento** | **Fase 48** (era 42). Necesita jobs mensuales por zona del usuario. |
 | Media | **Simulador "¿me lo puedo permitir?"**, **clasificación necesidad/deseo/ahorro**, **pronóstico de caja 30/60/90 días** | Backlog del enfoque de finanzas responsables; se evalúan tras sobres y recurrentes. |

@@ -8,7 +8,8 @@
 Necesita un `.env` en la raíz (copiar de `.env.example`) con `POSTGRES_PASSWORD` y `SECRET_KEY` —
 `docker compose up` falla de inmediato si falta alguno, sin fallback silencioso a un valor
 conocido. Las variables de email (`EMAIL_PROVIDER`, `SMTP_*`) son opcionales y por defecto
-`EMAIL_PROVIDER=console` (loguea el email en vez de enviarlo — ver `docs/TODO.md`).
+`EMAIL_PROVIDER=console` (loguea el email en vez de enviarlo). `EMAIL_FLOWS_ENABLED` (default `false`) decide si
+existen la verificación de email y la recuperación por correo.
 
 ```sh
 docker compose up -d --build                                          # producción
@@ -99,18 +100,21 @@ crea 3 cuentas, ~75 transacciones y 6 presupuestos bajo `test@test.com` / `testp
 
 Algunos hechos operativos de esa historia siguen vigentes hoy, no son solo registro:
 
-- **La Fase 34 requiere pasos del dueño al desplegar:** `pg_dump`/respaldo previo; correr
-  `scripts/fase34_reporte_x1.py --confirmo-copia` sobre una copia real y revisar el reporte (la
-  migración de datos `c7d3e9a4b1f6` corre sola en el `CMD` de Docker y mueve filas `00:00Z`→`17:00Z`,
-  algunas cruzan de mes); y **reconstruir la imagen** (`tzdata` entró a `backend/requirements.txt`
-  para aceptar los alias IANA que lista Chrome; reinstalar requirements en venvs locales).
-- **El login con Google está caído en producción** — Google Cloud deshabilitó el cliente OAuth
-  (`disabled_client`, 2026-09-19), probablemente un falso positivo antifraude automático sobre un
-  proyecto personal nuevo; hay una apelación pendiente. Es un bug real que afecta el uso
-  personal (el login diario del dueño), no un ítem de hardening — ver `docs/TODO.md` 🟠 para el
-  workaround en uso y el arreglo si la apelación falla. Aparte, `GOOGLE_CLIENT_ID` /
-  `NEXT_PUBLIC_GOOGLE_CLIENT_ID` tienen que estar configurados por entorno o `GoogleAuthButton`
-  no renderiza nada en silencio y `/auth/google` devuelve `503`.
+- **El login con Google está deshabilitado a propósito** (Fase 51; Google Cloud había bloqueado el cliente OAuth
+  con `disabled_client`). Se apaga dejando vacías `GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_GOOGLE_CLIENT_ID` en el
+  `.env`: `GoogleAuthButton` no renderiza nada y `/auth/google` responde `503`. Para retomarlo: Client ID nuevo,
+  las dos variables y reconstruir el frontend. Ojo: el primer login con Google de una cuenta sin email
+  verificado anula su contraseña (Fase 23).
+- **La verificación de email y la recuperación por correo están deshabilitadas** (Fase 51):
+  `EMAIL_FLOWS_ENABLED=false` es el default. Para reactivarlas: SMTP funcionando, `EMAIL_FLOWS_ENABLED=true` y
+  reconstruir el frontend. Las cuentas creadas mientras tanto tendrán que verificar su correo para entrar
+  (pueden pedir el reenvío desde el login).
+- **Contraseña olvidada con los correos apagados:** este comando imprime un enlace de un solo uso, válido 45 min.
+  Al usarlo se cierran todas las sesiones y se revocan las API keys, como en el flujo normal.
+
+  ```sh
+  docker compose exec backend python -c "from app.core.database import SessionLocal; from app.core.password_reset import create_password_reset_link_by_email; db = SessionLocal(); print(create_password_reset_link_by_email(db, 'email@ejemplo.com')); db.close()"
+  ```
 - **El rate limiting distribuido no se va a implementar** — `slowapi` es en memoria y de un solo
   worker, lo cual ya estaba bien con el plan multi-usuario y ahora lo está para siempre: el
   despliegue no va a escalar más allá de un worker/réplica para una app de un solo usuario.

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, Wallet } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { EMAIL_FLOWS_ENABLED } from '@/lib/features';
 import { queryKeys } from '@/lib/queryKeys';
 import { getPostLoginDestination } from '@/lib/postLoginDestination';
 import Input from '@/components/ui/Input';
@@ -34,7 +35,9 @@ function LoginNotices() {
           aria-atomic="true"
           className="bg-success/10 border-success/20 text-success mb-6 rounded-xl border p-3 text-center text-sm"
         >
-          Cuenta creada. Revisa tu correo para verificar tu cuenta antes de iniciar sesión.
+          {EMAIL_FLOWS_ENABLED
+            ? 'Cuenta creada. Revisa tu correo para verificar tu cuenta antes de iniciar sesión.'
+            : 'Cuenta creada. Ya puedes iniciar sesión.'}
         </div>
       )}
 
@@ -221,14 +224,16 @@ export default function LoginPage() {
             className="bg-background py-3"
             placeholder="••••••••"
           />
-          <div className="text-right">
-            <Link
-              href="/forgot-password"
-              className="text-primary hover:text-primary-dark text-xs font-medium transition-colors"
-            >
-              ¿Olvidaste tu contraseña?
-            </Link>
-          </div>
+          {EMAIL_FLOWS_ENABLED && (
+            <div className="text-right">
+              <Link
+                href="/forgot-password"
+                className="text-primary hover:text-primary-dark text-xs font-medium transition-colors"
+              >
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </div>
+          )}
         </div>
 
         <Button

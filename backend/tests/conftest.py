@@ -33,6 +33,9 @@ from collections.abc import Generator
 # de test con una SECRET_KEY de producción si por lo que sea `load_dotenv()` encuentra un `.env`
 # real (ver comentario en security.py sobre por qué eso podía pasar).
 os.environ.setdefault("EMAIL_PROVIDER", "console")
+# Fase 51: la app los trae apagados; la suite sigue cubriendo los flujos de correo y
+# `test_email_flows.py` prueba el default.
+os.environ["EMAIL_FLOWS_ENABLED"] = "true"
 os.environ.setdefault("SECRET_KEY", "test-secret-key-solo-para-pytest-no-usar-en-real")
 
 from urllib.parse import urlparse
