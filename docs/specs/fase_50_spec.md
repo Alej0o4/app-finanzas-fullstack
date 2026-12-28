@@ -224,20 +224,20 @@ Estados: pendiente, en curso, hecha, bloqueada. Se actualiza al terminar cada ta
 | Tarea | Estado | Antes | Después | Commit | Notas |
 |---|---|---|---|---|---|
 | Línea base | hecha | `b9b5495` | – | `c829770` | Mediana de 5 cargas; reproduce la auditoría. Las cifras están en la columna "Antes" de cada tarea |
-| T1 | hecha | suite 499 s | 152,5 s (peor 160,7; 3 corridas) | `2716a9c` | 1.103 tests. Un test en proceso aparte vigila que la app siga en 12 rondas |
+| T1 | hecha | suite 499 s | 124 s con T3 (152,5 s sola; peor 124,5; 3 corridas) | `2716a9c` | 1.124 tests. Un test en proceso aparte vigila que la app siga en 12 rondas |
 | T4 | hecha | "1.773.571.509 s" | 5,25 s | `b9eb57b` | Los 12 tiempos mayores coinciden con una medición independiente |
-| U2 | pendiente | – | – | – | |
-| U4 | pendiente | – | – | – | |
-| U5 | en curso | – | – | `8f2a896` | Falta medir por HTTP real |
-| U6 | pendiente | – | – | – | |
-| U7 | en curso | – | – | `bbee8db` | Falta medir en navegador |
-| U10 | en curso | – | – | `9b89892` | 226 sugerencias idénticas a la versión anterior en 250 usuarios aleatorios. Falta medir |
-| T2 | pendiente | – | – | – | |
+| U2 | hecha | JS inicial de `/` 419 KiB | 231 KiB | `9aa04f0` | `/capture` 397 → 208, `/analytics` 525 → 338. Los 20 íconos del catálogo se ven |
+| U4 | hecha | LCP 3.260 ms | 1.872 ms (peor 1.916) | `99f751d` | El HTML trae el formulario |
+| U5 | hecha | 2.026 ms (peor 2.037) | 27 ms (peor 33) | `8f2a896` | Con push simulado de 2 s: 5 de 5 envíos y avisos |
+| U6 | hecha | Registrar → aviso 1.412 ms | 889 ms; 83 ms tras el POST (peor 85) | `0cca6c9` | Los 83 ms se miden dentro de la página |
+| U7 | hecha | INP 279 ms; 19 y 26 consultas | INP 70 ms (peor 79); 5 consultas | `bbee8db` | Hasta 300 filas. Renders de fila al cargar más ×5: 20.763 → 405 |
+| U10 | hecha | p95 172 ms | p95 48 ms (mediana 46) | `111e57f` | Segundo enfoque; el primero (solo menos columnas) dejaba 112 ms. 271 sugerencias idénticas en 250 usuarios aleatorios |
+| T2 | hecha | 65,6 s (peor 99,1) | 41,8 s (peor 43,5) | `dfc503d` | 4 builds sin caché de cada versión, alternados. Imagen: 78,0 MB en ambas. Cambio de una línea: 24,5 → 25,5 s |
 | T5 | hecha | 108 tests en `lib/` | 131 | `fea5bf4` | 23 tests, escritos y pasados contra el `api.ts` anterior a U1 |
-| U1 | en curso | – | – | `3734345` | Falta medir en navegador |
-| U3 | pendiente | – | – | – | |
-| U8 | pendiente | – | – | – | |
-| T3 | pendiente | – | – | – | |
+| U1 | hecha | LCP vencida con caché 3.596 ms | 2.420 ms (peor 2.424) | `3734345` | Ningún 401: 13 peticiones y 1 renovación (antes, 21 peticiones) |
+| U3 | hecha | LCP con caché 2.436 ms | 1.792 ms (peor 1.808) | `be6f64d` | Sin caché: 5.360 → 3.776 ms |
+| U8 | en curso | CLS 0,274 / 0,387 / 0,354 / 0,188 | – | – | `/`, `/capture`, `/recurring`, `/transactions` |
+| T3 | hecha | `TRUNCATE` ~460 ms | ~46 ms | `925f3a3` | Causa: `fsync` por cada tabla. Superan 2 s un test de migración (2,2 s) y el arranque del contenedor (4,3 s) |
 
 ## Desviaciones
 
