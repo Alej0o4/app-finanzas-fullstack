@@ -1,14 +1,12 @@
 FROM node:22-alpine AS base
 RUN corepack enable && corepack prepare pnpm@9 --activate
 
-FROM base AS deps
+# Se instala y se construye en la misma etapa: copiar `node_modules` a otra costaba ~6 s por build sin caché
+# (Fase 50). La imagen final no cambia: `runner` solo copia el resultado.
+FROM base AS builder
 WORKDIR /app
 COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
-
-FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
