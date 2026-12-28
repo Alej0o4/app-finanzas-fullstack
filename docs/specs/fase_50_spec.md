@@ -1,6 +1,6 @@
 # Fase 50 — Rendimiento
 
-> **Estado:** pendiente de aprobación del dueño.
+> **Estado:** aprobada por el dueño (2026-12-27).
 > **Rama:** `fase-50-rendimiento`, desde `b9b5495`. Sin migración ni dependencias nuevas.
 > **Origen:** auditoría `PERFORMANCE.md` (2026-12-27). La Fase 48 sigue reservada para el cierre de mes.
 
@@ -106,7 +106,7 @@ Fijadas en el encargo: el token sigue en 15 min, a JS solo se expone la hora de 
 - **D50-19 — Sin N+1.** La respuesta de una transacción no lee la relación `category`. El contrato no cambia: el campo
   sigue siendo `null`.
 - **D50-20 — Sugerencias.** Se piden solo las columnas necesarias. Un filtro en SQL solo se usa si es equivalente a
-  `normalizar_nombre` (sin acentos ni mayúsculas): agrupar por el texto crudo perdería sugerencias. Los tests no cambian.
+  `normalizar_nombre` (sin mayúsculas ni espacios de más): agrupar por el texto crudo perdería sugerencias. Los tests no cambian.
 
 ### Tests y build (T1 a T5)
 
@@ -223,22 +223,25 @@ Estados: pendiente, en curso, hecha, bloqueada. Se actualiza al terminar cada ta
 
 | Tarea | Estado | Antes | Después | Commit | Notas |
 |---|---|---|---|---|---|
-| Línea base | pendiente | – | – | – | |
-| T1 | pendiente | – | – | – | |
-| T4 | pendiente | – | – | – | |
+| Línea base | hecha | `b9b5495` | – | `c829770` | Mediana de 5 cargas; reproduce la auditoría. Las cifras están en la columna "Antes" de cada tarea |
+| T1 | hecha | suite 499 s | 152,5 s (peor 160,7; 3 corridas) | `2716a9c` | 1.103 tests. Un test en proceso aparte vigila que la app siga en 12 rondas |
+| T4 | hecha | "1.773.571.509 s" | 5,25 s | `b9eb57b` | Los 12 tiempos mayores coinciden con una medición independiente |
 | U2 | pendiente | – | – | – | |
 | U4 | pendiente | – | – | – | |
-| U5 | pendiente | – | – | – | |
+| U5 | en curso | – | – | `8f2a896` | Falta medir por HTTP real |
 | U6 | pendiente | – | – | – | |
-| U7 | pendiente | – | – | – | |
-| U10 | pendiente | – | – | – | |
+| U7 | en curso | – | – | `bbee8db` | Falta medir en navegador |
+| U10 | en curso | – | – | `9b89892` | 226 sugerencias idénticas a la versión anterior en 250 usuarios aleatorios. Falta medir |
 | T2 | pendiente | – | – | – | |
-| T5 | pendiente | – | – | – | |
-| U1 | pendiente | – | – | – | |
+| T5 | hecha | 108 tests en `lib/` | 131 | `fea5bf4` | 23 tests, escritos y pasados contra el `api.ts` anterior a U1 |
+| U1 | en curso | – | – | `3734345` | Falta medir en navegador |
 | U3 | pendiente | – | – | – | |
 | U8 | pendiente | – | – | – | |
 | T3 | pendiente | – | – | – | |
 
 ## Desviaciones
 
-Ninguna todavía.
+- **D50-20.** El texto decía que `normalizar_nombre` quita acentos. La de recurrentes los conserva (D15, Fase 37), así que
+  "Póliza" y "Poliza" siguen sin agruparse. Se mantiene el comportamiento actual y un test lo fija.
+- **D50-3.** Solo un 401 de `auth/refresh` lleva a `/login`; antes lo hacía cualquier error, incluida la falta de red.
+- **Reparto.** Los subagentes no pueden usar git fuera de este worktree: dejan los archivos y el orquestador hace el commit.
