@@ -169,6 +169,10 @@ Cuando se crea una transacción, se invalidan como mínimo:
   el desglose por categoría del dashboard, y el total de `/accounts`, dependen de datos
   agregados de transacciones)
 
+Los dos formularios de registro (`TransactionCaptureForm`, `TransactionModal`) confirman y cierran sin
+esperar la recarga (Fase 50, D50-12): leen el aviso del sobre del caché, invalidan sin `await` y muestran el
+toast.
+
 ### Editar transacción
 
 Después de editar:
