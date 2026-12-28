@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, MailCheck, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
+import { EMAIL_FLOWS_ENABLED } from '@/lib/features';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
@@ -12,6 +13,32 @@ const GENERIC_SUCCESS_MESSAGE =
   'Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.';
 
 export default function ForgotPasswordPage() {
+  return EMAIL_FLOWS_ENABLED ? <ForgotPasswordForm /> : <RecoveryDisabled />;
+}
+
+// Fase 51: el login no enlaza aquí con los correos apagados, pero la URL (y el enlace de
+// reset-password con token vencido) siguen existiendo.
+function RecoveryDisabled() {
+  return (
+    <div className="bg-surface border-border/70 shadow-background/40 w-full max-w-md rounded-3xl border p-8 shadow-2xl">
+      <h1 className="text-text text-center font-sans text-2xl font-bold tracking-tight">
+        Recuperación no disponible
+      </h1>
+      <p className="text-text-muted mt-2 mb-8 text-center text-sm">
+        El envío de correos está deshabilitado. El enlace para cambiar la contraseña se genera desde
+        el servidor.
+      </p>
+      <Link href="/login">
+        <Button type="button" variant="secondary" size="lg" className="w-full">
+          <ArrowLeft size={16} />
+          Volver a iniciar sesión
+        </Button>
+      </Link>
+    </div>
+  );
+}
+
+function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
   // Fase 12 §12.8: errores por campo (no globo nativo del navegador) + foco en el primero.
   const [fieldErrors, setFieldErrors] = useState<{ email?: string }>({});

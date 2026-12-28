@@ -9,6 +9,16 @@
 
 ---
 
+## Fase 51: login con Google y correos deshabilitados (2026-12-28)
+
+Backend y frontend, sin migración. Spec `docs/specs/fase_51_spec.md`.
+
+- **Correos:** `EMAIL_FLOWS_ENABLED`, apagada por defecto, controla la verificación de email y "¿Olvidaste tu contraseña?". Apagada, se entra sin verificar, no se manda ningún correo y el login no muestra el enlace.
+- **Contraseña olvidada:** el enlace para cambiarla se genera desde el servidor con un comando (`docs/agents/entorno-y-tests.md`).
+- **Google:** se apaga dejando vacías sus dos variables; sin ellas ya no se descarga tampoco el SDK de Google.
+
+---
+
 ## Fase 50: rendimiento (2026-12-27)
 
 Backend y frontend, sin migración ni dependencias nuevas. Spec `docs/specs/fase_50_spec.md`; cifras antes/después en `docs/PERFORMANCE.md`.

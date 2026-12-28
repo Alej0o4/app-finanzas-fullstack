@@ -27,6 +27,8 @@ El access token expira en 15 min (bajado de 60 min en Fase 7, §2.5 de `docs/spe
 
 El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api/v1/auth/password-reset/confirm` y `GET /api/v1/auth/verify-email` (Fase 7, §2.1/§2.2), consumidos por `app/(auth)/forgot-password`, `reset-password` y `verify-email` respectivamente — ver detalle de payloads en `backend/docs/API_REFERENCE.md`.
 
+**Fase 51 — flujos de correo apagados por defecto.** Con `EMAIL_FLOWS_ENABLED=false`, el login no exige verificar y `password-reset/request` y `resend-verification` responden `503`. El frontend usa `EMAIL_FLOWS_ENABLED` de `lib/features.ts` (`NEXT_PUBLIC_EMAIL_FLOWS_ENABLED`, se fija en el build; Compose alimenta ambas con la misma variable): oculta "¿Olvidaste tu contraseña?" y `/forgot-password` muestra un aviso. `/reset-password` sigue activa para los enlaces generados desde el servidor. El párrafo siguiente aplica con la variable en `true`.
+
 **Desde 2026-09-12, `POST /api/v1/auth/login` exige email verificado** (reversa la decisión original de Fase 7 de no bloquear el login): un `403` con `detail` como objeto (`{code: "EMAIL_NOT_VERIFIED", mensaje: "..."}`, no un string) distingue este caso de credenciales inválidas. `login/page.tsx` chequea `detail.code` y, si coincide, muestra un botón "Reenviar correo de verificación" que llama a `POST /api/v1/auth/resend-verification` (`{email}`, enumeration-safe, siempre 200, 5 req/min).
 
 ## Endpoints consumidos por el frontend

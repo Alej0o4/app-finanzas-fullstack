@@ -10,14 +10,21 @@ from starlette.responses import JSONResponse, Response  # 🆕 Fase 26 / Fase 31
 from app.api.users import enviar_email_verificacion, inicializar_datos_usuario_nuevo
 from app.core import auth_cookies, security  # 🆕 Fase 26: auth_cookies
 from app.core.database import get_db
-from app.core.email import render_email_html, send_email
+from app.core.email import email_flows_enabled, render_email_html, send_email
 from app.core.exceptions import BadRequestError, ForbiddenError, ServiceUnavailableError, UnauthorizedError
+from app.core.password_reset import create_password_reset_link
 from app.core.rate_limit import limiter
 from app.core.timezones import zona_o_default
 from app.models import models
 from app.schemas import schemas
 
 router = APIRouter()
+
+
+def _exigir_flujos_de_correo() -> None:
+    """Fase 51 (D51-3): un 200 prometería un correo que no va a llegar."""
+    if not email_flows_enabled():
+        raise ServiceUnavailableError("El envío de correos está deshabilitado en este entorno.")
 
 
 @router.post("/login", response_model=schemas.TokenResponse)
@@ -37,7 +44,8 @@ def login(
     if not security.verify_password(user_credentials.password, user.password_hash):
         raise ForbiddenError("Credenciales Inválidas")
 
-    if not user.email_verified:
+    # Fase 51: con los flujos de correo apagados nadie puede verificar, así que no se exige.
+    if email_flows_enabled() and not user.email_verified:
         raise ForbiddenError(
             {
                 "code": "EMAIL_NOT_VERIFIED",
@@ -273,21 +281,12 @@ def solicitar_restablecimiento_contrasena(
     Responde 200 exista o no el email registrado — no revelar qué correos están
     registrados (enumeration attack), ver docs/specs/fase_07_spec.md §2.1.
     """
+    _exigir_flujos_de_correo()
     normalized_email = body.email.lower().strip()
     user = db.query(models.User).filter(models.User.email == normalized_email).first()
 
     if user:
-        raw_token = security.generate_refresh_token()
-        db.add(
-            models.PasswordResetToken(
-                token_hash=security.hash_token(raw_token),
-                user_id=user.id,
-                expires_at=datetime.now(UTC) + timedelta(minutes=security.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
-            )
-        )
-        db.commit()
-
-        reset_link = f"{security.FRONTEND_URL}/reset-password?token={raw_token}"
+        reset_link = create_password_reset_link(db, user)
         send_email(
             to=user.email,
             subject="Recuperación de contraseña — Oikos",
@@ -396,6 +395,7 @@ def reenviar_verificacion(
 ):
     """Reenvía el email de verificación (mismo patrón anti-enumeración que password-reset:
     siempre responde 200, exista o no el correo, y no revela si ya estaba verificado)."""
+    _exigir_flujos_de_correo()
     normalized_email = body.email.lower().strip()
     user = db.query(models.User).filter(models.User.email == normalized_email).first()
 

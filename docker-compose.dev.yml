@@ -33,6 +33,7 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8001
       - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      - NEXT_PUBLIC_EMAIL_FLOWS_ENABLED=${EMAIL_FLOWS_ENABLED:-false}
     ports: !override
       - "3001:3000"
     command: pnpm dev

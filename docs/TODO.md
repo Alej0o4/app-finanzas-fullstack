@@ -70,7 +70,7 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
 
 ## 🟠 Bugs confirmados (auditoría 2026-08-22 + 2026-09-15)
 
-- [ ] **`tests/test_cdt_concurrency.py` falla con 422 en redención (2026-10-24)** — 🟠 tests — `test_dos_redenciones_simultaneas_un_200_y_un_409` y `test_redimir_y_editar_en_paralelo_no_dejan_estado_incoherente` dan `422` en vez de `200`/`409`. Preexistente: la Fase 40 no toca CDT. Sospecha: depende de la hora (corrió a las 23:55 UTC = 18:55 Bogotá, el día UTC y el local pueden diferir). Investigar la validación de la fecha de redención.
+- [x] *(resuelto 2026-10-25, `aa62aed`: el helper creaba CDT sin vencer y la guarda de redención respondía 422; no dependía de la hora)* **`tests/test_cdt_concurrency.py` falla con 422 en redención (2026-10-24)** — 🟠 tests — `test_dos_redenciones_simultaneas_un_200_y_un_409` y `test_redimir_y_editar_en_paralelo_no_dejan_estado_incoherente` dan `422` en vez de `200`/`409`. Preexistente: la Fase 40 no toca CDT. Sospecha: depende de la hora (corrió a las 23:55 UTC = 18:55 Bogotá, el día UTC y el local pueden diferir). Investigar la validación de la fecha de redención.
 
 - [x] **El flujo de caja de Analítica no dibuja los montos muy pequeños (2026-12-23)** — 🟠 UX — resuelto 2026-12-23.
   - Repro: un día con un gasto de 1.000 COP en un período cuyo eje llega a millones: la columna queda
@@ -222,8 +222,10 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
   - Test nuevo: `test_subscribe_reassigns_ownership_across_users_and_logs_it`
     (`backend/tests/test_push.py`).
 
-- [ ] **Login con Google caído en producción — Google Cloud deshabilitó el proyecto/OAuth
-  client (2026-09-19).**
+- [x] **Login con Google caído en producción — Google Cloud deshabilitó el proyecto/OAuth
+  client (2026-09-19) — cerrado: deshabilitado a propósito.** *(2026-12-28, Fase 51)*
+  - El dueño no lo necesita. Se apaga dejando vacías `GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_GOOGLE_CLIENT_ID`;
+    el código queda. Para retomarlo, ver `docs/agents/entorno-y-tests.md`. Lo de abajo es el historial.
   - Al intentar login con Google desde el celular: `Error 401: disabled_client`. Verificado
     que no es un bug de código — `POST /api/v1/auth/google` y `GoogleAuthButton.tsx` no
     cambiaron; `disabled_client` es un estado que pone Google Cloud sobre el OAuth Client ID
@@ -440,9 +442,9 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
 
 - [ ] **Deuda nueva consciente de la Fase 31 (2026-09-27).** *(H11 quedó cerrado por la Fase 34 B7: `end_date` solo-día incluye todo el día.)*
   - Resuelto en la Fase 32 (2026-10-02): el insumo de T10, marcado `[x]` abajo. Siguen abiertos
-    H11, el modal de edición propio de `/accounts/[id]` y `/categories/[id]`, y el de
+    el modal de edición propio de `/accounts/[id]` y `/categories/[id]`, y el de
     `decimal_places`.
-  - **H11** 🟢 — El filtro "hasta el día X" de `/transactions` convierte la fecha final a
+  - [x] *(2026-10-04, Fase 34 B7)* **H11** 🟢 — El filtro "hasta el día X" de `/transactions` convierte la fecha final a
     `T23:59:59` sin fracción, y Analítica manda `23:59:59.999Z`: un movimiento a las
     `23:59:59,5` UTC queda fuera del filtro. Misma familia que QA-019; candidato a flujo corto
     (límite exclusivo "< día siguiente").
@@ -478,17 +480,12 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
 - [x] **QA-041** 🟢 — Voseo visible y mayúsculas CSS en fechas. **Resuelto (2026-10-04, Fase 33 F10/F11):** 8 textos a tuteo en 3 archivos; `formatDateLabel`/`capitalizeFirst` en los 4 feeds. `?onboarding=1` se deja (Fase 15, Decisión 15.5.1).
 - [x] **QA-042** 🟢 — El email del Sidebar se veía `Qa3@Test.com`. **Resuelto (2026-10-04, Fase 33 F13):** se quitó `capitalize`.
 
-- [ ] **Deuda nueva consciente de la Fase 34 (2026-10-04).**
-  - **Pendientes del dueño antes de desplegar:** `pg_dump`/respaldo; correr
-    `scripts/fase34_reporte_x1.py --confirmo-copia` sobre una copia real y revisar el reporte (la
-    migración de datos `c7d3e9a4b1f6` corre sola en el `CMD` de Docker y mueve filas `00:00Z`→`17:00Z`,
-    algunas cruzan de mes); rebuild de la imagen de producción (`tzdata`) y reinstalar requirements en
-    venvs locales; probar a mano el borde de las 19:00 Bogotá y las notificaciones en otra zona.
+- [ ] **Deuda nueva consciente de la Fase 34 (2026-10-04).** *(desplegada y con las fechas correctas, confirmado por el dueño el 2026-12-28)*
   - 🟢 Con `/users/me` caído, la sección de zona de Ajustes queda en skeleton.
   - 🟢 Los `queryKeys` no llevan la zona como segmento: dependen de que el cambio de zona invalide
     por prefijo (`useUserPreferences`). Si aparece una query nueva que dependa de fechas, agregarla ahí.
-  - 🟢 El frontend no tiene runner de tests; la lógica de `lib/dates.ts` y `lib/dateRanges.ts` solo se
-    verificó con Playwright (Tokyo y Bogotá).
+  - 🟢 `lib/dates.ts` y `lib/dateRanges.ts` no tienen tests propios (Vitest existe desde la Fase 41); solo se
+    verificaron con Playwright (Tokyo y Bogotá).
   - 🟢 `cashflow-series` en SQLite (opt-in offline) agrupa en UTC; solo Postgres respeta la zona.
 
 - [x] **El filtro de cuentas destacadas no es el mismo en todo el dashboard (Fase 29,
@@ -583,9 +580,9 @@ Decisiones tomadas por el agente sin `/grilling`; el dueño las revisa (ver `doc
 - [x] **A2 — Mensaje de "cuota cumplida".** `next_month_contribution` + "Cuota de {mes} cumplida ✓".
 - [x] **A3 — Desglose por cada moneda en "Disponible real".**
 - [x] **A4 — `annual_expense` exige `target_date`** (`422` al crear sin fecha o al quitársela).
-- [ ] **Pendiente del dueño (A3):** contrastar con tus datos reales que USD "saldo en cuentas − apartado en
-  sobres" cuadra con el neto que muestra la tarjeta; si no cuadra, es un bug de `disponibilidad()` y se
-  abre aparte. En el stack dev cuadra (10.515 − 99 = 10.416).
+- [x] **Contrastar el neto en USD de "Disponible real" (A3)** — cerrado 2026-12-28: el dueño no tiene sobres en
+  USD, así que no hay datos reales que comparar. El cálculo por moneda está cubierto en `test_funds.py`
+  (50 − 20 = 30) y cuadró en dev (10.515 − 99 = 10.416).
 - [x] **Fase 36 (`/grilling`):** qué hace borrar un sobre con movimientos enlazados a transacciones —
   resuelto 2026-10-17 (D12): se permite, las transacciones quedan intactas como gasto normal y el diálogo
   avisa cuántos gastos y cuánto pierden la marca de planeado.
@@ -595,7 +592,8 @@ Decisiones tomadas por el agente sin `/grilling`; el dueño las revisa (ver `doc
 - [ ] **"Gasto esencial" para el fondo de emergencia (D3).** La meta en meses usa el gasto promedio
   total de los últimos 3 meses completos porque Oikos no clasifica necesidad/deseo. Cuando exista esa
   clasificación (backlog), el promedio debe excluir lo no esencial.
-- [ ] **Cuentas de crédito en el disponible real (D1, [REVISAR]).** `accounts_total` suma el saldo de
+- [x] **Cuentas de crédito en el disponible real (D1)** — cerrado 2026-12-28: el dueño no las usa; reabrir si
+  empieza a usarlas. `accounts_total` suma el saldo de
   todas las cuentas igual que `GET /accounts/summary`. Si el dueño usa cuentas `credit` con saldo de
   deuda, decidir si restan o se excluyen.
 - [ ] **Idempotencia por request en aportes y retiros (D7).** Hoy se previene en el frontend con el botón
@@ -640,7 +638,7 @@ Deuda consciente, acordada en el `/grilling` (spec `docs/specs/fase_36_spec.md`)
 
 Deuda consciente (spec `docs/specs/fase_37_spec.md`; D1–D20 sin `/grilling`, a revisar por el dueño):
 
-- [ ] **Revisar D1–D20 con el dueño.** En especial D1 (propone/confirma, sin auto-registro), D2 (sin job ni
+- [x] **Revisar D1–D20 con el dueño** — revisadas y mantenidas (ver `docs/ROADMAP.md`, Fase 37). En especial D1 (propone/confirma, sin auto-registro), D2 (sin job ni
   push de pendientes), D3 (sin quincena nativa: dos reglas mensuales) y D6 (frecuencia/inicio no editables).
 - [ ] **Notificar pendientes (D2).** Hoy solo se ven dentro de la app (tarjeta del dashboard y `/recurring`).
 - [ ] **Sobres sugeridos desde el calendario.** La visión §2.4 lo prevé; fuera de alcance de la fase. Pagar la
@@ -660,7 +658,7 @@ Deuda consciente (spec `docs/specs/fase_37_spec.md`; D1–D20 sin `/grilling`, a
 
 Deuda consciente (spec `docs/specs/fase_38_spec.md`; D1–D16 sin `/grilling`, a revisar por el dueño):
 
-- [ ] **Revisar D1–D16 con el dueño.** En especial D1 (el CDT no mueve saldos: el capital debe dejar de figurar en
+- [x] **Revisar D1–D16 con el dueño** — confirmadas el 2026-10-24 (spec de la Fase 38). En especial D1 (el CDT no mueve saldos: el capital debe dejar de figurar en
   una cuenta por ajuste manual, si no el patrimonio lo cuenta dos veces), D4 (redimir solo cambia de estado) y D3
   (aviso de vencimiento solo en la UI).
 - [x] **Bloquear la redención antes del vencimiento** — resuelto (2026-10-24): `redimir` responde `422` si la fecha es
@@ -692,7 +690,7 @@ Deuda nueva de la Fase 39 (2026-10-24):
 ## 🟡 Deuda de la Fase 44 (resumen semanal recuperable, 2026-12-22)
 
 - [x] **El resumen del lunes no llegaba si el portátil estaba apagado o suspendido a las 07:00** — resuelto
-  2026-12-22 (Fase 44): el job corre al arrancar y cada hora. Falta confirmarlo en producción.
+  2026-12-22 (Fase 44): el job corre al arrancar y cada hora. Confirmado en producción por el dueño (aviso y push, 2026-12-28).
 - [ ] **Un push fallido no se reintenta** (p. ej. sin red al arrancar): el aviso queda solo en la bandeja.
 
 ## 🟡 Ajustes de UI del uso diario (2026-12-22)

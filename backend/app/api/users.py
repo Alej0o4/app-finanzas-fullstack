@@ -9,7 +9,7 @@ from starlette.responses import Response  # 🆕 Fase 26
 from app.core import auth_cookies, security  # 🆕 Fase 26: auth_cookies
 from app.core.database import get_db
 from app.core.default_categories import BASE_REGISTRATION_CATEGORY_NAMES
-from app.core.email import render_email_html, send_email
+from app.core.email import email_flows_enabled, render_email_html, send_email
 from app.core.exceptions import BadRequestError, ForbiddenError, InternalServerError
 from app.core.rate_limit import limiter
 from app.core.security import get_current_user, get_password_hash
@@ -103,7 +103,8 @@ def crear_usuario(request: Request, usuario: schemas.UserCreate, db: Session = D
     # El registro no debe fallar ni demorarse si el envío de email tiene un problema
     # (decisión original de Fase 7 §2.2). El login sí exige email verificado desde el gate
     # agregado en auth.py `login()` — ver docs/TODO.md.
-    enviar_email_verificacion(nuevo_usuario, db)
+    if email_flows_enabled():  # Fase 51
+        enviar_email_verificacion(nuevo_usuario, db)
 
     return nuevo_usuario
 
