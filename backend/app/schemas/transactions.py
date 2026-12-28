@@ -95,19 +95,10 @@ class TransactionResponse(TransactionBase):
     # `Budget.month`/`year`: la regla va en el request, el response tolera la fila.
     currency: str = "COP"
 
+    # Fase 50 (D50-19): `models.Transaction.category` es una RELACIÓN que choca con el campo de texto
+    # de entrada. Leerla desde el ORM costaba una consulta por categoría distinta, así que el response
+    # la busca bajo un nombre que no existe y queda siempre en `null`. No cambia el OpenAPI.
+    category: str | None = Field(None, max_length=100, validation_alias="categoria_no_se_lee")
+
     class Config:
         from_attributes = True
-
-    @field_validator("category", mode="before")
-    @classmethod
-    def _categoria_relacion_orm_a_none(cls, v):
-        """`models.Transaction` ya tiene una RELACIÓN (`category` → objeto `Category`),
-        que colisiona con el campo de texto `category` de Fase 16 §16.2. Al serializar
-        desde el ORM (`from_attributes`), Pydantic leería ese objeto y fallaría la
-        validación de `str | None` — este validator solo aplica al RESPONSE (no a los
-        schemas de request): cualquier valor no-string se normaliza a None. El campo
-        `category` es de entrada (nombre a resolver en el router); en respuestas siempre
-        es None, tal como `TransactionResponse` lo declara."""
-        if v is None or isinstance(v, str):
-            return v
-        return None

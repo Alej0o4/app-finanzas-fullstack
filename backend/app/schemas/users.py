@@ -39,10 +39,8 @@ class UserResponse(UserBase):
     @classmethod
     def _compute_has_password(cls, data):
         # Solo cubre el path real hoy: los tres endpoints de users.py devuelven el objeto
-        # ORM `User` directamente (from_attributes=True), nunca un dict armado a mano —
-        # mismo path que ya usa `TransactionResponse._categoria_relacion_orm_a_none`
-        # (schemas.py) como precedente de validador "before" sobre datos crudos del ORM,
-        # aunque ahí es field_validator porque solo lee el campo que transforma;
+        # ORM `User` directamente (from_attributes=True), nunca un dict armado a mano.
+        # No basta un field_validator, que solo lee el campo que transforma:
         # acá hace falta model_validator porque lee un atributo (`password_hash`) distinto
         # del que expone (`has_password`).
         if hasattr(data, "password_hash"):
