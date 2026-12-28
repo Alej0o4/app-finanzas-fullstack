@@ -13,27 +13,63 @@ import Button from '@/components/ui/Button';
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton';
 import type { UserResponse } from '@/types/api';
 
-function LoginForm() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
+/**
+ * Los avisos son lo único que depende de la URL: `useSearchParams` obliga a un `<Suspense>` que no
+ * se prerenderiza, así que se aísla aquí para que el formulario llegue en el HTML.
+ */
+function LoginNotices() {
   const searchParams = useSearchParams();
   const registered = searchParams.get('registered');
   const resetSuccess = searchParams.get('reset');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+
+  return (
+    <>
+      {/* Mensaje de éxito post-registro */}
+      {registered === 'true' && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="bg-success/10 border-success/20 text-success mb-6 rounded-xl border p-3 text-center text-sm"
+        >
+          Cuenta creada. Revisa tu correo para verificar tu cuenta antes de iniciar sesión.
+        </div>
+      )}
+
+      {/* Mensaje de éxito post-restablecimiento de contraseña */}
+      {resetSuccess === 'true' && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="bg-success/10 border-success/20 text-success mb-6 rounded-xl border p-3 text-center text-sm"
+        >
+          Contraseña actualizada exitosamente. Ahora puedes iniciar sesión.
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function LoginPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   // Fase 12 §12.8: errores por campo (no globo nativo del navegador) + foco en el primero.
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  // Los campos no son controlados: el formulario se ve antes de hidratar, y un input controlado
+  // borraría en el siguiente render lo que se escribió o autocompletó en ese lapso. El valor se lee
+  // del DOM. Siguen sin `name` para que un envío nativo (sin JS) no lleve datos a la URL.
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   const handleResendVerification = async () => {
     setResendState('sending');
     try {
-      await api.post('auth/resend-verification', { email: username });
+      await api.post('auth/resend-verification', { email: emailRef.current?.value ?? '' });
     } finally {
       // Enumeration-safe en el backend: siempre 200. Mostramos éxito sin importar el resultado.
       setResendState('sent');
@@ -45,6 +81,9 @@ function LoginForm() {
     setError(null);
     setNeedsVerification(false);
     setResendState('idle');
+
+    const username = emailRef.current?.value ?? '';
+    const password = passwordRef.current?.value ?? '';
 
     const errors: typeof fieldErrors = {};
     if (!/^\S+@\S+\.\S+$/.test(username)) errors.email = 'Ingresa un correo válido.';
@@ -119,29 +158,9 @@ function LoginForm() {
         <p className="text-text-muted mt-1 text-center text-sm">Ingresa a tu entorno financiero</p>
       </div>
 
-      {/* Mensaje de éxito post-registro */}
-      {registered === 'true' && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="bg-success/10 border-success/20 text-success mb-6 rounded-xl border p-3 text-center text-sm"
-        >
-          Cuenta creada. Revisa tu correo para verificar tu cuenta antes de iniciar sesión.
-        </div>
-      )}
-
-      {/* Mensaje de éxito post-restablecimiento de contraseña */}
-      {resetSuccess === 'true' && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="bg-success/10 border-success/20 text-success mb-6 rounded-xl border p-3 text-center text-sm"
-        >
-          Contraseña actualizada exitosamente. Ahora puedes iniciar sesión.
-        </div>
-      )}
+      <Suspense fallback={null}>
+        <LoginNotices />
+      </Suspense>
 
       {/* Mensaje de Error */}
       {error && (
@@ -177,8 +196,6 @@ function LoginForm() {
           type="email"
           autoComplete="email"
           required
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
           error={fieldErrors.email}
           className="bg-background py-3"
           placeholder="juan@ejemplo.com"
@@ -191,8 +208,6 @@ function LoginForm() {
             type="password"
             autoComplete="current-password"
             required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
             error={fieldErrors.password}
             className="bg-background py-3"
             placeholder="••••••••"
@@ -232,13 +247,5 @@ function LoginForm() {
         </Link>
       </p>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <LoginForm />
-    </Suspense>
   );
 }
