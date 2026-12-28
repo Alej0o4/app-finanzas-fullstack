@@ -1,6 +1,7 @@
 'use client';
 
 import Select from '@/components/ui/Select';
+import { FieldSkeleton } from '@/components/ui/Skeleton';
 import { useFunds } from '@/lib/hooks/useFunds';
 import { formatCurrency } from '@/lib/utils';
 
@@ -12,6 +13,8 @@ interface PayWithFundSelectProps {
   onChange: (fundId: string) => void;
   /** Sobre ya enlazado a la transacción que se edita: se muestra aunque esté archivado. */
   linkedFundId?: number | null;
+  /** Reserva el hueco mientras cargan las cuentas o los sobres (Fase 50, D50-15). */
+  placeholder?: { accountsLoading: boolean };
 }
 
 /**
@@ -24,14 +27,16 @@ export default function PayWithFundSelect({
   value,
   onChange,
   linkedFundId = null,
+  placeholder,
 }: PayWithFundSelectProps) {
-  const { data: funds } = useFunds({ includeArchived: linkedFundId !== null });
+  const { data: funds, isLoading } = useFunds({ includeArchived: linkedFundId !== null });
 
   const options =
     funds?.filter(
       (f) => String(f.account_id) === accountId && (f.status === 'active' || f.id === linkedFundId)
     ) ?? [];
 
+  if (placeholder && (placeholder.accountsLoading || isLoading)) return <FieldSkeleton />;
   if (!accountId || options.length === 0) return null;
 
   return (

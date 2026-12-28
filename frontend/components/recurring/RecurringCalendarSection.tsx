@@ -8,12 +8,16 @@ import {
   formatMonthLabel,
   money,
 } from '@/components/recurring/recurringPresentation';
-import { useRecurringCalendar } from '@/lib/hooks/useRecurring';
+import type { useRecurringCalendar } from '@/lib/hooks/useRecurring';
 
 /** Calendario de 12 meses. Todo (ocurrencias, totales por moneda, `monthly_commitment`) lo
  *  proyecta el backend; el frontend no calcula fechas ni suma montos. */
-export default function RecurringCalendarSection() {
-  const { data: calendar, isLoading, isError, refetch } = useRecurringCalendar();
+export default function RecurringCalendarSection({
+  query,
+}: {
+  query: ReturnType<typeof useRecurringCalendar>;
+}) {
+  const { data: calendar, isLoading, isError, refetch } = query;
   const hasItems = calendar?.months.some((m) => m.items.length > 0) ?? false;
 
   return (

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 
 interface UiState {
-  isSidebarOpen: boolean;
+  /** `null` = aún sin decidir (antes del `matchMedia` del layout): el CSS la pinta plegada en
+   *  móvil y abierta en escritorio (Fase 50, D50-17). */
+  isSidebarOpen: boolean | null;
   toggleSidebar: () => void;
   closeSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
@@ -21,7 +23,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  isSidebarOpen: true,
+  isSidebarOpen: null,
   toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
   closeSidebar: () => set({ isSidebarOpen: false }),
   setSidebarOpen: (open) => set({ isSidebarOpen: open }),

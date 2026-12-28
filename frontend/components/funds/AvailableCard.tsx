@@ -70,6 +70,19 @@ function Breakdown({ figures: f, className = '' }: { figures: Figures; className
   );
 }
 
+/** Hueco con las medidas de la tarjeta con recurrentes pendientes y aviso (Fase 50, D50-14). Que
+ *  la tarjeta crezca al llegar empuja todo lo de abajo en móvil. */
+export function AvailableCardSkeleton() {
+  return (
+    <div className="border-border bg-surface h-full rounded-2xl border p-4">
+      <Skeleton className="h-4 w-28" />
+      <Skeleton className="mt-1 h-7 w-40 sm:h-8" />
+      <Skeleton className="mt-3 h-[81px] w-full" />
+      <Skeleton className="mt-3 h-[52px] w-full" />
+    </div>
+  );
+}
+
 /**
  * Tarjeta SECUNDARIA del dashboard (el flujo mensual sigue siendo la cifra principal). Muestra el
  * "Disponible real" (cuentas - sobres, Fase 35) o, si faltan recurrentes por pagar este mes,

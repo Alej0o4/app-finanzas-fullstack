@@ -37,7 +37,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // fuerza `setSidebarOpen(false)` en móvil y lo cierre al instante.
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
-    const publish = () => setMobileDrawerOpen(!mq.matches && isSidebarOpen);
+    const publish = () => setMobileDrawerOpen(!mq.matches && isSidebarOpen === true);
     publish();
     mq.addEventListener('change', publish);
     return () => mq.removeEventListener('change', publish);
@@ -63,7 +63,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <div
         className={`flex min-h-screen flex-col transition-[padding] duration-300 ease-in-out ${
-          isSidebarOpen ? 'sm:pl-64' : 'sm:pl-20'
+          isSidebarOpen === false ? 'sm:pl-20' : 'sm:pl-64'
         }`}
       >
         {/* Hamburger móvil */}

@@ -13,7 +13,12 @@ import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
-import { useRecurringRules } from '@/lib/hooks/useRecurring';
+import {
+  usePendingRecurring,
+  useRecurringCalendar,
+  useRecurringRules,
+  useRecurringSuggestions,
+} from '@/lib/hooks/useRecurring';
 import type { RecurringRule, RecurringSuggestion } from '@/types/api';
 
 /** Qué formulario está abierto: alta vacía, alta desde una sugerencia o edición de una regla. */
@@ -24,7 +29,12 @@ type FormState =
 
 export default function RecurringPage() {
   const [form, setForm] = useState<FormState | null>(null);
+  // Fase 50 (D50-16): las cuatro peticiones salen a la vez desde aquí. Las secciones reciben el
+  // resultado por props: con `staleTime: 0`, llamar al hook al montarlas volvería a pedirlo.
+  const pending = usePendingRecurring();
   const { data: rules, isLoading, isError, refetch } = useRecurringRules();
+  const calendar = useRecurringCalendar();
+  const suggestions = useRecurringSuggestions();
   const { data: accounts } = useAccounts();
   const { data: categories } = useCategories();
   const canOpenForm = Boolean(accounts?.length && categories);
@@ -51,53 +61,63 @@ export default function RecurringPage() {
         </p>
       )}
 
-      <PendingRecurringSection />
+      <PendingRecurringSection query={pending} />
 
-      <section aria-labelledby="recurring-rules-title" className="space-y-3">
-        <h2 id="recurring-rules-title" className="text-text text-lg font-bold">
-          Reglas
-        </h2>
-        {isLoading ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-40" />
-            ))}
-          </div>
-        ) : isError ? (
-          <QueryErrorState message="No se pudieron cargar tus reglas." onRetry={() => refetch()} />
-        ) : !rules || rules.length === 0 ? (
-          <EmptyState
-            icon={<Repeat size={48} className="opacity-20" />}
-            message="Aún no tienes reglas recurrentes."
-            description="Crea una para no teclear cada mes lo que siempre se repite."
-            action={
-              canOpenForm ? (
-                <Button onClick={() => setForm({ mode: 'create' })}>
-                  <Plus size={16} aria-hidden="true" />
-                  Crea tu primera regla
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {rules.map((rule) => (
-              <RecurringRuleCard
-                key={rule.id}
-                rule={rule}
-                onEdit={(r) => setForm({ mode: 'edit', rule: r })}
+      {/* Lo de abajo se monta cuando "Por confirmar" cargó o falló, para que no lo empuje.
+          `isFetched` y no `isPending`: reintentar no debe desmontarlo. */}
+      {pending.isFetched && (
+        <>
+          <section aria-labelledby="recurring-rules-title" className="space-y-3">
+            <h2 id="recurring-rules-title" className="text-text text-lg font-bold">
+              Reglas
+            </h2>
+            {isLoading ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-40" />
+                ))}
+              </div>
+            ) : isError ? (
+              <QueryErrorState
+                message="No se pudieron cargar tus reglas."
+                onRetry={() => refetch()}
               />
-            ))}
-          </ul>
-        )}
-      </section>
+            ) : !rules || rules.length === 0 ? (
+              <EmptyState
+                icon={<Repeat size={48} className="opacity-20" />}
+                message="Aún no tienes reglas recurrentes."
+                description="Crea una para no teclear cada mes lo que siempre se repite."
+                action={
+                  canOpenForm ? (
+                    <Button onClick={() => setForm({ mode: 'create' })}>
+                      <Plus size={16} aria-hidden="true" />
+                      Crea tu primera regla
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {rules.map((rule) => (
+                  <RecurringRuleCard
+                    key={rule.id}
+                    rule={rule}
+                    onEdit={(r) => setForm({ mode: 'edit', rule: r })}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <RecurringCalendarSection />
+          <RecurringCalendarSection query={calendar} />
 
-      <RecurringSuggestionsSection
-        disabled={!canOpenForm}
-        onAccept={(suggestion) => setForm({ mode: 'suggestion', suggestion })}
-      />
+          <RecurringSuggestionsSection
+            query={suggestions}
+            disabled={!canOpenForm}
+            onAccept={(suggestion) => setForm({ mode: 'suggestion', suggestion })}
+          />
+        </>
+      )}
 
       {form && accounts && categories && (
         <RecurringFormModal

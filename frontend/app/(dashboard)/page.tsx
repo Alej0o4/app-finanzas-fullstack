@@ -17,7 +17,7 @@ import { Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react
 import BudgetProgressBars from '@/components/charts/BudgetProgressBars';
 import CategoryBreakdownSection from '@/components/charts/CategoryBreakdownSection';
 import RecentTransactionsSection from '@/components/transactions/RecentTransactionsSection';
-import AvailableCard from '@/components/funds/AvailableCard';
+import AvailableCard, { AvailableCardSkeleton } from '@/components/funds/AvailableCard';
 import ReviewStrip from '@/components/ReviewStrip';
 import MonthNavigator from '@/components/MonthNavigator';
 import SectionCard from '@/components/ui/SectionCard';
@@ -303,6 +303,40 @@ function DashboardScreen() {
     </div>
   );
 
+  // Fase 50 (D50-14): el hueco del balance usa la misma tarjeta y estructura que el contenido.
+  const summarySkeleton = (
+    <SummaryCard
+      label={flowLabel}
+      size="lg"
+      elevated
+      caption={'\u00a0'}
+      secondaryStats={
+        <div className="w-full space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
+            {[incomeStatLabel, expenseStatLabel].map((label) => (
+              <div key={label} className="flex-1">
+                <p className="text-text-muted text-xs font-medium">{label}</p>
+                <Skeleton className="mt-0.5 h-6 w-28" />
+                {/* Línea "de los cuales planeado". */}
+                {label === expenseStatLabel && <Skeleton className="h-4 w-40" />}
+              </div>
+            ))}
+          </div>
+          {isCurrentMonth && user && user.monthly_income == null && (
+            <div className="border-border/40 space-y-2 border-t pt-4">
+              <p className="text-text-muted text-sm font-normal">
+                ¿Cuánto esperas ganar al mes? Es solo una referencia.
+              </p>
+              <Skeleton className="h-[42px] w-full" />
+            </div>
+          )}
+        </div>
+      }
+    >
+      <Skeleton className="h-9 w-48 sm:h-10" />
+    </SummaryCard>
+  );
+
   return (
     <div className="space-y-4 pb-10 sm:space-y-6">
       {/* Aha moment (Fase 15 §15.5, Decisión 15.5.1) — se muestra solo llegando desde la
@@ -360,9 +394,7 @@ function DashboardScreen() {
         {/* Fase 24 §24.1 (Decisión A2): bloque de error inline, mismo tono visual que
             CashflowChart.tsx:96-99 — distingue "falló la query" de "sin datos todavía". */}
         <div className="min-w-0 lg:col-span-2 [&>*]:h-full">
-          {loadingSummary ? (
-            <Skeleton className="h-44 rounded-2xl" />
-          ) : summaryError ? (
+          {summaryError ? (
             <div className="border-border text-text-muted flex h-44 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed text-sm">
               <AlertCircle size={20} />
               <p>No se pudo cargar el resumen del mes.</p>
@@ -370,8 +402,8 @@ function DashboardScreen() {
                 Reintentar
               </Button>
             </div>
-          ) : !user ? (
-            <Skeleton className="h-44 rounded-2xl" />
+          ) : !summary || !user ? (
+            summarySkeleton
           ) : (
             <SummaryCard
               label={flowLabel}
@@ -402,7 +434,7 @@ function DashboardScreen() {
             isStale={summaryIsStale}
           />
         ) : (
-          (loadingSummary || (summary && !user)) && <Skeleton className="h-44 rounded-2xl" />
+          !summaryError && <AvailableCardSkeleton />
         )}
       </div>
 
@@ -423,12 +455,13 @@ function DashboardScreen() {
           }
         >
           {isLoading ? (
-            <div className="space-y-5">
+            // Mismas medidas que las filas de `BudgetProgressBars`.
+            <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="space-y-2">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-2 w-full rounded-full" />
-                  <Skeleton className="h-3 w-40" />
+                <div key={i} className="py-1.5">
+                  <Skeleton className="h-5 w-32" />
+                  <Skeleton className="my-1.5 h-2 w-full rounded-full" />
+                  <Skeleton className="h-4 w-40" />
                 </div>
               ))}
             </div>
