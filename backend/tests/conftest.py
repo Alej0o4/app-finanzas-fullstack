@@ -45,8 +45,13 @@ from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core.database import Base, engine_kwargs_for_url, get_db
 from app.core.rate_limit import limiter
+from app.core.security import pwd_context
 from app.main import app
 from app.models import models
+
+# Fase 50 (D50-21): el 71 % de la suite era bcrypt con el coste de producción. 4 rondas es el mínimo
+# que admite; vive SOLO acá, y `test_security_cost.py` vigila que la app conserve el normal.
+pwd_context.update(bcrypt__rounds=4)
 
 STRONG_PASSWORD = "Contrasena10"  # cumple la política de §2.3: no solo dígitos/letras, no común
 
