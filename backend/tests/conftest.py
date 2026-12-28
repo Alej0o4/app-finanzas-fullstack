@@ -37,6 +37,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-solo-para-pytest-no-usar-en
 
 from urllib.parse import urlparse
 
+import freezegun
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, event, text
@@ -52,6 +53,11 @@ from app.models import models
 # Fase 50 (D50-21): el 71 % de la suite era bcrypt con el coste de producción. 4 rondas es el mínimo
 # que admite; vive SOLO acá, y `test_security_cost.py` vigila que la app conserve el normal.
 pwd_context.update(bcrypt__rounds=4)
+
+# Fase 50 (D50-22): sin esto `freeze_time` congela también el reloj con el que pytest cronometra, y
+# `--durations` muestra tests de miles de millones de segundos. Solo ese módulo: freezegun da la hora real
+# si encuentra uno ignorado en los marcos de quien llama, y todo test corre por debajo de `_pytest`.
+freezegun.configure(extend_ignore_list=["_pytest.timing"])
 
 STRONG_PASSWORD = "Contrasena10"  # cumple la política de §2.3: no solo dígitos/letras, no común
 
