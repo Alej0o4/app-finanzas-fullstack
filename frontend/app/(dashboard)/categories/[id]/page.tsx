@@ -132,7 +132,8 @@ export default function CategoryDetailPage() {
   const totalQueries = useQueries({
     queries: probeCurrencies.map((cur) => ({
       queryKey: queryKeys.dashboard.categoryBreakdown(apiMonth, cur, id as string),
-      enabled: ready && !!category,
+      // `!!user`: con la zona recordada `ready` puede llegar antes que la moneda preferida.
+      enabled: ready && !!category && !!user,
       queryFn: async (): Promise<CategoryDistributionItem[]> =>
         (
           await api.get('dashboard/category-distribution', {

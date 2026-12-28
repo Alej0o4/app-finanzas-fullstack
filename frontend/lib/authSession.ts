@@ -6,8 +6,15 @@
  * fuente de verdad sigue siendo el 401 real del backend en cada request (igual que hoy).
  */
 export function haySesionActiva(): boolean {
-  if (typeof document === 'undefined') return false;
-  return /(?:^|; )csrf_token=/.test(document.cookie);
+  return leerCookie('csrf_token') !== null;
+}
+
+// No hay librería de cookies en el proyecto; un regex sobre document.cookie alcanza. Solo ve
+// las cookies no-httpOnly. `nombre` es siempre una constante propia, no entrada externa.
+export function leerCookie(nombre: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${nombre}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 // Fase 31 F4 (Q5, QA-021): rutas del grupo `(auth)` — sin sidebar, sin sesión requerida.

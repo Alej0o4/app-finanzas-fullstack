@@ -4,10 +4,11 @@ import { Plus } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { formatDay, money } from '@/components/recurring/recurringPresentation';
-import { useRecurringSuggestions } from '@/lib/hooks/useRecurring';
+import type { useRecurringSuggestions } from '@/lib/hooks/useRecurring';
 import type { RecurringSuggestion } from '@/types/api';
 
 interface RecurringSuggestionsSectionProps {
+  query: ReturnType<typeof useRecurringSuggestions>;
   onAccept: (suggestion: RecurringSuggestion) => void;
   /** Sin cuentas o categorías cargadas el formulario no puede abrirse. */
   disabled?: boolean;
@@ -16,10 +17,11 @@ interface RecurringSuggestionsSectionProps {
 /** Cargos anuales que el backend detectó en el historial (D15). Aceptar abre el formulario
  *  prellenado (D16); los descartes no se persisten, así que no hay botón de "descartar". */
 export default function RecurringSuggestionsSection({
+  query,
   onAccept,
   disabled,
 }: RecurringSuggestionsSectionProps) {
-  const { data: suggestions, isLoading, isError, refetch } = useRecurringSuggestions();
+  const { data: suggestions, isLoading, isError, refetch } = query;
 
   // Sin sugerencias la sección no aporta nada: no se muestra (ni mientras carga).
   if (isLoading || (!isError && (!suggestions || suggestions.length === 0))) return null;

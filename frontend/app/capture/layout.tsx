@@ -6,7 +6,7 @@ import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 
 /**
  * Layout minimalista para /capture (Fase 10, Decisión 10.1.3 de
- * docs/specs/fase_10_spec.md): centrado tipo (auth)/layout.tsx, sin Sidebar,
+ * docs/specs/fase_10_spec.md): tipo (auth)/layout.tsx (centrado desde `sm`), sin Sidebar,
  * FabManager ni ConfirmDialog — la captura no debe distraer ni cargar el
  * chrome del shell autenticado.
  *
@@ -32,7 +32,10 @@ export default function CaptureLayout({ children }: { children: React.ReactNode 
           Ver dashboard
         </Link>
       </header>
-      <main className="flex w-full flex-1 items-center justify-center">{children}</main>
+      {/* Fase 50 (D50-15): arriba por debajo de `sm`, para que al crecer no se desplace. */}
+      <main className="flex w-full flex-1 items-start justify-center sm:items-center">
+        {children}
+      </main>
     </div>
   );
 }

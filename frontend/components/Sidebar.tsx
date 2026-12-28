@@ -7,6 +7,7 @@ import { useUiStore } from '@/store/useUiStore';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { forgetDevice } from '@/lib/deviceMemory';
 import {
   LayoutDashboard,
   TrendingUp,
@@ -32,6 +33,9 @@ export default function Sidebar() {
   const { isSidebarOpen, toggleSidebar, closeSidebar } = useUiStore();
   const { data: user } = useCurrentUser();
   const queryClient = useQueryClient();
+  // D50-17: sin decidir se pinta como en escritorio (abierto) y, en móvil, fuera de pantalla.
+  const expanded = isSidebarOpen !== false;
+  const openOnMobile = isSidebarOpen === true;
 
   const isMobile = useCallback(() => {
     if (typeof window === 'undefined') return false;
@@ -59,6 +63,7 @@ export default function Sidebar() {
       // Si falla la revocación, el token expirará solo
     }
     queryClient.clear();
+    forgetDevice();
     router.push('/login');
   };
 
@@ -92,7 +97,7 @@ export default function Sidebar() {
           if (isMobile()) closeSidebar();
         }}
         className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors duration-200 ${
-          isSidebarOpen ? 'space-x-3 px-4 py-3' : 'mx-auto h-12 w-12 justify-center'
+          expanded ? 'space-x-3 px-4 py-3' : 'mx-auto h-12 w-12 justify-center'
         } ${
           isActive
             ? 'bg-primary text-background shadow-primary/10 font-semibold shadow-lg active:brightness-95'
@@ -108,13 +113,13 @@ export default function Sidebar() {
           }
         />
         <span
-          className={`transition-opacity duration-200 ${isSidebarOpen ? 'opacity-100' : 'hidden opacity-0'}`}
+          className={`transition-opacity duration-200 ${expanded ? 'opacity-100' : 'hidden opacity-0'}`}
         >
           {item.name}
         </span>
 
         {/* Tooltip flotante si el sidebar está colapsado */}
-        {!isSidebarOpen && (
+        {!expanded && (
           <div className="bg-surface-elevated text-text border-border shadow-background/40 absolute left-24 z-50 origin-left scale-0 rounded-md border px-2.5 py-1.5 font-sans text-xs shadow-xl transition-[transform,opacity] duration-150 group-hover:scale-100">
             {item.name}
           </div>
@@ -128,37 +133,37 @@ export default function Sidebar() {
       {/* Backdrop móvil */}
       <div
         className={`bg-background/50 fixed inset-0 z-30 backdrop-blur-sm transition-opacity duration-300 sm:hidden ${
-          isSidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          openOnMobile ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onClick={closeSidebar}
       />
 
       <aside
         className={`bg-surface border-border/70 fixed top-0 left-0 z-40 flex h-screen flex-col justify-between border-r transition-[width] duration-300 ease-in-out ${
-          isSidebarOpen ? 'w-64' : 'w-20'
-        } ${isSidebarOpen ? 'max-sm:translate-x-0' : 'max-sm:-translate-x-full'}`}
+          expanded ? 'w-64' : 'w-20'
+        } ${openOnMobile ? 'max-sm:translate-x-0' : 'max-sm:-translate-x-full'}`}
       >
         {/* Parte Superior: Logo / Nombre */}
         <div>
           <div className="border-border/40 flex h-20 items-center justify-between border-b px-6">
             <span
-              className={`text-primary font-semibold tracking-wider transition-opacity duration-200 ${isSidebarOpen ? 'opacity-100' : 'hidden opacity-0'}`}
+              className={`text-primary font-semibold tracking-wider transition-opacity duration-200 ${expanded ? 'opacity-100' : 'hidden opacity-0'}`}
             >
               OIKOS .
             </span>
             <button
               onClick={toggleSidebar}
               className="bg-background hover:bg-surface-elevated border-border/70 text-text-muted hover:text-text cursor-pointer rounded-lg border p-1.5 transition-colors active:scale-95"
-              aria-label={isSidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
-              aria-expanded={isSidebarOpen}
+              aria-label={expanded ? 'Cerrar menú' : 'Abrir menú'}
+              aria-expanded={expanded}
             >
-              {isSidebarOpen && (
+              {expanded && (
                 <span className="sm:hidden">
                   <X size={16} />
                 </span>
               )}
               <span className="hidden sm:block">
-                {isSidebarOpen ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+                {expanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
               </span>
             </button>
           </div>
@@ -166,7 +171,7 @@ export default function Sidebar() {
           {/* Navegación Principal */}
           <nav className="mt-6 space-y-1.5 px-3">{primaryNavItems.map(renderNavItem)}</nav>
           <div
-            className={`border-border/40 mx-3 my-3 border-t ${isSidebarOpen ? '' : 'mx-4'}`}
+            className={`border-border/40 mx-3 my-3 border-t ${expanded ? '' : 'mx-4'}`}
             role="separator"
           />
           <nav className="space-y-1.5 px-3">{secondaryNavItems.map(renderNavItem)}</nav>
@@ -174,7 +179,7 @@ export default function Sidebar() {
 
         {/* Parte Inferior: Perfil / Cerrar Sesión */}
         <div className="border-border/40 border-t p-3">
-          {isSidebarOpen ? (
+          {expanded ? (
             <>
               <div className="bg-background/40 border-border/40 flex items-center justify-between gap-2 rounded-xl border p-2 px-3">
                 <div className="flex min-w-0 items-center space-x-3">

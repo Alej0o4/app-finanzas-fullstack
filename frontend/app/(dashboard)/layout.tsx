@@ -9,6 +9,7 @@ import InstallPrompt from '@/components/InstallPrompt';
 import NotificationToastWatcher from '@/components/NotificationToastWatcher';
 import PushSubscriptionSync from '@/components/PushSubscriptionSync';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
+import { useTimezoneSync } from '@/lib/hooks/useTimezoneSync';
 import { useUiStore } from '@/store/useUiStore';
 import { Menu } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { isSidebarOpen, toggleSidebar, setSidebarOpen, setMobileDrawerOpen } = useUiStore();
 
   useRequireAuth();
+  useTimezoneSync();
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
@@ -35,7 +37,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // fuerza `setSidebarOpen(false)` en móvil y lo cierre al instante.
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
-    const publish = () => setMobileDrawerOpen(!mq.matches && isSidebarOpen);
+    const publish = () => setMobileDrawerOpen(!mq.matches && isSidebarOpen === true);
     publish();
     mq.addEventListener('change', publish);
     return () => mq.removeEventListener('change', publish);
@@ -61,7 +63,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <div
         className={`flex min-h-screen flex-col transition-[padding] duration-300 ease-in-out ${
-          isSidebarOpen ? 'sm:pl-64' : 'sm:pl-20'
+          isSidebarOpen === false ? 'sm:pl-20' : 'sm:pl-64'
         }`}
       >
         {/* Hamburger móvil */}

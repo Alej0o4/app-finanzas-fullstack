@@ -1,0 +1,8 @@
+/              scripts 15 gzip KiB 419 sin comprimir KiB 1545 
+/login         scripts 13 gzip KiB 201 sin comprimir KiB 677 formulario en HTML: false
+/capture       scripts 14 gzip KiB 397 sin comprimir KiB 1471 
+/transactions  scripts 15 gzip KiB 417 sin comprimir KiB 1539 
+/budgets       scripts 15 gzip KiB 413 sin comprimir KiB 1523 
+/analytics     scripts 16 gzip KiB 525 sin comprimir KiB 1920 
+/recurring     scripts 15 gzip KiB 415 sin comprimir KiB 1532 
+/settings      scripts 15 gzip KiB 413 sin comprimir KiB 1524 

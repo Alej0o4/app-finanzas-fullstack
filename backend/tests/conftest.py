@@ -37,6 +37,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-solo-para-pytest-no-usar-en
 
 from urllib.parse import urlparse
 
+import freezegun
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, event, text
@@ -45,8 +46,18 @@ from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core.database import Base, engine_kwargs_for_url, get_db
 from app.core.rate_limit import limiter
+from app.core.security import pwd_context
 from app.main import app
 from app.models import models
+
+# Fase 50 (D50-21): el 71 % de la suite era bcrypt con el coste de producción. 4 rondas es el mínimo
+# que admite; vive SOLO acá, y `test_security_cost.py` vigila que la app conserve el normal.
+pwd_context.update(bcrypt__rounds=4)
+
+# Fase 50 (D50-22): sin esto `freeze_time` congela también el reloj con el que pytest cronometra, y
+# `--durations` muestra tests de miles de millones de segundos. Solo ese módulo: freezegun da la hora real
+# si encuentra uno ignorado en los marcos de quien llama, y todo test corre por debajo de `_pytest`.
+freezegun.configure(extend_ignore_list=["_pytest.timing"])
 
 STRONG_PASSWORD = "Contrasena10"  # cumple la política de §2.3: no solo dígitos/letras, no común
 
@@ -180,12 +191,18 @@ def postgres_ephemeral():
     # otro usuario y otra base, y la guarda de nombre de QA-001 cortaría la corrida sin
     # explicación.
     try:
-        contenedor = PostgresContainer(
-            IMAGEN_TEST,
-            username="oikos",
-            password="oikos_test",
-            dbname="oikos_test",
-        ).start()
+        # Fase 50 (D50-24): sin `fsync`, el `TRUNCATE` que limpia cada test de concurrencia pasa de ~460 a
+        # ~46 ms. Solo se pierde durabilidad ante una caída, y este contenedor es desechable.
+        contenedor = (
+            PostgresContainer(
+                IMAGEN_TEST,
+                username="oikos",
+                password="oikos_test",
+                dbname="oikos_test",
+            )
+            .with_command("postgres -c fsync=off")
+            .start()
+        )
     except (DockerException, ContainerStartException) as exc:
         # `ContainerStartException` es un `RuntimeError`, NO un `DockerException` (hallazgo 12):
         # sin las dos, "no hay Docker" y "la imagen no arrancó" darían mensajes distintos.

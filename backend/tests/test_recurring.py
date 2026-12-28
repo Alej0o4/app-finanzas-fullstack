@@ -712,6 +712,25 @@ class TestSugerencias:
         assert client.get(f"{URL}suggestions", headers=auth_headers).json() == []
         assert len(client.get(f"{URL}suggestions", headers=other_user["headers"]).json()) == 1
 
+    def test_agrupa_aunque_cambien_mayusculas_y_espacios_con_acentos(self, client, auth_headers, cuenta, cat_gasto):
+        self._gasto(client, auth_headers, cuenta, cat_gasto, "2025-03-10", "1000.00", "PÓLIZA  de Vehículo")
+        self._gasto(client, auth_headers, cuenta, cat_gasto, "2026-03-08", "1000.00", " póliza de VEHÍCULO ")
+        sug = client.get(f"{URL}suggestions", headers=auth_headers).json()
+        assert [(s["name"], s["occurrences"]) for s in sug] == [("póliza de VEHÍCULO", 2)]
+
+    def test_los_acentos_distinguen_descripciones(self, client, auth_headers, cuenta, cat_gasto):
+        """D15: la normalización de recurrentes conserva acentos (no es la de `core/text`)."""
+        self._gasto(client, auth_headers, cuenta, cat_gasto, "2025-03-10", "1000.00", "Póliza")
+        self._gasto(client, auth_headers, cuenta, cat_gasto, "2026-03-08", "1000.00", "Poliza")
+        assert client.get(f"{URL}suggestions", headers=auth_headers).json() == []
+
+    def test_una_transaccion_borrada_no_cuenta(self, client, db_session, auth_headers, cuenta, cat_gasto):
+        for dia in ("2025-03-10", "2026-03-08"):
+            self._gasto(client, auth_headers, cuenta, cat_gasto, dia, "1000.00", "Seguro")
+        ultima = db_session.query(models.Transaction).order_by(models.Transaction.date.desc()).first()
+        _borrar_en_db(db_session, models.Transaction, ultima.id)
+        assert client.get(f"{URL}suggestions", headers=auth_headers).json() == []
+
 
 class TestContratoSinCambios:
     """T10: tener reglas no cambia ninguna cifra existente. Las dos de la Fase 46 (D46-3) sí dependen

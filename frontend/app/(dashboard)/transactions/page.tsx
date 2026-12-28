@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -103,6 +103,25 @@ function TransactionsPageContent() {
   // Fase 34: se espera a conocer la zona del usuario (`timezoneReady`) para no sembrar "hoy" del
   // dispositivo, y se siembra una sola vez (`seededRef`).
   const seededRef = useRef(false);
+  // Fase 50 (D50-7): fechas que esta pantalla escribió desde un preset, y con qué zona. Si la zona
+  // resulta ser otra, se recalculan; las que no coinciden las puso el usuario o el link.
+  const presetDatesRef = useRef<{
+    preset: Parameters<typeof getPresetDates>[0];
+    start: string;
+    end: string;
+    zone: string;
+  } | null>(null);
+  const rememberPresetDates = (
+    preset: Parameters<typeof getPresetDates>[0],
+    dates: ReturnType<typeof getPresetDates>
+  ) => {
+    presetDatesRef.current = {
+      preset,
+      start: dates.startDate,
+      end: dates.endDate,
+      zone: displayTimezone,
+    };
+  };
   useEffect(() => {
     if (!timezoneReady || seededRef.current) return;
     seededRef.current = true;
@@ -112,12 +131,26 @@ function TransactionsPageContent() {
       (datePreset === 'week' || datePreset === 'month' || datePreset === 'year')
     ) {
       const nextDates = getPresetDates(datePreset, today);
+      rememberPresetDates(datePreset, nextDates);
       setFilterParams({ start: nextDates.startDate || null, end: nextDates.endDate || null });
     }
     // Seed de montaje: refleja intencionalmente el preset de la URL inicial, no los cambios
     // posteriores de filtros (que ya pasan por applyPreset/inputs y escriben start/end).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timezoneReady]);
+
+  useEffect(() => {
+    const written = presetDatesRef.current;
+    if (!written || written.zone === displayTimezone) return;
+    if (written.preset !== datePreset || written.start !== startDate || written.end !== endDate) {
+      return;
+    }
+    const nextDates = getPresetDates(written.preset, today);
+    rememberPresetDates(written.preset, nextDates);
+    setFilterParams({ start: nextDates.startDate || null, end: nextDates.endDate || null });
+    // `today` y los helpers cambian con `displayTimezone`, que es lo que dispara la corrección.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayTimezone, datePreset, startDate, endDate]);
 
   // Edit modal state
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -247,6 +280,7 @@ function TransactionsPageContent() {
       return;
     }
     const nextDates = getPresetDates(preset, today);
+    rememberPresetDates(preset, nextDates);
     setFilterParams({
       start: nextDates.startDate || null,
       end: nextDates.endDate || null,
@@ -338,11 +372,31 @@ function TransactionsPageContent() {
     },
   });
 
-  const openEditModal = (tx: Transaction) => {
+  // Fase 50 (D50-18): las filas están memorizadas, así que estos cuatro callbacks tienen que ser
+  // estables. `mutate` lo es; el objeto que devuelve `useMutation` cambia en cada render.
+  const openEditModal = useCallback((tx: Transaction) => {
     setEditingTransaction(tx);
     setEditSessionKey((prev) => prev + 1);
     setIsEditModalOpen(true);
-  };
+  }, []);
+
+  const { mutate: deleteTransaction } = deleteMutation;
+  const handleDelete = useCallback((id: number) => deleteTransaction(id), [deleteTransaction]);
+
+  const openEditTransfer = useCallback((transfer: Transfer) => {
+    setEditingTransfer(transfer);
+    setIsTransferOpen(true);
+  }, []);
+
+  const { mutate: deleteTransfer } = deleteTransferMutation;
+  const handleDeleteTransfer = useCallback(
+    (id: number) =>
+      deleteTransfer(id, {
+        onSuccess: () => toast.success('Transferencia eliminada'),
+        onError: (e) => toast.error(getApiError(e)),
+      }),
+    [deleteTransfer]
+  );
 
   const handleLoadMore = () => {
     // Si falló la página pedida, reintentar esa misma en vez de avanzar `skip`: avanzar
@@ -423,17 +477,9 @@ function TransactionsPageContent() {
           hasMore={hasMore}
           loadingMore={loadingMore}
           onEdit={openEditModal}
-          onDelete={(id) => deleteMutation.mutate(id)}
-          onEditTransfer={(t) => {
-            setEditingTransfer(t);
-            setIsTransferOpen(true);
-          }}
-          onDeleteTransfer={(id) =>
-            deleteTransferMutation.mutate(id, {
-              onSuccess: () => toast.success('Transferencia eliminada'),
-              onError: (e) => toast.error(getApiError(e)),
-            })
-          }
+          onDelete={handleDelete}
+          onEditTransfer={openEditTransfer}
+          onDeleteTransfer={handleDeleteTransfer}
           onLoadMore={handleLoadMore}
           isError={initialLoadFailed}
           onRetry={() => refetch()}

@@ -1,0 +1,10 @@
+dashboard: carga                             {"commits":18,"rend":489,"waste":299}
+dashboard: 5 s en reposo                     {"commits":0,"rend":0,"waste":0}
+abrir FAB                                    {"commits":1,"rend":8,"waste":2}
+abrir gasto rápido                           {"commits":3,"rend":191,"waste":147}
+teclear 5 dígitos                            {"commits":5,"rend":315,"waste":280}
+cerrar                                       {"commits":2,"rend":65,"waste":34}
+cambiar de mes                               {"commits":6,"rend":236,"waste":86}
+transacciones: carga                         {"commits":15,"rend":302,"waste":185}
+cargar más x5                                {"commits":15,"rend":20763,"waste":18378}
+abrir menú con 120 filas                     {"commits":2,"rend":2828,"waste":2475}

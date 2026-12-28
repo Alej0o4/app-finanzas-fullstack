@@ -173,7 +173,7 @@ def _refresh_unauthorized_response() -> JSONResponse:
     borra nada; hay que devolver el `JSONResponse(401)` ya armado, con las cookies
     borradas encima. Mismo cuerpo que antes de esta fase.
 
-    Borra las tres cookies de sesión SIEMPRE (Q5) — también cuando el token presentado
+    Borra las cookies de sesión SIEMPRE (Q5) — también cuando el token presentado
     se acaba de revocar por una rotación legítima de otra pestaña (H2): en esa carrera,
     rara, las dos pestañas pierden la sesión y hay que volver a iniciar sesión. Se
     descartó agregar una consulta y un umbral de gracia por revocación reciente —

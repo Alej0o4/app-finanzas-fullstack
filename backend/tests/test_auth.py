@@ -501,6 +501,13 @@ class TestLoginGoogle:
         )
         return client.post("/api/v1/auth/google", json={"id_token": "idtoken-falso"})
 
+    def test_google_login_sets_expiry_cookie(self, client, monkeypatch):
+        response = self._login_google(client, monkeypatch, email="google-vencimiento@example.com")
+        assert response.status_code == 200, response.text
+
+        por_nombre = {linea.split("=", 1)[0]: linea for linea in response.headers.get_list("set-cookie")}
+        _assert_cookie_de_vencimiento(por_nombre["access_expires_at"], response.json()["access_token"])
+
     def test_new_email_creates_verified_user_with_default_account(self, client, monkeypatch, db_session):
         response = self._login_google(client, monkeypatch, email="google-nueva@example.com")
         assert response.status_code == 200, response.text
@@ -662,6 +669,15 @@ class TestLoginGoogle:
         assert sixth_response.status_code == 429
 
 
+def _assert_cookie_de_vencimiento(linea: str, access_token: str) -> None:
+    """Fase 50 (D50-1): legible por JS, con el `exp` del JWT y 30 s menos de vida que él."""
+    assert linea.split(";", 1)[0] == f"access_expires_at={jwt.get_unverified_claims(access_token)['exp']}"
+    assert "HttpOnly" not in linea
+    assert "Max-Age=870" in linea
+    assert "Path=/" in linea
+    assert "SameSite=lax" in linea
+
+
 # --- Cookies de sesión (Fase 26, Decisiones B1/B2/B6/B7/B8) -------------------
 
 
@@ -713,10 +729,13 @@ class TestCookiesDeSesion:
         assert "Path=/" in csrf
         assert "Max-Age=2592000" in csrf
 
-        # El cookie-jar del propio TestClient adoptó los tres (Hallazgo 13).
+        _assert_cookie_de_vencimiento(por_nombre["access_expires_at"], response.json()["access_token"])
+
+        # El cookie-jar del propio TestClient adoptó los cuatro (Hallazgo 13).
         assert client.cookies.get("access_token") is not None
         assert client.cookies.get("refresh_token") is not None
         assert client.cookies.get("csrf_token") is not None
+        assert client.cookies.get("access_expires_at") is not None
 
     def test_refresh_rotates_cookie_without_body(self, client, register_and_login):
         register_and_login(email="cookies-refresh@example.com")
@@ -736,6 +755,26 @@ class TestCookiesDeSesion:
         assert access_despues != access_antes  # el access token se rotó
         assert client.cookies.get("refresh_token") != refresh_antes
 
+    def test_expiry_cookie_is_secure_when_cookies_are_secure(self, client, register_and_login, monkeypatch):
+        user = register_and_login(email="cookies-secure@example.com")
+        monkeypatch.setattr(security, "COOKIE_SECURE", True)
+
+        response = client.post("/api/v1/auth/refresh", json={"refresh_token": user["refresh_token"]})
+
+        lineas = response.headers.get_list("set-cookie")
+        assert len(lineas) == 4
+        assert all("Secure" in linea for linea in lineas)
+
+    def test_refresh_sets_expiry_cookie(self, client, register_and_login):
+        """Fase 50 (D50-1): cada renovación repone `access_expires_at` con el vencimiento nuevo."""
+        user = register_and_login(email="cookies-refresh-vencimiento@example.com")
+
+        response = client.post("/api/v1/auth/refresh", json={"refresh_token": user["refresh_token"]})
+        assert response.status_code == 200, response.text
+
+        por_nombre = {linea.split("=", 1)[0]: linea for linea in response.headers.get_list("set-cookie")}
+        _assert_cookie_de_vencimiento(por_nombre["access_expires_at"], response.json()["access_token"])
+
     def test_protected_route_authenticates_via_cookie_without_header(self, client, register_and_login):
         user = register_and_login(email="cookies-me@example.com")
 
@@ -744,7 +783,7 @@ class TestCookiesDeSesion:
         assert response.status_code == 200, response.text
         assert response.json()["id"] == user["id"]
 
-    def test_logout_clears_all_three_cookies(self, client, register_and_login):
+    def test_logout_clears_all_session_cookies(self, client, register_and_login):
         register_and_login(email="cookies-logout@example.com")
         assert client.cookies.get("access_token") is not None
 
@@ -756,27 +795,29 @@ class TestCookiesDeSesion:
         )
         assert response.status_code == 200, response.text
 
-        # limpiar_cookies_de_sesion manda Max-Age=0 para los tres (mismos paths que al setear).
+        # limpiar_cookies_de_sesion manda Max-Age=0 para los cuatro (mismos paths que al setear).
         assert client.cookies.get("access_token") is None
         assert client.cookies.get("refresh_token") is None
         assert client.cookies.get("csrf_token") is None
+        assert client.cookies.get("access_expires_at") is None
 
     def _assert_todas_las_cookies_borradas(self, set_cookies: list[str]) -> None:
-        """T9 — Fase 31 (Decisión B10): los tres `Set-Cookie` con `Max-Age=0`, en sus
+        """T9 — Fase 31 (Decisión B10): los cuatro `Set-Cookie` con `Max-Age=0`, en sus
         propios paths (mismo criterio que `limpiar_cookies_de_sesion`, que
-        `test_logout_clears_all_three_cookies` ya verifica para `/logout`)."""
+        `test_logout_clears_all_session_cookies` ya verifica para `/logout`)."""
         por_nombre = {linea.split("=", 1)[0]: linea for linea in set_cookies}
-        assert set(por_nombre) == {"access_token", "refresh_token", "csrf_token"}
+        assert set(por_nombre) == {"access_token", "refresh_token", "csrf_token", "access_expires_at"}
         for nombre, linea in por_nombre.items():
             assert "Max-Age=0" in linea, f"{nombre} no trae Max-Age=0: {linea!r}"
         assert "Path=/" in por_nombre["access_token"]
         assert "Path=/api/v1/auth" in por_nombre["refresh_token"]
         assert "Path=/" in por_nombre["csrf_token"]
+        assert "Path=/" in por_nombre["access_expires_at"]
 
-    def test_refresh_without_cookie_nor_body_clears_the_three_session_cookies(self, client):
+    def test_refresh_without_cookie_nor_body_clears_the_session_cookies(self, client):
         """T9 — Fase 31 (Decisión B10, H1, QA-021): sin cookie de sesión (cliente nuevo,
         sin `client.cookies`) ni body, `POST /auth/refresh` responde 401 con el mismo
-        `detail` de siempre Y borra las tres cookies de sesión — antes de este fix el
+        `detail` de siempre Y borra las cookies de sesión — antes de este fix el
         401 se lanzaba como `UnauthorizedError`, que el handler global de `DomainError`
         traduce a un `JSONResponse` nuevo que pierde cualquier `Set-Cookie` agregado al
         `response` inyectado: no se borraba nada, y una cookie `csrf_token` huérfana
@@ -787,9 +828,9 @@ class TestCookiesDeSesion:
 
         self._assert_todas_las_cookies_borradas(response.headers.get_list("set-cookie"))
 
-    def test_refresh_with_invalid_token_clears_the_three_session_cookies(self, client):
+    def test_refresh_with_invalid_token_clears_the_session_cookies(self, client):
         """T9 — Fase 31 (Decisión B10): la otra rama de 401 (token desconocido/expirado,
-        no solo "sin cookie ni body") también borra las tres cookies."""
+        no solo "sin cookie ni body") también borra las cookies."""
         response = client.post("/api/v1/auth/refresh", json={"refresh_token": "token-que-no-existe"})
         assert response.status_code == 401, response.text
         assert response.json()["detail"] == "Refresh token inválido o expirado"

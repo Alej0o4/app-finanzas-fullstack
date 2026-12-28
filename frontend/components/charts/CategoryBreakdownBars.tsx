@@ -74,12 +74,12 @@ export default function CategoryBreakdownBars({
       {isError ? (
         <QueryErrorState message="No se pudo cargar el desglose por categoría." onRetry={onRetry} />
       ) : isLoading ? (
-        <div className="space-y-5">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-4 w-20" />
+        <div className={bare ? 'space-y-3' : 'space-y-5'}>
+          {Array.from({ length: maxRows ?? 3 }).map((_, i) => (
+            <div key={i} className={getRowHref ? 'py-1.5' : undefined}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-5 w-20" />
               </div>
               <Skeleton className="h-2 w-full rounded-full" />
             </div>

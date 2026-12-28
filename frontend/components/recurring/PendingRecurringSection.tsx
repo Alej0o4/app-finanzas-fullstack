@@ -14,8 +14,8 @@ import {
 } from '@/components/recurring/recurringPresentation';
 import {
   useConfirmRecurring,
-  usePendingRecurring,
   useSkipRecurring,
+  type usePendingRecurring,
 } from '@/lib/hooks/useRecurring';
 import { useConfirmStore } from '@/store/useConfirmStore';
 import { validateAmountText } from '@/lib/validateAmount';
@@ -133,8 +133,12 @@ function PendingRow({ item }: { item: PendingOccurrence }) {
 
 /** Bloque "Por confirmar": las ocurrencias vencidas que calcula el backend. Sin pendientes no
  *  ocupa lugar (el estado vacío se comunica en una línea). */
-export default function PendingRecurringSection() {
-  const { data: pending, isLoading, isError, refetch } = usePendingRecurring();
+export default function PendingRecurringSection({
+  query,
+}: {
+  query: ReturnType<typeof usePendingRecurring>;
+}) {
+  const { data: pending, isLoading, isError, refetch } = query;
 
   return (
     <section aria-labelledby="recurring-pending-title" className="space-y-3">

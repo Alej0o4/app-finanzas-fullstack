@@ -137,6 +137,21 @@ class TestEliminarCuenta:
         me = client.get("/api/v1/users/me", headers=user["headers"])
         assert me.status_code == 401
 
+    def test_delete_me_clears_the_expiry_cookie(self, client, register_and_login):
+        """Fase 50 (D50-1): la baja borra `access_expires_at` junto con las otras cookies."""
+        user = register_and_login(email="baja-cookies@example.com")
+
+        response = client.request(
+            "DELETE",
+            "/api/v1/users/me",
+            headers={**user["headers"], "X-CSRF-Token": client.cookies.get("csrf_token", "")},
+            json={"password": user["password"]},
+        )
+        assert response.status_code == 204, response.text
+
+        borradas = {linea.split("=", 1)[0] for linea in response.headers.get_list("set-cookie") if "Max-Age=0" in linea}
+        assert borradas == {"access_token", "refresh_token", "csrf_token", "access_expires_at"}
+
     def test_delete_me_with_wrong_password_returns_403_and_keeps_the_account(self, client, register_and_login):
         user = register_and_login(email="baja-incorrecta@example.com")
 

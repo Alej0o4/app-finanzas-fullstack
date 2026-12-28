@@ -1,0 +1,8 @@
+inicio                   9.2 MB nodos 553 listeners 514
+navegación x50           13.1 MB nodos 1004 listeners 1578
+navegación x100          13.4 MB nodos 1004 listeners 1578
+navegación x150          13.6 MB nodos 1004 listeners 1578
+navegación x200          13.8 MB nodos 1004 listeners 1578
+modal x30                15.2 MB nodos 1031 listeners 1594
+modal x60                15.4 MB nodos 1031 listeners 1594
+consola [ 'Service Worker registration blocked by Playwright' ]

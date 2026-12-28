@@ -92,6 +92,16 @@ Las claves deben mantenerse consistentes entre páginas y componentes.
   invalidación de transacciones la cubre. El progreso de presupuesto de la barra del panel reutiliza
   `budgets.progress('YYYY-MM')`, solo con el período en «mes».
 
+### Zona horaria y primera tanda (Fase 50, D50-5 a D50-8)
+
+- `useTimezone` usa la zona de `currentUser` o, mientras llega, la recordada en el dispositivo
+  (`lib/deviceMemory.ts`; se borra al cerrar o perder la sesión). Ajustes muestra solo la de la cuenta.
+- `ready` ya no implica que haya usuario: lo que dependa de la moneda preferida espera además `user`.
+- Sin `?month=`, `summary` y `budgets-progress` no esperan la zona (`periodReady` de `useMonthParam`).
+- `useTimezoneSync` (layout del dashboard) es el único que corrige la caché cuando cambia la zona,
+  también desde Ajustes. **Una query nueva que dependa de fechas o de "hoy" debe añadir su raíz en
+  `lib/timezoneCorrection.ts`.**
+
 ### Keys con mes (Fase 29 §F2)
 
 El dashboard navega por mes (`?month=YYYY-MM`, Fase 29 §F5.1), así que tres factories de
@@ -168,6 +178,10 @@ Cuando se crea una transacción, se invalidan como mínimo:
 - `dashboard-category-breakdown`, `accounts-summary` (Fase 11 — la card de flujo mensual y
   el desglose por categoría del dashboard, y el total de `/accounts`, dependen de datos
   agregados de transacciones)
+
+Los dos formularios de registro (`TransactionCaptureForm`, `TransactionModal`) confirman y cierran sin
+esperar la recarga (Fase 50, D50-12): leen el aviso del sobre del caché, invalidan sin `await` y muestran el
+toast.
 
 ### Editar transacción
 

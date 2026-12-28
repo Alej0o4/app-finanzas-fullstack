@@ -83,8 +83,10 @@ Decisión importante:
   frontend ya no lee/escribe tokens en `localStorage`. El interceptor de request agrega el
   header `X-CSRF-Token` (valor del cookie `csrf_token`, legible por JS) en todo método que no
   sea `GET`/`HEAD` (patrón double-submit, Decisión B5 del backend).
-- Ante un `401`, intenta renovar la sesión con `POST /auth/refresh` sin body (el cookie
-  `refresh_token` viaja solo) y, si la renovación falla, redirige a `/login`.
+- Renueva la sesión con `POST /auth/refresh` sin body **antes** de pedir cuando hay sesión y falta el
+  cookie `access_expires_at` (Fase 50, D50-1 a D50-4); un `401` sigue renovando como red de seguridad.
+  Hay una sola renovación a la vez, también entre pestañas (`navigator.locks`). Solo un `401` de la
+  renovación redirige a `/login`: sin red o con un 5xx no se expulsa a nadie.
 
 Regla importante:
 

@@ -1,0 +1,21 @@
+{
+  auto_https disable_redirects
+}
+(app) {
+  tls internal
+  handle /api/* { 
+    reverse_proxy {args[0]}:8000 
+  }
+  handle { 
+    reverse_proxy oikos-perf-fe:3000 
+  }
+}
+https://oikos.test:8441 {
+  import app oikos-perf-be-100
+}
+https://oikos.test:8442 {
+  import app oikos-perf-be-1000
+}
+https://oikos.test:8443 {
+  import app oikos-perf-be-10000
+}

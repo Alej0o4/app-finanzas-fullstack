@@ -14,6 +14,7 @@ import Button from '@/components/ui/Button';
 import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import Skeleton, { FieldSkeleton } from '@/components/ui/Skeleton';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
 import { fundSpendNotice } from '@/lib/fundSpendNotice';
 import { useIncomeSplitStore } from '@/store/useIncomeSplitStore';
@@ -58,9 +59,13 @@ export default function TransactionCaptureForm({
   // Fase 12 §12.8: errores por campo (no globo nativo del navegador) + foco en el primero.
   const [fieldErrors, setFieldErrors] = useState<{ amount?: string; category?: string }>({});
 
-  const { data: accounts } = useAccounts();
+  const { data: accounts, isLoading: loadingAccounts } = useAccounts();
 
-  const { data: categories } = useCategories();
+  const {
+    data: categories,
+    isLoading: loadingCategories,
+    isError: categoriesError,
+  } = useCategories();
 
   const filteredCategories = useMemo(
     () => categories?.filter((c) => c.type === type && !c.is_hidden) || [],
@@ -76,22 +81,27 @@ export default function TransactionCaptureForm({
       });
       return response.data as Transaction;
     },
-    onSuccess: async (created, variables) => {
+    // Sin `await`: la confirmación no espera a que se recarguen las cifras (D50-12). Las
+    // invalidaciones van primero para que salgan aunque falle algo de lo que sigue, y estos
+    // callbacks son los de `useMutation`, que corren aunque el formulario ya se haya desmontado.
+    onSuccess: (created, variables) => {
       // Antes de invalidar: el nombre del sobre sale del caché de la lista de sobres.
       const fundNotice = fundSpendNotice(queryClient, created, variables.fund_id);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() }),
-        queryClient.invalidateQueries({ queryKey: ['analytics-cashflow'] }),
-        queryClient.invalidateQueries({ queryKey: ['analytics-categories'] }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.categoryBreakdown() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts.summary() }),
+      for (const queryKey of [
+        queryKeys.transactions.all(),
+        queryKeys.accounts.all(),
+        queryKeys.dashboard.summary(),
+        queryKeys.budgets.progress(),
+        ['analytics-cashflow'],
+        ['analytics-categories'],
+        queryKeys.dashboard.categoryBreakdown(),
+        queryKeys.accounts.summary(),
         // Fase 36: un gasto enlazado cambia el saldo y los gastos enlazados de algún sobre.
-        queryClient.invalidateQueries({ queryKey: queryKeys.funds.all() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.funds.details() }),
-      ]);
+        queryKeys.funds.all(),
+        queryKeys.funds.details(),
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
 
       toast.success(type === 'expense' ? 'Gasto registrado' : 'Ingreso registrado', {
         description: fundNotice,
@@ -194,6 +204,7 @@ export default function TransactionCaptureForm({
         placeholder="0"
       />
 
+      {loadingAccounts && <FieldSkeleton />}
       {accounts && accounts.length > 1 && (
         <Select
           label="Cuenta"
@@ -216,12 +227,21 @@ export default function TransactionCaptureForm({
       )}
 
       {type === 'expense' && (
-        <PayWithFundSelect accountId={effectiveAccountId} value={fundId} onChange={setFundId} />
+        <PayWithFundSelect
+          accountId={effectiveAccountId}
+          value={fundId}
+          onChange={setFundId}
+          placeholder={{ accountsLoading: loadingAccounts }}
+        />
       )}
 
       <fieldset ref={categoryFieldsetRef} tabIndex={-1}>
         <legend className="sr-only">Categoría</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {loadingCategories &&
+            Array.from({ length: 12 }).map((_, i) => (
+              <Skeleton key={i} className="h-[62px] sm:h-[70px]" />
+            ))}
           {filteredCategories.map((category) => (
             <label key={category.id} className="min-w-0 cursor-pointer">
               <input
@@ -241,9 +261,12 @@ export default function TransactionCaptureForm({
             </label>
           ))}
         </div>
-        {filteredCategories.length === 0 && (
+        {loadingCategories && <p className="sr-only">Cargando categorías…</p>}
+        {!loadingCategories && filteredCategories.length === 0 && (
           <p className="text-text-muted mt-2 text-sm">
-            {categories ? 'No hay categorías para este tipo.' : 'Cargando categorías…'}
+            {categoriesError && !categories
+              ? 'No se pudieron cargar las categorías.'
+              : 'No hay categorías para este tipo.'}
           </p>
         )}
         {fieldErrors.category && <p className="text-danger mt-2 text-xs">{fieldErrors.category}</p>}

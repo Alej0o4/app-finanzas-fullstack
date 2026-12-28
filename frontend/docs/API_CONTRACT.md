@@ -11,14 +11,19 @@ La regla base es simple: el frontend no recalcula saldos, progreso de presupuest
 - Base URL: `NEXT_PUBLIC_API_URL`
 - Fallback local: `http://localhost:8000`
 - Prefijo de versión: `/api/v1` — está centralizado en el `baseURL` del cliente Axios en `lib/api.ts` (`` `${NEXT_PUBLIC_API_URL}/api/v1` ``), no repetido en cada call site. Los ~45 call sites de la app llaman a rutas relativas sin prefijo (ej. `api.get('accounts/')`); las rutas documentadas abajo omiten `/api/v1` por brevedad pero es lo que efectivamente se resuelve en runtime.
-- Autenticación por **cookies httpOnly** (Fase 26, `docs/specs/fase_26_spec.md`): el backend setea tres cookies de sesión al autenticar — `access_token` (HttpOnly, 15 min), `refresh_token` (HttpOnly, 30 días, Path acotado a `/api/v1/auth`) y `csrf_token` (NO HttpOnly, legible por JS, mismo Max-Age que el refresh).
+- Autenticación por **cookies httpOnly** (Fase 26, `docs/specs/fase_26_spec.md`): el backend setea cuatro cookies de sesión al autenticar — `access_token` (HttpOnly, 15 min), `refresh_token` (HttpOnly, 30 días, Path acotado a `/api/v1/auth`) y `csrf_token` (NO HttpOnly, legible por JS, mismo Max-Age que el refresh), más `access_expires_at` (NO HttpOnly, `Path=/`, vencimiento del access token en segundos epoch, Max-Age de 15 min menos 30 s; Fase 50).
 - El frontend **ya no** lee/escribe JWT en `localStorage` (Decisión F1/F3/B9): la instancia Axios usa `withCredentials: true` y el cookie viaja solo en cada request al mismo origen.
 - El frontend **ya no** arma `Authorization: Bearer <token>` (Decisión F1): ese header queda reservado para clientes no-browser (API keys `oikos_pat_...`, que no usan cookies).
 - Mutaciones (todo método que no sea `GET`/`HEAD`): el interceptor de request de `lib/api.ts` agrega el header `X-CSRF-Token` con el valor del cookie `csrf_token` (patrón double-submit cookie, Decisión B5). Si el backend recibe una mutación con cookie de sesión pero sin ese header (o con valor distinto), responde `403` `{"detail": "Token CSRF inválido o ausente."}`.
 
-Si el backend responde `401`, el frontend intenta renovar la sesión con `POST /api/v1/auth/refresh` **sin body** — el cookie `refresh_token` (HttpOnly) viaja solo gracias a `withCredentials`, y también aplica en esta llamada puntual porque usa la instancia `api` configurada (Hallazgo 3/Decisión F1, no `axios` crudo). Si la renovación falla, redirige a `/login`.
+**Renovación de la sesión** (`POST /api/v1/auth/refresh` **sin body**; el cookie `refresh_token`, HttpOnly, viaja solo gracias a `withCredentials`, por eso usa la instancia `api` y no `axios` crudo):
 
-El access token expira en 15 min (bajado de 60 min en Fase 7, §2.5 de `docs/specs/fase_07_spec.md`) — el interceptor de refresh de `lib/api.ts` se dispara ~4 veces más seguido que antes. El código tiene protección contra refreshes concurrentes (flag `isRefreshing` + cola `failedQueue`), verificado como parte de Fase 7 y mantenido en la reescritura de Fase 26 (Decisión F1).
+- **Antes de pedir** (Fase 50, `docs/specs/fase_50_spec.md`, D50-2): con sesión (`csrf_token` presente) y sin `access_expires_at`, el interceptor de request espera una renovación antes de enviar. Decide solo por presencia de la cookie, nunca comparando con el reloj. Las rutas `auth/*` no esperan. `X-CSRF-Token` se lee después, porque la renovación rota esa cookie. Si tras renovar la cookie sigue ausente, no se repite en esa carga.
+- **Tras un `401`**: se renueva y se reintenta la petición una vez, como red de seguridad.
+- **Una sola a la vez**: las peticiones de una pestaña comparten la misma promesa y las pestañas se turnan con `navigator.locks` (D50-4); la que obtiene el turno no repite la renovación si `access_expires_at` ya cambió. Sin esa API, cada pestaña renueva por su cuenta.
+- **Fallos** (D50-3): si la renovación responde `401`, redirige a `/login` (salvo en pantallas de auth). Con error de red o `5xx` no redirige: la renovación previa deja que la petición siga su curso y, tras un `401`, la petición se rechaza.
+
+El access token expira en 15 min (bajado de 60 min en Fase 7, §2.5 de `docs/specs/fase_07_spec.md`).
 
 El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api/v1/auth/password-reset/confirm` y `GET /api/v1/auth/verify-email` (Fase 7, §2.1/§2.2), consumidos por `app/(auth)/forgot-password`, `reset-password` y `verify-email` respectivamente — ver detalle de payloads en `backend/docs/API_REFERENCE.md`.
 
@@ -29,7 +34,7 @@ El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api
 ### Autenticación
 
 - `POST /api/v1/auth/login` → autentica con `OAuth2PasswordRequestForm` (x-www-form-urlencoded:
-  `username` + `password`). La respuesta setea los tres cookies de sesión (Decisión B6). El body
+  `username` + `password`). La respuesta setea los cuatro cookies de sesión (Decisión B6). El body
   sigue devolviendo `access_token` + `refresh_token` + `token_type` por compatibilidad con
   clientes no-browser, pero el frontend **ya no los lee** (Fase 26, Decisión F3): el `Set-Cookie`
   de la respuesta deja la sesión lista.
@@ -38,7 +43,7 @@ El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api
   = zona IANA del navegador, Fase 34 §B5: solo se aplica si este login **crea** el usuario;
   ausente/inválida → `America/Bogota`, sin error). Respuesta con **la misma
   forma exacta** que `POST /auth/login`: `{ access_token, refresh_token, token_type }` + los
-  tres cookies de sesión (Decisión B6). El backend resuelve internamente si es registro nuevo
+  cuatro cookies de sesión (Decisión B6). El backend resuelve internamente si es registro nuevo
   (crea el `User` con `email_verified=True` + cuenta por defecto + categorías ocultas) o
   vinculación automática de un email ya existente con contraseña. Consumido por
   `components/auth/GoogleAuthButton.tsx`, que hace `GET /users/me` y redirige según
@@ -53,11 +58,11 @@ El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api
   frontend lo llama **sin body** (el cookie `refresh_token`, HttpOnly con Path
   `/api/v1/auth`, viaja solo — Decisión F1/Hallazgo 3); el body `{ refresh_token }`
   sigue siendo aceptado para clientes no-browser. Su `401` (token ausente/inválido/expirado)
-  **también limpia los tres cookies de sesión**, siempre (Fase 31, Decisión B10) — antes no
+  **también limpia los cuatro cookies de sesión**, siempre (Fase 31, Decisión B10) — antes no
   limpiaba nada, y una cookie `csrf_token` huérfana dejaba `/login` recargándose en bucle
   (QA-021). El interceptor de `lib/api.ts` no redirige a `/login` si la pantalla actual ya es
   de autenticación (Decisión F4).
-- `POST /api/v1/auth/logout` → revoca el refresh token y limpia los tres cookies de sesión en
+- `POST /api/v1/auth/logout` → revoca el refresh token y limpia los cuatro cookies de sesión en
   su propia respuesta (Decisión B7). Desde Fase 26 el frontend lo llama **sin body** (Decisión
   F4) — el cookie viaja solo; el body `{ refresh_token }` sigue siendo aceptado para clientes
   no-browser.

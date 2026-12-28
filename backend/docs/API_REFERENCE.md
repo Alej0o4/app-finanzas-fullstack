@@ -29,7 +29,7 @@
 
 ### Cookies de sesión (Fase 26)
 
-`POST /auth/login`, `POST /auth/google` y `POST /auth/refresh` setean tres cookies en su
+`POST /auth/login`, `POST /auth/google` y `POST /auth/refresh` setean cuatro cookies en su
 respuesta **además** del body `TokenResponse` (que no cambia, para no romper clientes
 no-browser):
 
@@ -38,8 +38,12 @@ no-browser):
 | `access_token` | sí | `/` | 15 min (TTL del JWT) |
 | `refresh_token` | sí | `/api/v1/auth` | 30 días (Path angosto, cubre `/refresh` y `/logout`, Decisión B2) |
 | `csrf_token` | **no** | `/` | 30 días |
+| `access_expires_at` | **no** | `/` | TTL del JWT menos 30 s (Fase 50) |
 
-Los tres llevan `SameSite=lax` y `Secure` según `COOKIE_SECURE` (env, default `true`; bajar a
+`access_expires_at` vale el vencimiento del access token en segundos epoch. No autentica nada:
+el frontend renueva la sesión antes de pedir cuando ya no está presente.
+
+Los cuatro llevan `SameSite=lax` y `Secure` según `COOKIE_SECURE` (env, default `true`; bajar a
 `false` solo en entornos que sirven HTTP plano a propósito, ej. `docker-compose.dev.yml`).
 
 - `get_current_user` acepta el cookie `access_token` como **fallback** cuando no viene el
@@ -50,7 +54,7 @@ Los tres llevan `SameSite=lax` y `Secure` según `COOKIE_SECURE` (env, default `
   B5). Sin cookie de sesión (cliente header-only o request sin autenticar) no se exige;
   `GET`/`HEAD`/`OPTIONS` y las rutas `/auth/login`, `/auth/google` y `/auth/refresh` están
   exentas. Rechazo: `403 {"detail": "Token CSRF inválido o ausente."}`.
-- `POST /auth/logout` y `DELETE /api/v1/users/me` limpian los tres cookies (`Max-Age=0`) en su
+- `POST /auth/logout` y `DELETE /api/v1/users/me` limpian los cuatro cookies (`Max-Age=0`) en su
   propia respuesta (Decisiones B7/B8) — el frontend ya no puede borrar cookies `httpOnly` por JS.
 
 ### `POST /api/v1/auth/login`
@@ -143,13 +147,13 @@ Salida:
 - `access_token`: nuevo JWT firmado.
 - `refresh_token`: nuevo refresh token (el anterior queda invalidado).
 
-Además rota los tres cookies de sesión (los valores nuevos reemplazan a los viejos en la
+Además rota los cuatro cookies de sesión (los valores nuevos reemplazan a los viejos en la
 misma respuesta).
 
 Errores esperados:
 
 - `401` si el refresh token es inválido o expiró (o no vino ni en body ni en cookie). **Fase
-  31 (Decisión B10, QA-021): este `401` también limpia los tres cookies de sesión** (mismo
+  31 (Decisión B10, QA-021): este `401` también limpia los cuatro cookies de sesión** (mismo
   `Max-Age=0` que `logout`), siempre — incluso cuando el token presentado se acaba de revocar
   por una rotación legítima de otra pestaña (carrera rara y aceptada: las dos pestañas
   pierden la sesión y hay que volver a iniciar sesión). Antes de esta fase el `401` no
@@ -168,7 +172,7 @@ Salida:
 
 - `{"estado": "OK", "mensaje": "Sesion cerrada exitosamente."}`
 
-La respuesta limpia los tres cookies de sesión (`Max-Age=0`).
+La respuesta limpia los cuatro cookies de sesión (`Max-Age=0`).
 
 ### `POST /api/v1/auth/password-reset/request`
 

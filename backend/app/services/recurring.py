@@ -46,6 +46,8 @@ TOPE_PROYECCION = 400  # D13: iteraciones máximas por regla en el calendario
 MESES_CALENDARIO = 12  # D13
 MESES_HISTORIAL_SUGERENCIAS = 26  # D15
 MESES_MAX_ULTIMA_OCURRENCIA = 13  # D15
+LOTE_HISTORIAL = 400
+SALTO_MINIMO_ANUAL = timedelta(days=348)  # 350 días (D15) menos el margen de la zona horaria
 ANIOS_MAX_FUTURO = 10  # guarda de desborde de `date` (no está en la spec; ver "Desvíos")
 _MSG_NO_EXISTE = "La regla recurrente no existe o no tienes permisos."
 
@@ -478,40 +480,76 @@ def calendario(db: Session, user: models.User, ahora: datetime) -> dict:
     }
 
 
+def _grupos_con_salto_anual(
+    db: Session, user_id: int, inicio: datetime, fin: datetime, ya_recurrentes: set[tuple[int, str]]
+) -> dict[tuple[int, str, str], list]:
+    """Gastos por `(cuenta, nombre normalizado, moneda)`, en orden de fecha, solo de los grupos que
+    pueden tener una pareja anual: con dos gastos seguidos a casi un año.
+
+    El historial son miles de filas y casi ningún grupo cumple, así que primero se recorren solo las
+    fechas y después se leen completos los pocos que sí. Se agrupa aquí y no en SQL porque el
+    `lower` y los espacios de Postgres no son los de Python. El filtro global de borrado lógico
+    también aplica a estas consultas de columnas."""
+    tx = models.Transaction
+    base = [
+        tx.user_id == user_id,
+        tx.type == "expense",
+        tx.description.isnot(None),
+        tx.date >= inicio,
+        tx.date < fin,
+    ]
+    claves: dict[tuple[int, str, str], tuple[int, str, str]] = {}  # las descripciones se repiten mucho
+    anterior: dict[tuple[int, str, str], datetime] = {}
+    con_salto: set[tuple[int, str, str]] = set()
+    # Por lotes: con las miles de filas vivas a la vez, el recolector de basura paraba ~15 ms.
+    fechas = (
+        db.query(tx.account_id, tx.description, tx.currency, tx.date)
+        .filter(*base)
+        .order_by(tx.date)
+        .yield_per(LOTE_HISTORIAL)
+    )
+    for cuenta_id, descripcion, moneda, fecha in fechas:
+        cruda = (cuenta_id, descripcion, moneda)
+        clave = claves.get(cruda)
+        if clave is None:
+            clave = claves[cruda] = (cuenta_id, normalizar_nombre(descripcion), moneda)
+        previa = anterior.get(clave)
+        if previa is not None and fecha - previa > SALTO_MINIMO_ANUAL:
+            con_salto.add(clave)
+        anterior[clave] = fecha
+
+    con_salto = {c for c in con_salto if c[1] and c[:2] not in ya_recurrentes}
+    if not con_salto:
+        return {}
+    crudas = [cruda for cruda, clave in claves.items() if clave in con_salto]
+    filas = (
+        db.query(tx.date, tx.account_id, tx.category_id, tx.currency, tx.amount, tx.description)
+        .filter(*base, tx.account_id.in_({c[0] for c in crudas}), tx.description.in_({c[1] for c in crudas}))
+        .order_by(tx.date, tx.id)
+    )
+    grupos: dict[tuple[int, str, str], list] = defaultdict(list)
+    for t in filas:
+        clave = claves.get((t.account_id, t.description, t.currency))
+        if clave in con_salto:
+            grupos[clave].append(t)
+    return grupos
+
+
 def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
     """Gastos de los últimos 26 meses que parecen un cargo anual y todavía no son una regla (D15)."""
     tz = get_zoneinfo(user.timezone)
     hoy = dia_local(ahora, tz)
     inicio, fin = rango_dias(sumar_meses(hoy, -MESES_HISTORIAL_SUGERENCIAS), hoy, tz)
-    transacciones = (
-        db.query(models.Transaction)
-        .filter(
-            models.Transaction.user_id == user.id,
-            models.Transaction.type == "expense",
-            models.Transaction.description.isnot(None),
-            models.Transaction.date >= inicio,
-            models.Transaction.date < fin,
-        )
-        .order_by(models.Transaction.date, models.Transaction.id)
-        .all()
-    )
-    grupos: dict[tuple[int, str, str], list[models.Transaction]] = defaultdict(list)
-    for t in transacciones:
-        nombre = normalizar_nombre(t.description)
-        if nombre:
-            grupos[(t.account_id, nombre, t.currency)].append(t)
-
     ya_recurrentes = {
         (r.account_id, normalizar_nombre(r.name))
         for r in db.query(models.RecurringRule).filter(models.RecurringRule.user_id == user.id).all()
     }
+    grupos = _grupos_con_salto_anual(db, user.id, inicio, fin, ya_recurrentes)
     limite_ultima = sumar_meses(hoy, -MESES_MAX_ULTIMA_OCURRENCIA)
     limite_proxima = sumar_meses(hoy, MESES_CALENDARIO)
 
     candidatas = []
-    for (cuenta_id, nombre, moneda), grupo in grupos.items():
-        if (cuenta_id, nombre) in ya_recurrentes:
-            continue
+    for (_, _, moneda), grupo in grupos.items():
         fechas = [dia_local(t.date, tz) for t in grupo]
         cierre = indice_ultima_pareja_anual(fechas, [t.amount for t in grupo])
         if cierre is None:

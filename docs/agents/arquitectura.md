@@ -95,10 +95,10 @@ La separación del estado es intencional, en tres partes — no mezclarlas:
 usa una ruta **relativa a eso** (p. ej. `api.get('accounts/')`, nunca `/api/...`; la Fase 7
 centralizó el prefijo de versión aquí para que un futuro `/api/v2/` solo toque este archivo).
 Usa `withCredentials: true` para que las cookies de sesión (`access_token` HttpOnly;
-`csrf_token` legible por JS) viajen en cada request; el interceptor de request agrega
-`X-CSRF-Token` en todo método que no sea `GET`/`HEAD`, y el de response redirige a `/login` ante
-un 401 con un mutex/cola para que 401 concurrentes compartan una sola llamada de refresh
-(`api.post('auth/refresh')`, sin body) en vez de disparar duplicados. Desde la Fase 26 ya no
+`csrf_token` y `access_expires_at` legibles por JS) viajen en cada request; el interceptor de
+request renueva la sesión si falta `access_expires_at` y agrega `X-CSRF-Token` en todo método que
+no sea `GET`/`HEAD`, y el de response renueva ante un 401. Todos comparten una sola llamada de
+refresh (`api.post('auth/refresh')`, sin body), y solo un 401 de esa llamada redirige a `/login`. Desde la Fase 26 ya no
 lee/escribe JWT en `localStorage` ni pone `Authorization: Bearer` (ver
 `docs/specs/fase_26_spec.md`).
 

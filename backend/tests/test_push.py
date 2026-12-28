@@ -6,16 +6,83 @@ flujo. El envío real a un navegador real queda fuera de lo que pytest puede cub
 (misma limitación que el email real de Fase 7, ver docs/TODO.md) — aquí se mockea
 `pywebpush.webpush` en `app.core.notification_dispatch` (donde vive el helper compartido
 tras la extracción de Fase 14 §14.2).
+
+Fase 50 (D50-11): el envío corre como tarea de fondo con sesión propia. `TestClient` la ejecuta
+antes de devolver la respuesta; `SessionLocal` se parchea para que vea los datos del test.
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
+import pytest
+from fastapi import BackgroundTasks
+
+from app.core import budget_alerts, notification_dispatch
 from app.models import models
 
 
 def _payload(endpoint: str, p256dh: str = "clave-p256dh-1", auth: str = "clave-auth-1") -> dict:
     return {"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}}
+
+
+class _SesionSinCierre:
+    """`db_session` vista como la sesión propia del envío: ve los datos del test y su `close()`
+    solo se cuenta, para no desmontar la fixture."""
+
+    def __init__(self, sesion):
+        self._sesion = sesion
+        self.cierres = 0
+
+    def close(self):
+        self.cierres += 1
+
+    def __getattr__(self, nombre):
+        return getattr(self._sesion, nombre)
+
+
+@pytest.fixture(autouse=True)
+def sesion_de_fondo(db_session, monkeypatch) -> _SesionSinCierre:
+    sesion = _SesionSinCierre(db_session)
+    monkeypatch.setattr("app.core.notification_dispatch.SessionLocal", lambda: sesion)
+    return sesion
+
+
+def _configurar_vapid(monkeypatch) -> None:
+    monkeypatch.setenv("VAPID_PUBLIC_KEY", "clave-publica-test")
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", "clave-privada-test")
+    monkeypatch.setenv("VAPID_SUBJECT", "mailto:dev@oikos.app")
+
+
+def _capturar_envios(monkeypatch) -> list[str]:
+    """Simula el push service y devuelve la lista (viva) de endpoints a los que se envió."""
+    envios: list[str] = []
+
+    def _fake_webpush(subscription_info, **kwargs):
+        envios.append(subscription_info["endpoint"])
+
+    monkeypatch.setattr("app.core.notification_dispatch.webpush", _fake_webpush)
+    return envios
+
+
+def _presupuestar(client, headers: dict, categoria_id: int, limite: str = "1000.00") -> None:
+    now = datetime.now(UTC)
+    response = client.post(
+        "/api/v1/budgets/",
+        json={
+            "amount_limit": limite,
+            "currency": "COP",
+            "month": now.month,
+            "year": now.year,
+            "category_id": categoria_id,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+
+
+def _gasto(cuenta: dict, categoria: dict, monto: str) -> dict:
+    return {"amount": monto, "type": "expense", "account_id": cuenta["id"], "category_id": categoria["id"]}
 
 
 def _contar_suscripciones(db_session, user_id: int | None = None) -> int:
@@ -231,3 +298,220 @@ class TestPushSendFromBudgetAlerts:
         bandeja = client.get("/api/v1/notifications/", headers=auth_headers).json()
         assert len(bandeja["items"]) == 1
         assert bandeja["items"][0]["type"] == "budget_threshold_80"
+
+
+class TestPushDespuesDeResponder:
+    """Fase 50 (D50-11): crear, editar y confirmar guardan el aviso en la petición y envían después."""
+
+    ENDPOINT = "https://push.example.com/fcm/dispositivo"
+
+    @pytest.fixture
+    def escenario(self, client, auth_headers, make_account, make_category, monkeypatch):
+        _configurar_vapid(monkeypatch)
+        envios = _capturar_envios(monkeypatch)
+        client.post("/api/v1/push/subscribe", json=_payload(self.ENDPOINT), headers=auth_headers)
+        cuenta = make_account(auth_headers, balance="100000.00")
+        categoria = make_category(auth_headers, name="Comida", type="expense")
+        _presupuestar(client, auth_headers, categoria["id"])
+        return cuenta, categoria, envios
+
+    def _avisos(self, client, headers) -> list[dict]:
+        return client.get("/api/v1/notifications/", headers=headers).json()["items"]
+
+    def test_crear_gasto_envia_y_cierra_su_sesion(self, client, auth_headers, escenario, sesion_de_fondo):
+        cuenta, categoria, envios = escenario
+
+        response = client.post("/api/v1/transactions/", json=_gasto(cuenta, categoria, "850.00"), headers=auth_headers)
+
+        assert response.status_code == 200, response.text
+        assert envios == [self.ENDPOINT]
+        assert sesion_de_fondo.cierres == 1
+
+    def test_editar_gasto_envia(self, client, auth_headers, escenario):
+        cuenta, categoria, envios = escenario
+        creada = client.post(
+            "/api/v1/transactions/", json=_gasto(cuenta, categoria, "100.00"), headers=auth_headers
+        ).json()
+        assert envios == []
+
+        response = client.put(
+            f"/api/v1/transactions/{creada['id']}", json=_gasto(cuenta, categoria, "900.00"), headers=auth_headers
+        )
+
+        assert response.status_code == 200, response.text
+        assert envios == [self.ENDPOINT]
+
+    def test_editar_y_reclasificar_envia_el_aviso_de_las_dos_categorias(
+        self, client, auth_headers, make_category, escenario
+    ):
+        cuenta, categoria, envios = escenario
+        otra = make_category(auth_headers, name="Ocio", type="expense")
+        # Los dos gastos entran antes que el presupuesto de "Ocio": ese aviso queda pendiente.
+        client.post("/api/v1/transactions/", json=_gasto(cuenta, otra, "900.00"), headers=auth_headers)
+        movida = client.post("/api/v1/transactions/", json=_gasto(cuenta, otra, "10.00"), headers=auth_headers).json()
+        _presupuestar(client, auth_headers, otra["id"])
+
+        response = client.put(
+            f"/api/v1/transactions/{movida['id']}", json=_gasto(cuenta, categoria, "900.00"), headers=auth_headers
+        )
+
+        assert response.status_code == 200, response.text
+        assert envios == [self.ENDPOINT, self.ENDPOINT]
+        assert len(self._avisos(client, auth_headers)) == 2
+
+    def test_confirmar_recurrente_envia(self, client, auth_headers, escenario):
+        cuenta, categoria, envios = escenario
+        hoy = date.today()
+        regla = client.post(
+            "/api/v1/recurring/",
+            json={
+                "type": "expense",
+                "account_id": cuenta["id"],
+                "category_id": categoria["id"],
+                "amount": "850.00",
+                "name": "Arriendo",
+                "frequency": "monthly",
+                "start_date": hoy.replace(day=1).isoformat(),
+            },
+            headers=auth_headers,
+        )
+        assert regla.status_code == 200, regla.text
+        pendiente = client.get("/api/v1/recurring/pending", headers=auth_headers).json()[0]
+
+        response = client.post(
+            f"/api/v1/recurring/{regla.json()['id']}/confirm",
+            json={"occurrence_date": pendiente["occurrence_date"], "amount": "850.00"},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 200, response.text
+        assert envios == [self.ENDPOINT]
+
+    def test_la_evaluacion_solo_agenda_el_envio(self, test_user, escenario, db_session):
+        cuenta, categoria, envios = escenario
+        tareas = BackgroundTasks()
+        db_session.add(
+            models.Transaction(
+                user_id=test_user["id"],
+                account_id=cuenta["id"],
+                category_id=categoria["id"],
+                type="expense",
+                amount=850,
+                currency="COP",
+                date=datetime.now(UTC).replace(tzinfo=None),
+            )
+        )
+        db_session.commit()
+
+        budget_alerts.evaluate_budget_thresholds_safely(
+            db_session,
+            test_user["id"],
+            categoria["id"],
+            datetime.now(UTC),
+            "test",
+            ZoneInfo("America/Bogota"),
+            tareas,
+        )
+
+        assert envios == []
+        assert db_session.query(models.Notification).count() == 1
+        assert [t.func for t in tareas.tasks][-1] is notification_dispatch.enviar_push_en_segundo_plano
+
+    def test_un_aviso_que_no_se_guardo_no_agenda_envio(self, test_user, db_session, monkeypatch):
+        tareas = BackgroundTasks()
+
+        def _commit_fallido():
+            raise RuntimeError("commit fallido (mock)")
+
+        monkeypatch.setattr(db_session, "commit", _commit_fallido)
+
+        with pytest.raises(RuntimeError):
+            notification_dispatch.crear_y_enviar_notificacion(
+                db_session,
+                user_id=test_user["id"],
+                type="budget_threshold_80",
+                title="t",
+                body="b",
+                background_tasks=tareas,
+            )
+
+        assert tareas.tasks == []
+
+    def test_un_fallo_posterior_de_la_evaluacion_no_impide_el_envio(self, client, auth_headers, escenario, monkeypatch):
+        cuenta, categoria, envios = escenario
+        original = budget_alerts._crear_notificacion
+
+        def _crear_y_fallar(*args):
+            original(*args)
+            raise RuntimeError("fallo tras guardar el aviso (mock)")
+
+        monkeypatch.setattr(budget_alerts, "_crear_notificacion", _crear_y_fallar)
+
+        response = client.post("/api/v1/transactions/", json=_gasto(cuenta, categoria, "850.00"), headers=auth_headers)
+
+        assert response.status_code == 200, response.text
+        assert envios == [self.ENDPOINT]
+
+    def test_un_error_generico_del_envio_no_rompe_nada(self, client, auth_headers, escenario, monkeypatch, db_session):
+        cuenta, categoria, _ = escenario
+
+        def _fallar(**kwargs):
+            raise ConnectionError("push service caído (mock)")
+
+        monkeypatch.setattr("app.core.notification_dispatch.webpush", _fallar)
+
+        response = client.post("/api/v1/transactions/", json=_gasto(cuenta, categoria, "850.00"), headers=auth_headers)
+
+        assert response.status_code == 200, response.text
+        assert _contar_suscripciones(db_session) == 1
+        assert len(self._avisos(client, auth_headers)) == 1
+
+    def test_la_funcion_de_fondo_no_propaga_y_cierra_la_sesion(self, escenario, sesion_de_fondo, monkeypatch, caplog):
+        def _fallar(*args):
+            raise RuntimeError("base caída (mock)")
+
+        monkeypatch.setattr(sesion_de_fondo, "get", _fallar, raising=False)
+
+        notification_dispatch.enviar_push_en_segundo_plano(1)
+
+        assert sesion_de_fondo.cierres == 1
+        assert "Error al enviar el push del aviso 1" in caplog.text
+
+    def test_un_aviso_borrado_antes_de_enviar_no_rompe(self, escenario, sesion_de_fondo):
+        _, _, envios = escenario
+
+        notification_dispatch.enviar_push_en_segundo_plano(999_999)
+
+        assert envios == []
+        assert sesion_de_fondo.cierres == 1
+
+
+@pytest.mark.concurrencia
+def test_la_sesion_de_la_peticion_no_retiene_conexion_durante_el_envio(
+    real_client,
+    real_register_and_login,
+    real_make_account,
+    real_make_category,
+    real_session_factory,
+    engine,
+    monkeypatch,
+):
+    _configurar_vapid(monkeypatch)
+    monkeypatch.setattr("app.core.notification_dispatch.SessionLocal", real_session_factory)
+    conexiones_en_uso: list[int] = []
+    monkeypatch.setattr(
+        "app.core.notification_dispatch.webpush",
+        lambda **kwargs: conexiones_en_uso.append(engine.pool.checkedout()),
+    )
+    headers = real_register_and_login()["headers"]
+    cuenta = real_make_account(headers, balance="100000.00")
+    categoria = real_make_category(headers)
+    real_client.post("/api/v1/push/subscribe", json=_payload("https://push.example.com/fcm/real"), headers=headers)
+    _presupuestar(real_client, headers, categoria["id"])
+    antes = engine.pool.checkedout()
+
+    response = real_client.post("/api/v1/transactions/", json=_gasto(cuenta, categoria, "850.00"), headers=headers)
+
+    assert response.status_code == 200, response.text
+    # Una sola conexión de más: la de la sesión propia del envío.
+    assert conexiones_en_uso == [antes + 1]

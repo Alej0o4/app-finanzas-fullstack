@@ -1,0 +1,31 @@
+INP abrir FAB                                    mediana 40 peor 48 n 5
+  proc abrir FAB                                 mediana 5 peor 6 n 5
+ms gasto rápido: formulario con categorías       mediana 169 peor 178 n 5
+INP abrir gasto rápido                           mediana 96 peor 104 n 5
+  proc abrir gasto rápido                        mediana 52 peor 55 n 5
+INP teclear monto                                mediana 32 peor 32 n 5
+  proc teclear monto                             mediana 2 peor 2 n 5
+INP elegir categoría                             mediana 56 peor 56 n 5
+  proc elegir categoría                          mediana 7 peor 9 n 5
+ms gasto rápido: Registrar → confirmación        mediana 903 peor 909 n 5
+ms   de eso, POST                                mediana 679 peor 683 n 5
+INP Registrar                                    mediana 64 peor 64 n 5
+  proc Registrar                                 mediana 11 peor 12 n 5
+ms cambiar de mes → datos                        mediana 755 peor 804 n 5
+INP cambiar mes                                  mediana 32 peor 32 n 5
+  proc cambiar mes                               mediana 6 peor 6 n 5
+ms dashboard → transacciones                     mediana 1242 peor 1262 n 5
+INP menú y navegar                               mediana 80 peor 80 n 5
+  proc menú y navegar                            mediana 34 peor 35 n 5
+INP cargar más (hasta 120 filas)                 mediana 72 peor 80 n 5
+  proc cargar más (hasta 120 filas)              mediana 9 peor 9 n 5
+INP abrir filtro con 120 filas                   mediana 72 peor 80 n 5
+  proc abrir filtro con 120 filas                mediana 3 peor 4 n 5
+ms analítica: Año → datos                        mediana 913 peor 931 n 5
+INP analítica: cambiar a Año                     mediana 24 peor 24 n 5
+  proc analítica: cambiar a Año                  mediana 5 peor 6 n 5
+INP abrir modal presupuesto                      mediana 96 peor 112 n 5
+  proc abrir modal presupuesto                   mediana 46 peor 65 n 5
+INP abrir avisos (resumen semanal)               mediana 104 peor 112 n 5
+  proc abrir avisos (resumen semanal)            mediana 28 peor 30 n 5
+errores consola []

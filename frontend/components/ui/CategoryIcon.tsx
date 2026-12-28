@@ -1,6 +1,7 @@
 'use client';
 
-import * as Icons from 'lucide-react';
+import { createElement } from 'react';
+import { categoryIcons } from '@/lib/categoryIcons';
 
 interface CategoryIconProps {
   icon?: string | null;
@@ -10,9 +11,9 @@ interface CategoryIconProps {
 }
 
 export default function CategoryIcon({ icon, size = 18, className, fallback }: CategoryIconProps) {
-  if (!icon) return fallback ?? null;
-  const LucideIcon = (Icons as Record<string, unknown>)[icon] as
-    React.ComponentType<{ size?: number; className?: string }> | undefined;
+  const LucideIcon = icon ? categoryIcons.get(icon) : undefined;
   if (!LucideIcon) return fallback ?? null;
-  return <LucideIcon size={size} className={className} />;
+  // `createElement` y no JSX: el componente viene de un mapa fijo del módulo, no se crea en cada
+  // render, pero `react-hooks/static-components` no lo distingue.
+  return createElement(LucideIcon, { size, className });
 }

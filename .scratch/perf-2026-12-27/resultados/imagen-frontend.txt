@@ -1,0 +1,12 @@
+a mediana 62.6 peor 62.6 [62.6]
+b mediana 42.1 peor 42.1 [42.1]
+a mediana 68.5 peor 68.5 [68.5]
+b mediana 41.8 peor 41.8 [41.8]
+a mediana 99.1 peor 99.1 [99.1]
+b mediana 36.7 peor 36.7 [36.7]
+a mediana 56.9 peor 56.9 [56.9]
+b mediana 43.5 peor 43.5 [43.5]
+t2a 77983897
+cambio de línea a mediana 24.5 peor 24.5 [24.5]
+t2b 77983682
+cambio de línea b mediana 25.5 peor 25.5 [25.5]
