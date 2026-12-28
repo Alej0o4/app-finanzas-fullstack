@@ -342,9 +342,11 @@ abajo siguen el orden de `docs/VISION_FINANZAS_RESPONSABLES.md` §4.
 |---|---|---|
 | ✅ Hecho | **Sobres virtuales + disponible real** (provisiones, fondo de emergencia, metas) | **Fase 35, completada 2026-10-17.** Absorbe la fila de *sinking funds* (validado por YNAB). Primitiva del enfoque de finanzas responsables: dinero comprometido pero no gastado. Aditiva, sin tocar `Transaction`. |
 | ✅ Hecho | **Gasto contra sobre** | **Fase 36, completada 2026-10-17.** `fund_id` en transacciones; `planned_expense` como desglose; sin tocar `ledger.py`. Deuda: presupuestos no distinguen lo planeado (D8), ver `docs/TODO.md`. |
-| ✅ Hecho | **Automatización de ingresos/gastos recurrentes** + calendario de cargos anuales | **Fase 37, completada 2026-10-18** (decisiones D1–D20 revisadas y mantenidas por el dueño). Propone y el dueño confirma; calendario 12 meses; sugerencias de cargos anuales. Queda: sobres sugeridos desde el calendario, pagar con sobre, push de pendientes (ver `docs/TODO.md`). El pronóstico de caja 30/60/90 días ya tiene su base. |
+| ✅ Hecho | **Automatización de ingresos/gastos recurrentes** + calendario de cargos anuales | **Fase 37, completada 2026-10-18** (decisiones D1–D20 revisadas y mantenidas por el dueño). Propone y el dueño confirma; calendario 12 meses; sugerencias de cargos anuales. Lo que quedó está en filas aparte de esta tabla. El pronóstico de caja 30/60/90 días ya tiene su base. |
 | ✅ Hecho | **CDT** (capital, tasa E.A., vencimiento, interés causado, aviso) | **Fase 38, completada 2026-10-18** (D1–D16 confirmadas por el dueño el 2026-10-24). Módulo independiente; no se mezcla con el fondo de emergencia. Desde la **Fase 39 (2026-10-24)** el CDT puede vincularse a cuentas: constituir y redimir mueven saldos vía transferencias y la ganancia entra como ingreso "Rendimientos". |
 | ✅ Hecho | **Págate primero** (reparto a sobres al registrar un ingreso) y tasa de ahorro | **Fase 47, completada 2026-12-23.** Queda abierto lo anotado en `docs/TODO.md`. |
+| Media | **Avisos de recurrentes por confirmar y de CDT por vencer** | Hoy ambos se ven solo dentro de la app. Sale de `docs/TODO.md` (Fase 37 D2 y Fase 38 D3). Exige un job o escritura perezosa; el push y la bandeja ya existen. |
+| Media | **Ciclo del sobre anual**: sugerirlo desde el calendario y renovarlo tras pagarlo | Al ver un cargo anual, proponer su sobre y la cuota mensual; una vez pagado (hoy queda `active` en 0 como "Pagado"), prepararlo para el año siguiente. Visión §2.4. |
 | Media | **Cierre de mes con puntaje de cumplimiento** | **Fase 48** (era 42). Necesita jobs mensuales por zona del usuario. |
 | Media | **Simulador "¿me lo puedo permitir?"**, **clasificación necesidad/deseo/ahorro**, **pronóstico de caja 30/60/90 días** | Backlog del enfoque de finanzas responsables; se evalúan tras sobres y recurrentes. |
 | Media | **Filtro por categoría** (dashboard/Analítica) | Separado de la Fase 29 el 2026-09-26 — el dueño quiere revisarlo más a fondo antes de decidir alcance (¿una o varias categorías? ¿qué gráficos filtra? interacción con "ocultar categoría" de la dona). `GET /transactions/` ya soporta `category_id`; `category-distribution`/`cashflow-series` todavía no. |
@@ -356,17 +358,23 @@ abajo siguen el orden de `docs/VISION_FINANZAS_RESPONSABLES.md` §4.
 | Baja | **Filtro por moneda en `/transactions`** | Sale del `/code-review` del clic en Analítica (2026-11-28): con USD o una moneda distinta a la preferida y "Todas las cuentas", los totales del gráfico son de una sola moneda pero la lista de destino mezcla monedas. El filtro por tipo llegó sin este en la Fase 46. |
 | Baja | **`◀ ▶` en los chips de `/transactions`** | Separado de la Fase 30 (Q3). Mismo patrón que Analítica (`?ref=`, título dinámico); falta decidir cómo convive con las fechas editadas a mano. |
 | Baja | **Multi-moneda ampliado** (tasas de cambio) | El modelo ya soporta agrupación por moneda; la conversión no está y no se necesita todavía. |
-| Baja | **Sincronización offline** | Las columnas `updated_at` de Fase 8 la dejan preparada. |
+| Baja | **CI y tests de componentes del frontend** | Estaban fuera de scope; el dueño los reabrió el 2026-12-28 para más adelante. Ver `docs/TODO.md`. |
+| Baja | **Recuperar el reparto de un ingreso tras "Ahora no"** | Hoy hay que aportar sobre por sobre desde `/funds` (Fase 47). |
+| Baja | **Proponer reparto con un ingreso recurrente del mes anterior** | El salario del 30 confirmado el 1 queda con fecha del mes pasado y no propone reparto (Fase 47). |
+| Baja | **Editar la frecuencia y la fecha de inicio de una regla recurrente** | Hoy exige borrarla y crearla de nuevo (Fase 37 D6). |
+| Baja | **Recordar las sugerencias de recurrentes descartadas** | No se guardan y vuelven a salir (Fase 37 D15). |
+| Baja | **Plegar por mes el calendario de recurrentes en móvil** | Hoy son 12 tarjetas apiladas. |
+| Baja | **Meta del fondo de emergencia según el gasto esencial** | Hoy usa el gasto promedio total (Fase 35 D3). Depende de la clasificación necesidad/deseo/ahorro. |
 
 ---
 
 ## Fuera de scope (no hacer)
 
+- **Interés neto (retención, GMF) y renovación de un CDT**, y **sincronización offline** *(2026-12-28)* — descartadas por el dueño al limpiar `docs/TODO.md`.
 - ~~**Tracking de inversiones con vinculación de brokers**~~ — Es un producto distinto. Diluye la propuesta de valor. Como mucho, un campo manual de "patrimonio neto" en el futuro. *(2026-10-17: la única excepción planeada es el **CDT** manual de la Fase 38; las posiciones en fondos de inversión quedan fuera por ahora.)*
 - ~~**Tarjetas de crédito avanzadas** (puntos, millas, intereses de mora, cuotas)~~ — Cada banco calcula distinto y las reglas cambian constantemente. Pesadilla operativa sin equipo dedicado.
 - ~~**Temas visuales dinámicos**~~ — El modo claro/oscuro actual es suficiente. Ya implementado.
 - ~~**Multi-idioma / i18n**~~ — Lanzamiento en español. Ya no aplica: sin plan de usuarios fuera de LATAM ni de usuarios externos en absoluto.
-- ~~**CI/CD**~~ — Sin equipo ni usuarios externos que protejan de una regresión ajena; `run-tests` manual sigue siendo suficiente. Tests de componentes de frontend (React Testing Library): también fuera; Vitest solo para funciones puras de `lib/` entró con la Fase 41.
 - ~~**Apple Sign-In**~~ — Evaluado en Fase 20 y descartado: Developer Program pago (99 USD/año) y complejidad desproporcionada para un proyecto web-only.
 - ~~**Rol admin en la API**~~ — Evaluado en Fase 21 y descartado: el proyecto no tiene ningún concepto de roles hoy (authz es siempre "¿sos el dueño del recurso?") y agregarlo solo para operaciones de mantenimiento es desproporcionado. Se usa un script de management en su lugar.
 - ~~**Rate limiting distribuido**~~ *(2026-09-19, antes "diferido")* — `slowapi` en memoria alcanza mientras el backend siga en un worker único, y con el pivote a uso personal no hay razón para escalar a múltiples réplicas. Diseño (Redis + `storage_uri`) queda documentado en `docs/specs/fase_07_spec.md` §2.6.1 por si algún día cambia el contexto, pero no es trabajo planeado.

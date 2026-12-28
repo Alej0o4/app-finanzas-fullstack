@@ -115,6 +115,8 @@ Algunos hechos operativos de esa historia siguen vigentes hoy, no son solo regis
   ```sh
   docker compose exec backend python -c "from app.core.database import SessionLocal; from app.core.password_reset import create_password_reset_link_by_email; db = SessionLocal(); print(create_password_reset_link_by_email(db, 'email@ejemplo.com')); db.close()"
   ```
+- **Compose publica los puertos 8000 y 3000 en todas las interfaces.** Aceptado: el host solo tiene Tailscale
+  (confirmado el 2026-09-16). Revisarlo si la máquina gana otra ruta de red.
 - **El rate limiting distribuido no se va a implementar** — `slowapi` es en memoria y de un solo
   worker, lo cual ya estaba bien con el plan multi-usuario y ahora lo está para siempre: el
   despliegue no va a escalar más allá de un worker/réplica para una app de un solo usuario.
