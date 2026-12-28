@@ -1,34 +1,83 @@
 import axios from 'axios';
-import { isAuthRoute } from './authSession';
+import { haySesionActiva, isAuthRoute, leerCookie } from './authSession';
 
 export const api = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1`,
   withCredentials: true, // 🆕 Fase 26 — manda/recibe los cookies httpOnly de sesión
 });
 
-// 🆕 Fase 26: lee el cookie NO-httpOnly csrf_token (Decisión B1/B5 del backend — mismo
-// nombre, contrato compartido) para el patrón double-submit. No hay librería de cookies en
-// el proyecto todavía; un regex sobre document.cookie alcanza para un solo valor.
-function leerCsrfTokenDeCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(/(?:^|; )csrf_token=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
+// Fase 50 (D50-1): su presencia indica que el access token sigue vigente. Solo se mira si
+// está, nunca su valor contra el reloj: con el teléfono adelantado se renovaría siempre.
+const COOKIE_VENCIMIENTO = 'access_expires_at';
+
+// Si tras renovar la cookie no aparece (backend anterior a ella, o el navegador no la
+// guarda), no se vuelve a renovar antes de pedir: queda el camino del 401.
+let sinCookieDeVencimiento = false;
+
+let renovacion: Promise<void> | null = null;
+
+const es401 = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 401;
+
+// 🆕 Fase 26 (Hallazgo 3): usa `api`, no `axios` crudo — si no, withCredentials no aplica y
+// el cookie refresh_token nunca viaja acá.
+async function pedirRenovacion(): Promise<void> {
+  await api.post('auth/refresh');
+  if (!leerCookie(COOKIE_VENCIMIENTO)) sinCookieDeVencimiento = true;
 }
 
-let isRefreshing = false;
-let failedQueue: Array<{ resolve: () => void; reject: (error: unknown) => void }> = [];
+// Fase 50 (D50-4): las pestañas se turnan. Si al obtener el turno el vencimiento es otro,
+// otra pestaña ya renovó; repetirlo rotaría el refresh token sin necesidad.
+async function renovarConTurno(): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return pedirRenovacion();
 
-function processQueue(error: unknown) {
-  failedQueue.forEach(({ resolve, reject }) => (error ? reject(error) : resolve()));
-  failedQueue = [];
+  const antes = leerCookie(COOKIE_VENCIMIENTO);
+  await navigator.locks.request('oikos-auth-refresh', async () => {
+    const ahora = leerCookie(COOKIE_VENCIMIENTO);
+    if (ahora && ahora !== antes) return;
+    await pedirRenovacion();
+  });
 }
 
-// 🆕 Fase 26: reemplaza al interceptor de Authorization — ya no arma el header del JWT
-// (el cookie viaja solo), solo agrega X-CSRF-Token en mutaciones.
-api.interceptors.request.use((config) => {
+/** Una sola renovación a la vez: quien llegue mientras corre espera la misma promesa. */
+function renovarSesion(): Promise<void> {
+  renovacion ??= renovarConTurno()
+    .catch((error) => {
+      // Solo un 401 significa que no hay sesión: sin red o con un 5xx no se expulsa a nadie.
+      // 🆕 Fase 31 F4 (Q5, QA-021): en una pantalla de auth tampoco se redirige — una cookie
+      // csrf_token huérfana recargaría /login en bucle.
+      if (es401(error) && typeof window !== 'undefined' && !isAuthRoute(window.location.pathname)) {
+        window.location.href = '/login';
+      }
+      throw error;
+    })
+    .finally(() => {
+      renovacion = null;
+    });
+  return renovacion;
+}
+
+api.interceptors.request.use(async (config) => {
+  // Fase 50 (D50-2): con sesión y sin access token se renueva antes de pedir. Las rutas
+  // `auth/*` no esperan (entre ellas, la propia renovación).
+  if (
+    !sinCookieDeVencimiento &&
+    !config.url?.startsWith('auth/') &&
+    haySesionActiva() &&
+    !leerCookie(COOKIE_VENCIMIENTO)
+  ) {
+    try {
+      await renovarSesion();
+    } catch (error) {
+      // Sin red o con 5xx la petición sigue su curso (D50-3).
+      if (es401(error)) throw error;
+    }
+  }
+
+  // 🆕 Fase 26: el JWT viaja solo en su cookie; aquí solo va X-CSRF-Token en mutaciones. Se
+  // lee DESPUÉS de renovar, porque la renovación rota esa cookie.
   const metodo = (config.method || 'get').toUpperCase();
   if (metodo !== 'GET' && metodo !== 'HEAD') {
-    const csrfToken = leerCsrfTokenDeCookie();
+    const csrfToken = leerCookie('csrf_token');
     if (csrfToken) config.headers['X-CSRF-Token'] = csrfToken;
   }
   return config;
@@ -39,47 +88,18 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // La propia llamada de refresh pasa por este mismo interceptor (usa `api`, no `axios`
-    // crudo — Hallazgo 3/Decisión F1). Si el refresh token ya expiró, el backend le
-    // responde 401 a ESTA request: sin este guard, entraría de nuevo al bloque de abajo,
-    // se encolaría en failedQueue esperando a que `processQueue` la resuelva — pero
-    // `processQueue` solo corre después de que el `await api.post('auth/refresh')` de más
-    // abajo se resuelva, que es justo lo que está esperando. Deadlock: ninguna de las dos
-    // promesas se resuelve nunca y el usuario queda con la UI colgada en vez de ir a
-    // /login. Se corta acá para que rechace normal y el catch de abajo la maneje.
+    // La propia llamada de refresh pasa por este mismo interceptor (usa `api`). Si su 401
+    // entrara al bloque de abajo, esperaría la renovación en curso, que es ella misma:
+    // deadlock y UI colgada en vez de ir a /login.
     if (originalRequest.url === 'auth/refresh') {
       return Promise.reject(error);
     }
 
+    // Red de seguridad: un 401 pese a la renovación previa.
     if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise<void>((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then(() => api(originalRequest));
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        // 🆕 Fase 26 (Hallazgo 3): usa `api`, no `axios` crudo — si no, withCredentials
-        // no aplica y el cookie refresh_token nunca viaja acá.
-        await api.post('auth/refresh');
-        processQueue(null);
-        return api(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError);
-        // 🆕 Fase 31 F4 (Q5, QA-021): una cookie csrf_token huérfana en /login dispara un
-        // 401 de refresh en cuanto la app monta; sin este guard, la redirección de abajo
-        // recarga la misma pantalla de auth en bucle. En una pantalla de auth ya no hay
-        // nada que proteger, así que no hace falta redirigir.
-        if (typeof window !== 'undefined' && !isAuthRoute(window.location.pathname)) {
-          window.location.href = '/login';
-        }
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
+      await renovarSesion();
+      return api(originalRequest);
     }
 
     return Promise.reject(error);
