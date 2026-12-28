@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQueryParamState } from '@/hooks/useQueryParamState';
 import {
   compareMonth,
@@ -49,6 +50,9 @@ export interface MonthParamState {
   displayTimezone: string;
   /** `false` hasta que se conoce la zona del usuario (Fase 34 F1). */
   ready: boolean;
+  /** Fase 50 (D50-5): se puede pedir con `periodParams`. Sin `?month=` no hace falta la zona (el
+   *  backend resuelve el mes en curso); con él sí, para validarlo. */
+  periodReady: boolean;
   onPrev: () => void;
   onNext: () => void;
   /** Vuelve al mes en curso (borra `?month=`). */
@@ -66,6 +70,7 @@ export interface MonthParamState {
 export function useMonthParam(): MonthParamState {
   const { displayTimezone, ready } = useTimezone();
   const today = todayInZone(displayTimezone);
+  const periodReady = !useSearchParams().has('month') || ready;
   const { year: currentYear, month: currentMonth } = monthOfDay(today);
 
   const [monthParam, setMonthParam] = useQueryParamState('month', '', (raw) =>
@@ -101,6 +106,7 @@ export function useMonthParam(): MonthParamState {
     today,
     displayTimezone,
     ready,
+    periodReady,
     onPrev: () => setMonthParam(formatMonthParam(shiftMonth(selectedMonth, -1))),
     onNext,
     onReset: () => setMonthParam(''),

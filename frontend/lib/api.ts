@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { haySesionActiva, isAuthRoute, leerCookie } from './authSession';
+import { forgetDevice } from './deviceMemory';
 
 export const api = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1`,
@@ -46,6 +47,7 @@ function renovarSesion(): Promise<void> {
       // 🆕 Fase 31 F4 (Q5, QA-021): en una pantalla de auth tampoco se redirige — una cookie
       // csrf_token huérfana recargaría /login en bucle.
       if (es401(error) && typeof window !== 'undefined' && !isAuthRoute(window.location.pathname)) {
+        forgetDevice();
         window.location.href = '/login';
       }
       throw error;

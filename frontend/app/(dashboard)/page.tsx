@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { formatCurrency, getApiError } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { useFunds } from '@/lib/hooks/useFunds';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useSetMonthlyIncome } from '@/lib/hooks/useSetMonthlyIncome';
 import { useAppConfig } from '@/providers/AppConfigProvider';
@@ -64,8 +65,8 @@ function DashboardScreen() {
 
   // Fase 29 §F5.1 (Q6) / Fase 40 D10: el mes visible vive en `?month=YYYY-MM` y lo gestiona el
   // hook compartido (zona del usuario, `apiMonth`/`periodParams` con la regla H10, rango y
-  // rótulos). Hasta que `/users/me` carga (`ready`) las queries que dependen del mes no se
-  // disparan.
+  // rótulos). Las queries que mandan un rango esperan la zona (`ready`); las que mandan
+  // `periodParams` solo la esperan si la URL trae `?month=` (`periodReady`, Fase 50).
   const monthState = useMonthParam();
   const {
     year,
@@ -77,7 +78,12 @@ function DashboardScreen() {
     monthNameLower,
     displayTimezone,
     ready,
+    periodReady,
   } = monthState;
+
+  // Fase 50 (D50-5): la tarjeta de disponible usa la lista, pero se pinta después de `summary`;
+  // pedirla desde aquí la saca en la primera tanda.
+  useFunds();
 
   // Fase 30 F6 (Q5/Q9): detecta si ya se montó en el cliente para evitar hydration mismatch
   // en el saludo dinámico. SSR renderiza 'Hola'; cliente tras montaje muestra el saludo por hora.
@@ -100,7 +106,7 @@ function DashboardScreen() {
     refetch: refetchSummary,
   } = useQuery<DashboardSummary>({
     queryKey: queryKeys.dashboard.summary(apiMonth),
-    enabled: ready,
+    enabled: periodReady,
     queryFn: async () => (await api.get('dashboard/summary', { params: periodParams })).data,
     // Fase 29 §F5.1 (User Story 9): `◀ ▶` no devuelven la página a sus skeletons, muestran el
     // mes anterior mientras llega el nuevo.
@@ -114,7 +120,7 @@ function DashboardScreen() {
     refetch: refetchBudgets,
   } = useQuery<BudgetProgress[]>({
     queryKey: queryKeys.budgets.progress(apiMonth),
-    enabled: ready,
+    enabled: periodReady,
     queryFn: async () =>
       (await api.get('dashboard/budgets-progress', { params: periodParams })).data,
     placeholderData: keepPreviousData,
@@ -135,7 +141,9 @@ function DashboardScreen() {
   // salir del dashboard (el flujo guiado completo llega con el onboarding de Fase 15).
   const setMonthlyIncomeMutation = useSetMonthlyIncome();
 
-  const isLoading = loadingSummary || loadingBudgets || !ready;
+  // Fase 50 (D50-8): `summary` puede llegar antes que `users/me`; sin usuario no se conoce la
+  // moneda, así que todo lo que la muestra sigue en hueco.
+  const isLoading = loadingSummary || loadingBudgets || !ready || !user;
 
   // Balance del mes calculado POR EL BACKEND (summary.monthly_flow_balance). Nunca se resta
   // en el cliente.
@@ -162,7 +170,7 @@ function DashboardScreen() {
   // y solo mientras el usuario no fijó su ingreso esperado. `!summaryIsStale` evita que el
   // placeholder de `keepPreviousData` lo haga parpadear al navegar hacia un mes pasado.
   const showInlineIncomeForm =
-    isCurrentMonth && !!summary && !summaryIsStale && user?.monthly_income == null;
+    isCurrentMonth && !!summary && !summaryIsStale && !!user && user.monthly_income == null;
 
   // Fase 15 §15.5, Decisión 15.0.1 (revisada): originalmente `total === 1`, pero eso se
   // rompió al agregar la transacción semilla del ingreso declarado (§15.3.3) — con ella, la
@@ -303,12 +311,12 @@ function DashboardScreen() {
           Los montos Decimal llegan como string (Decisión 15.6), de ahí los Number(...).
           Fase 29 §F5.3 (User Story 15): el banner habla del ingreso declarado y del gasto
           acumulado del mes, así que solo tiene sentido en el mes en curso. */}
-      {cameFromOnboardingCapture && isCurrentMonth && (
+      {cameFromOnboardingCapture && isCurrentMonth && user && (
         <div
           role="status"
           className="bg-primary/10 border-primary/20 text-text rounded-2xl border p-4 text-sm"
         >
-          {user?.monthly_income != null ? (
+          {user.monthly_income != null ? (
             <>
               Has gastado {formatCurrency(Number(preferredExpense), preferredCurrency)} de tus{' '}
               {formatCurrency(Number(user.monthly_income), preferredCurrency)} de ingreso mensual.
@@ -362,6 +370,8 @@ function DashboardScreen() {
                 Reintentar
               </Button>
             </div>
+          ) : !user ? (
+            <Skeleton className="h-44 rounded-2xl" />
           ) : (
             <SummaryCard
               label={flowLabel}
@@ -384,7 +394,7 @@ function DashboardScreen() {
         </div>
 
         {/* Fase 35 F5: "Disponible real" es secundaria; el flujo sigue siendo la cifra principal. */}
-        {summary ? (
+        {summary && user ? (
           <AvailableCard
             summary={summary}
             preferredCurrency={preferredCurrency}
@@ -392,7 +402,7 @@ function DashboardScreen() {
             isStale={summaryIsStale}
           />
         ) : (
-          loadingSummary && <Skeleton className="h-44 rounded-2xl" />
+          (loadingSummary || (summary && !user)) && <Skeleton className="h-44 rounded-2xl" />
         )}
       </div>
 
@@ -450,7 +460,7 @@ function DashboardScreen() {
           monthKey={apiMonth}
           range={monthRange}
           detailMonth={{ year, month }}
-          enabled={ready}
+          enabled={ready && !!user}
           currencyOptions={currencyOptions}
           preferredCurrency={preferredCurrency}
           emptyMessage={

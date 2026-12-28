@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { haySesionActiva } from '@/lib/authSession';
+import { forgetDevice } from '@/lib/deviceMemory';
 
 /**
  * Guard de autenticación compartido por los layouts de rutas autenticadas
@@ -12,6 +13,8 @@ import { haySesionActiva } from '@/lib/authSession';
 export function useRequireAuth() {
   const router = useRouter();
   useEffect(() => {
-    if (!haySesionActiva()) router.replace('/login');
+    if (haySesionActiva()) return;
+    forgetDevice();
+    router.replace('/login');
   }, [router]);
 }

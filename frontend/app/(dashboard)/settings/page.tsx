@@ -19,8 +19,8 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useSetMonthlyIncome } from '@/lib/hooks/useSetMonthlyIncome';
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '@/lib/hooks/useApiKeys';
 import { useAccounts } from '@/lib/hooks/useAccounts';
-import { useTimezone } from '@/lib/hooks/useTimezone';
-import { deviceTimezone } from '@/lib/dates';
+import { forgetDevice } from '@/lib/deviceMemory';
+import { deviceTimezone, safeTimezone } from '@/lib/dates';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { api } from '@/lib/api';
 import { getApiError } from '@/lib/utils';
@@ -69,7 +69,9 @@ export default function SettingsPage() {
   // Fase 34 F6: zona horaria. La lista sale de `Intl.supportedValuesOf('timeZone')` (con la
   // guardada y `UTC` siempre incluidas, por si el motor no las lista) y se guarda con el mismo
   // PATCH de preferencias; el hook invalida todo lo que depende de fechas.
-  const { timezone } = useTimezone();
+  const { data: currentUser } = useCurrentUser();
+  // Fase 50 (D50-6): aquí solo la zona de la cuenta, nunca la recordada en el dispositivo.
+  const timezone = currentUser?.timezone ? safeTimezone(currentUser.timezone) : undefined;
   const timezoneOptions = useMemo(() => {
     const supported =
       (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.(
@@ -94,7 +96,6 @@ export default function SettingsPage() {
   // El salario es un campo numérico de texto libre: pedir un PATCH en cada tecla sería
   // ruidoso, así que usa el patrón de OnboardingIncomeStep (Input + submit explícito),
   // no el de "cambio = guardado" del selector de moneda y el switch.
-  const { data: currentUser } = useCurrentUser();
   const setMonthlyIncome = useSetMonthlyIncome();
   const [incomeValue, setIncomeValue] = useState('');
   // `currentUser` carga async — `monthly_income` puede llegar después del primer render.
@@ -152,6 +153,7 @@ export default function SettingsPage() {
       // cliente. queryClient.clear(), no invalidar: no debe quedar ningún dato del
       // usuario borrado accesible en memoria aunque el navegador quede abierto.
       queryClient.clear();
+      forgetDevice();
       toast.success('Tu cuenta fue eliminada.');
       router.push('/login');
     },

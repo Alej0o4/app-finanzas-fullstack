@@ -9,6 +9,7 @@ import InstallPrompt from '@/components/InstallPrompt';
 import NotificationToastWatcher from '@/components/NotificationToastWatcher';
 import PushSubscriptionSync from '@/components/PushSubscriptionSync';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
+import { useTimezoneSync } from '@/lib/hooks/useTimezoneSync';
 import { useUiStore } from '@/store/useUiStore';
 import { Menu } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { isSidebarOpen, toggleSidebar, setSidebarOpen, setMobileDrawerOpen } = useUiStore();
 
   useRequireAuth();
+  useTimezoneSync();
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');

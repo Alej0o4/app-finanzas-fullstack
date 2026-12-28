@@ -7,6 +7,7 @@ import { useUiStore } from '@/store/useUiStore';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { forgetDevice } from '@/lib/deviceMemory';
 import {
   LayoutDashboard,
   TrendingUp,
@@ -59,6 +60,7 @@ export default function Sidebar() {
       // Si falla la revocación, el token expirará solo
     }
     queryClient.clear();
+    forgetDevice();
     router.push('/login');
   };
 
