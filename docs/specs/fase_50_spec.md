@@ -1,6 +1,6 @@
 # Fase 50 — Rendimiento
 
-> **Estado:** aprobada por el dueño (2026-12-27).
+> **Estado:** implementada (2026-12-27); aprobada por el dueño el mismo día.
 > **Rama:** `fase-50-rendimiento`, desde `b9b5495`. Sin migración ni dependencias nuevas.
 > **Origen:** auditoría `PERFORMANCE.md` (2026-12-27). La Fase 48 sigue reservada para el cierre de mes.
 
@@ -253,3 +253,12 @@ Estados: pendiente, en curso, hecha, bloqueada. Se actualiza al terminar cada ta
   el CLS (0,09). Con saldo positivo o sin recurrentes da 0,089 a 0,101; en visitas siguientes, 0,038 como máximo.
 - **D50-15.** Si fallan las categorías, `/capture` lo dice en vez de quedarse en "Cargando categorías…".
 - **Reparto.** Los subagentes no pueden usar git fuera de este worktree: dejan los archivos y el orquestador hace el commit.
+
+## Cierre
+
+- Las 27 decisiones están implementadas; ninguna tarea quedó bloqueada. Medición final completa en `PERFORMANCE.md`.
+- 1.124 tests de backend, 158 de frontend, lint, formato y build en verde.
+- `security-reviewer` sobre U1: sin defectos. `/code-review`: tres hallazgos, corregidos y probados en navegador (envío del
+  login antes de cargar el JS, espera sin límite entre pestañas y comparación de zona entre pestañas).
+- Comprobado en Chromium a 412 y 1440 px, tema oscuro: sesión vencida con dos pestañas, zona recordada errónea, cambio de
+  zona, registro desde `/capture` y el modal, editar, borrar y cerrar sesión. Sin probar: un teléfono real y el tema claro.
