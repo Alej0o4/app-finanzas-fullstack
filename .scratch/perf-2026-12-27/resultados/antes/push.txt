@@ -1,0 +1,2 @@
+gasto normal POST mediana 17 ms peor 21 ms | GET siguiente mediana 4 peor 13 | n=5 push=0 avisos=0
+cruza umbral con push lento POST mediana 2026 ms peor 2037 ms | GET siguiente mediana 4 peor 4 | n=5 push=5 avisos=5

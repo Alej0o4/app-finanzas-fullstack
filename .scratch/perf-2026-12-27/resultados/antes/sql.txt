@@ -1,0 +1,19 @@
+/usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+users/me                           consultas= 2 bd=   0.6ms total=   5.2ms
+users/me/preferences               consultas= 1 bd=   0.4ms total=   4.2ms
+notifications/unread-count         consultas= 2 bd=   0.6ms total=   5.4ms
+notifications/                     consultas= 3 bd=   1.0ms total=   6.4ms
+accounts/                          consultas= 2 bd=   0.6ms total=   5.3ms
+categories/                        consultas= 3 bd=   0.8ms total=   5.8ms
+funds/                             consultas=10 bd=   4.1ms total=  13.4ms
+recurring/pending                  consultas= 4 bd=   1.1ms total=   6.6ms
+recurring/suggestions              consultas= 5 bd=  16.6ms total= 151.7ms
+cdts/                              consultas= 3 bd=   0.8ms total=   6.6ms
+dashboard/summary                  consultas=14 bd=   4.9ms total=  14.7ms
+dashboard/budgets-progress         consultas= 6 bd=   2.1ms total=   9.3ms
+dashboard/category-distribution    consultas= 2 bd=   1.3ms total=   6.4ms
+dashboard/category-distribution    consultas= 2 bd=   5.8ms total=  12.1ms
+dashboard/cashflow-series          consultas= 3 bd=  12.4ms total=  19.5ms
+transactions/                      consultas= 8 bd=   2.1ms total=   9.2ms
+movements/                         consultas=19 bd=   7.6ms total=  18.9ms

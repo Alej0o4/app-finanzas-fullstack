@@ -2,7 +2,7 @@
 
 > **Estado:** implementada (2026-12-27); aprobada por el dueño el mismo día.
 > **Rama:** `fase-50-rendimiento`, desde `b9b5495`. Sin migración ni dependencias nuevas.
-> **Origen:** auditoría `PERFORMANCE.md` (2026-12-27). La Fase 48 sigue reservada para el cierre de mes.
+> **Origen:** auditoría `docs/PERFORMANCE.md` (2026-12-27). La Fase 48 sigue reservada para el cierre de mes.
 
 ## Problem Statement
 
@@ -39,7 +39,7 @@ Implementar U1 a U8, U10 y T1 a T5 de la auditoría, un commit por tarea, midien
 | Q7 | `/recurring` muestra Reglas, Calendario y Sugerencias cuando "Por confirmar" cargó o falló |
 | Q8 | El INP de "Cargar más" se mide con unas 300 filas: la página es de 50, no de 20 como decía la auditoría |
 | Q9 | El arranque de Postgres (~7 s, lo paga el primer test) no cuenta para el límite de 2 s por test |
-| Q10 | `PERFORMANCE.md` y `.scratch/perf-2026-12-27/` entran en el PR |
+| Q10 | `docs/PERFORMANCE.md` y `.scratch/perf-2026-12-27/` entran en el PR |
 
 Fijadas en el encargo: el token sigue en 15 min, a JS solo se expone la hora de vencimiento, y no hay merge ni despliegue.
 
@@ -214,7 +214,7 @@ pasa de la ola 3 a la 2, porque U3 y U7 editan la página de Transacciones.
 18. [verif] Medición final, `/run-tests`, `pnpm build`, navegador, `/code-review` y `security-reviewer` por U1 — D50-26.
     Depende de: 17
 19. [docs] `BUSINESS_RULES.md`, `STATE_AND_FETCHING.md`, `ARCHITECTURE.md`, `docs/agents/`, `CHANGELOG.md`, `ROADMAP.md`,
-    `TODO.md` y tabla de antes y después en `PERFORMANCE.md` — D50-1 a D50-27.
+    `TODO.md` y tabla de antes y después en `docs/PERFORMANCE.md` — D50-1 a D50-27.
     Depende de: 18
 
 ## Estado de las tareas
@@ -256,7 +256,7 @@ Estados: pendiente, en curso, hecha, bloqueada. Se actualiza al terminar cada ta
 
 ## Cierre
 
-- Las 27 decisiones están implementadas; ninguna tarea quedó bloqueada. Medición final completa en `PERFORMANCE.md`.
+- Las 27 decisiones están implementadas; ninguna tarea quedó bloqueada. Medición final completa en `docs/PERFORMANCE.md`.
 - 1.124 tests de backend, 158 de frontend, lint, formato y build en verde.
 - `security-reviewer` sobre U1: sin defectos. `/code-review`: tres hallazgos, corregidos y probados en navegador (envío del
   login antes de cargar el JS, espera sin límite entre pestañas y comparación de zona entre pestañas).

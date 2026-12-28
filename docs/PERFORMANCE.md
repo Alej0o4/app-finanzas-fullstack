@@ -1,14 +1,26 @@
-# Auditoría de rendimiento de Oikos
+# Rendimiento de Oikos
 
-Fecha: 2026-12-27. Commit medido: `b9b5495`. Fase de medición: no se cambió código de la app ni dependencias.
+Historial de mediciones y mejoras. Contiene la progresión, el resultado de la Fase 50 y, desde "Resumen de la auditoría", la auditoría original.
 
-## Resumen
+## Progresión
 
-- **El backend y la base de datos no son el problema.** Con 10.000 transacciones, casi todos los endpoints responden en menos de 25 ms.
-- **El coste está en la primera carga del móvil.** El dashboard muestra sus datos a los 5,4 s con red lenta, y a los 6,5 s si pasaron más de 15 min desde el último uso.
-- **La causa mayor es un solo import.** `CategoryIcon.tsx` mete toda la librería de íconos (189 KB comprimidos). Corregirlo en una copia de prueba bajó el LCP de 5,36 a 4,31 s.
-- **La pantalla salta al cargar.** El CLS llega a 0,39 en `/capture`, 0,35 en `/recurring` y 0,27 en el dashboard; el límite es 0,1.
-- **La suite del backend tarda 8,4 min y el 71 % es bcrypt.** Con hash barato en tests bajó a 2,4 min.
+Medianas de la medición completa, con las bases de 10.000 transacciones, Slow 4G y CPU 4×. Al medir de nuevo, agrega una columna y guarda la salida en `.scratch/perf-2026-12-27/resultados/<nombre>/`. Compara solo mediciones de la misma máquina.
+
+| Medida | 2026-12-27, antes (`b9b5495`) | 2026-12-27, Fase 50 (`2758976`) |
+|---|---|---|
+| LCP de `/` sin caché / con caché | 5.360 / 2.436 ms | 3.784 / 1.780 ms |
+| LCP de `/` con sesión vencida, sin caché / con caché | 6.528 / 3.596 ms | 4.452 / 2.432 ms |
+| LCP de `/login` / `/capture` | 3.260 / 3.872 ms | 1.848 / 3.416 ms |
+| LCP de `/transactions` / `/analytics` | 4.204 / 4.868 ms | 3.100 / 3.564 ms |
+| CLS de `/` / `/capture` / `/recurring` / `/transactions` | 0,274 / 0,387 / 0,354 / 0,188 | 0,090 / 0,015 / 0 / 0 |
+| JS inicial de `/` / `/capture` / `/analytics` | 419 / 397 / 525 KiB | 232 / 208 / 338 KiB |
+| Registrar gasto → aviso | 1.412 ms | 903 ms |
+| INP de "Cargar más" | 279 ms | 79 ms |
+| p95 de sugerencias de recurrentes | 172 ms | 50 ms |
+| Suite del backend | 499 s | 124 s |
+| Imagen del frontend sin caché | 65,6 s | 41,8 s |
+
+Los archivos de `resultados/` llevan los tiempos crudos: en API e INP hay que multiplicarlos por 1,091 para corregir el reloj de esta máquina (sección 1).
 
 ## Resultado de la Fase 50 (2026-12-27)
 
@@ -39,11 +51,42 @@ Las 14 tareas del alcance (U1 a U8, U10 y T1 a T5) cumplen su criterio. U9 qued�
 | Suite del backend | 499 s | **124 s** | ≤ 150 |
 | Imagen del frontend sin caché | 65,6 s | **41,8 s** | ≤ 53 |
 
+### Qué se implementó
+
+| Tarea | Cambio | Commit |
+|---|---|---|
+| U1 | La sesión se renueva antes de pedir datos, guiada por la cookie `access_expires_at`; las pestañas se turnan | `3734345` |
+| U2 | Los 20 íconos del catálogo se importan por nombre, no la librería entera | `9aa04f0` |
+| U3 | El resumen y los presupuestos no esperan la zona horaria, y el dispositivo recuerda la última | `be6f64d` |
+| U4 | El formulario de login va en el HTML; solo los avisos esperan al JS | `99f751d` |
+| U5 | El push de presupuestos se envía después de responder | `8f2a896` |
+| U6 | El aviso sale sin esperar a que se recarguen las cifras | `0cca6c9` |
+| U7 | Filas memorizadas en Transacciones y una consulta menos por cada categoría | `bbee8db` |
+| U8 | Huecos con la altura real y menú plegado por CSS en móvil | `2758976` |
+| U10 | Primero se leen solo las fechas; completos, solo los grupos con un salto de casi un año | `111e57f` |
+| T1 | bcrypt de 4 rondas, solo en los tests | `2716a9c` |
+| T2 | El frontend se instala y se construye en la misma etapa de Docker | `dfc503d` |
+| T3 | El Postgres desechable de la suite no hace `fsync` | `925f3a3` |
+| T4 | freezegun ya no congela el reloj de pytest | `b9eb57b` |
+| T5 | Tests de la renovación de sesión y de la validación de montos | `fea5bf4` |
+
+Las decisiones y los intentos descartados están en `docs/specs/fase_50_spec.md`.
+
+### Lo que queda
+
 **Lo que sigue por encima de los objetivos generales de abajo:** el LCP de la primera visita sin caché en `/` (3,8 s), `/capture`, `/transactions` y `/analytics` pasa de 2,5 s, y los datos tardan más de 3 s. Con Slow 4G cada viaje cuesta 0,56 s y quedan el HTML, el JS y la API. Bajarlo más pide renderizar datos en el servidor, que no entraba en la fase.
 
 **El reloj saltó más durante la medición final:** una de cada cinco repeticiones del login mostró 7,2 s. En reloj monótono duró lo mismo que las demás (2.696 ms).
 
-El resto del documento es la auditoría original, sin cambios.
+## Resumen de la auditoría
+
+Fecha: 2026-12-27. Commit medido: `b9b5495`, antes de la Fase 50 y sin cambiar código.
+
+- **El backend y la base de datos no son el problema.** Con 10.000 transacciones, casi todos los endpoints responden en menos de 25 ms.
+- **El coste está en la primera carga del móvil.** El dashboard muestra sus datos a los 5,4 s con red lenta, y a los 6,5 s si pasaron más de 15 min desde el último uso.
+- **La causa mayor es un solo import.** `CategoryIcon.tsx` mete toda la librería de íconos (189 KB comprimidos). Corregirlo en una copia de prueba bajó el LCP de 5,36 a 4,31 s.
+- **La pantalla salta al cargar.** El CLS llega a 0,39 en `/capture`, 0,35 en `/recurring` y 0,27 en el dashboard; el límite es 0,1.
+- **La suite del backend tarda 8,4 min y el 71 % es bcrypt.** Con hash barato en tests bajó a 2,4 min.
 
 ## 0. Reconocimiento
 

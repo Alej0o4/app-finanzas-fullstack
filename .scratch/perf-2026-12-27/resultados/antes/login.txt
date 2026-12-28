@@ -1,0 +1,9 @@
+INP login: teclear                             mediana 32 peor 32 n 5
+ms login: enviar → URL dashboard               mediana 3829 peor 3850 n 5
+ms login: enviar → dashboard con datos         mediana 4797 peor 4851 n 5
+ms onboarding: carga → primer paso             mediana 5041 peor 5048 n 5
+ms onboarding: moneda → ingreso                mediana 861 peor 865 n 5
+INP onboarding: moneda                         mediana 32 peor 32 n 5
+ms onboarding: ingreso → captura               mediana 92 peor 93 n 5
+INP onboarding: ingreso                        mediana 64 peor 64 n 5
+ms onboarding: registrar → dashboard (URL)     mediana 1364 peor 1374 n 5
