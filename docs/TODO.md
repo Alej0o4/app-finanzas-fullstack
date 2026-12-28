@@ -589,9 +589,6 @@ Decisiones tomadas por el agente sin `/grilling`; el dueño las revisa (ver `doc
 
 **Deuda abierta de la revisión:**
 
-- [ ] **"Gasto esencial" para el fondo de emergencia (D3).** La meta en meses usa el gasto promedio
-  total de los últimos 3 meses completos porque Oikos no clasifica necesidad/deseo. Cuando exista esa
-  clasificación (backlog), el promedio debe excluir lo no esencial.
 - [x] **Cuentas de crédito en el disponible real (D1)** — cerrado 2026-12-28: el dueño no las usa; reabrir si
   empieza a usarlas. `accounts_total` suma el saldo de
   todas las cuentas igual que `GET /accounts/summary`. Si el dueño usa cuentas `credit` con saldo de
@@ -616,16 +613,11 @@ Deuda consciente, acordada en el `/grilling` (spec `docs/specs/fase_36_spec.md`)
   borra la marca de todos sus gastos. Si importa el histórico fiel, guardar el planeado en la propia entrada.
 - [x] **Transferencias entre cuentas (QA-030)** — resuelto en la Fase 39 (2026-10-24). El gasto debe salir de la cuenta del sobre (`422` si no); pagar
   desde otra cuenta con el dinero de un sobre exige resolver transferencias antes.
-- [ ] **Renovación del sobre anual (Fase 37).** Un sobre pagado queda `active` en 0 como "Pagado"; la
-  renovación automática del gasto anual llega con recurrentes.
 - [ ] **Selector en edición con cuenta distinta.** Al cambiar la cuenta de un gasto enlazado desde la web el
   modal lo desvincula (manda `fund_id: null`); solo un cliente API ve el `409`.
 
 ## 🟡 Deuda de la Fase 47 (págate primero, 2026-12-23)
 
-- [ ] **"Ahora no" no se puede deshacer:** para volver a la propuesta hay que aportar sobre por sobre desde `/funds`.
-- [ ] **Un recurrente de un mes anterior no propone reparto:** el salario del 30 confirmado el 1 queda con fecha del mes
-  pasado. Revisar si pasa seguido en el uso real.
 - [ ] **Repartir dos veces el mismo ingreso** por la API es posible con claves de idempotencia distintas: los aportes no
   guardan de qué ingreso salieron.
 
@@ -640,19 +632,13 @@ Deuda consciente (spec `docs/specs/fase_37_spec.md`; D1–D20 sin `/grilling`, a
 
 - [x] **Revisar D1–D20 con el dueño** — revisadas y mantenidas (ver `docs/ROADMAP.md`, Fase 37). En especial D1 (propone/confirma, sin auto-registro), D2 (sin job ni
   push de pendientes), D3 (sin quincena nativa: dos reglas mensuales) y D6 (frecuencia/inicio no editables).
-- [ ] **Notificar pendientes (D2).** Hoy solo se ven dentro de la app (tarjeta del dashboard y `/recurring`).
-- [ ] **Sobres sugeridos desde el calendario.** La visión §2.4 lo prevé; fuera de alcance de la fase. Pagar la
-  ocurrencia con un sobre quedó resuelto en la Fase 46 (2026-12-23, `recurring_rules.fund_id`).
-- [ ] **Sugerencias descartadas vuelven a salir** (D15): no se persisten descartes; solo anuales.
 - [ ] **`GET /recurring/suggestions` carga entidades ORM completas** (26 meses de gasto) y agrupa en Python;
   el frontend la refresca en cada montaje. Seleccionar solo las columnas o agrupar en SQL si pesa.
 - [ ] **Tope de 100 reglas no atómico:** conteo + insert sin lock (dos POST simultáneos en 99 dejan 101).
 - [ ] **Helper de invalidaciones compartido en el frontend:** `useRecurring.ts` copia la lista de claves
   que invalida crear una transacción (igual que `TransactionModal`/captura); extraer
   `invalidateAfterTransactionChange(queryClient)`.
-- [ ] **Calendario largo en móvil:** 12 tarjetas apiladas; plegar por mes.
 - [x] **`PUT /accounts/{id}` puede cambiar la moneda de una cuenta con reglas** — resuelto 2026-10-18: `400` como con sobres (revisión D7).
-- [ ] **Cambiar `frequency`/`start_date` de una regla** exige borrar y recrear (D6).
 
 ## 🟡 Deuda de la Fase 38 (CDT, 2026-10-18)
 
@@ -678,8 +664,6 @@ Deuda nueva de la Fase 39 (2026-10-24):
 - [ ] **`app/services/cdt.py` duplica** la construcción de `Transfer` de constitución y de redención y repite
   `_constitucion`/`_vinculos`; extraer un helper en `services/transfers.py`.
 - [ ] **`_resolver_fecha` (router de transacciones) e `instante_de_fecha` (transfers) están duplicadas.**
-- [ ] **Push o aviso en la bandeja por vencimiento** (hoy solo UI; exigiría job o escritura perezosa).
-- [ ] **Interés neto** (retención en la fuente, GMF) y renovación de un CDT: fuera de alcance.
 - [ ] Tope de 50 CDT sin lock (carrera menor, igual que el tope de 100 de recurrentes).
 - [ ] Mover `Chip`/`formatDay`/`money` de `components/recurring/recurringPresentation` a un módulo compartido.
 - [ ] Validación de cliente en `CdtFormModal`: decimales de la tasa (4) y plazo máximo (10 años).
@@ -818,7 +802,6 @@ Deuda nueva de la Fase 39 (2026-10-24):
   un test nuevo que commitee datos sin pasar por `real_client`/`real_session` (cuyo teardown
   trunca) contaminaría a los demás sin que nada lo avise. Un fixture `autouse` que verifique las
   tablas vacías tras cada test `concurrencia` lo haría explícito. Sin urgencia: hoy no hay fuga.
-- [ ] Sincronización offline (las columnas `updated_at` de la Fase 8 la dejan preparada).
 
 ---
 
