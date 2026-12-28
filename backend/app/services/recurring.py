@@ -46,6 +46,7 @@ TOPE_PROYECCION = 400  # D13: iteraciones máximas por regla en el calendario
 MESES_CALENDARIO = 12  # D13
 MESES_HISTORIAL_SUGERENCIAS = 26  # D15
 MESES_MAX_ULTIMA_OCURRENCIA = 13  # D15
+SALTO_MINIMO_ANUAL = timedelta(days=348)  # 350 días (D15) menos el margen de la zona horaria
 ANIOS_MAX_FUTURO = 10  # guarda de desborde de `date` (no está en la spec; ver "Desvíos")
 _MSG_NO_EXISTE = "La regla recurrente no existe o no tienes permisos."
 
@@ -483,8 +484,17 @@ def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
     tz = get_zoneinfo(user.timezone)
     hoy = dia_local(ahora, tz)
     inicio, fin = rango_dias(sumar_meses(hoy, -MESES_HISTORIAL_SUGERENCIAS), hoy, tz)
+    # Columnas sueltas y no objetos ORM: el historial son miles de filas y materializarlas es lo caro.
+    # El filtro global de borrado lógico también aplica a estas consultas.
     transacciones = (
-        db.query(models.Transaction)
+        db.query(
+            models.Transaction.date,
+            models.Transaction.account_id,
+            models.Transaction.category_id,
+            models.Transaction.currency,
+            models.Transaction.amount,
+            models.Transaction.description,
+        )
         .filter(
             models.Transaction.user_id == user.id,
             models.Transaction.type == "expense",
@@ -495,9 +505,13 @@ def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
         .order_by(models.Transaction.date, models.Transaction.id)
         .all()
     )
-    grupos: dict[tuple[int, str, str], list[models.Transaction]] = defaultdict(list)
+    # Se agrupa aquí y no en SQL: el `lower` y los espacios de Postgres no son los de Python.
+    grupos: dict[tuple[int, str, str], list] = defaultdict(list)
+    nombres: dict[str, str] = {}  # las descripciones se repiten mucho
     for t in transacciones:
-        nombre = normalizar_nombre(t.description)
+        nombre = nombres.get(t.description)
+        if nombre is None:
+            nombre = nombres[t.description] = normalizar_nombre(t.description)
         if nombre:
             grupos[(t.account_id, nombre, t.currency)].append(t)
 
@@ -511,6 +525,10 @@ def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
     candidatas = []
     for (cuenta_id, nombre, moneda), grupo in grupos.items():
         if (cuenta_id, nombre) in ya_recurrentes:
+            continue
+        # Vienen por fecha: sin un salto de casi un año no hay pareja anual. Se descarta con la fecha
+        # cruda porque pasar cada una a la zona del usuario es caro.
+        if not any(b.date - a.date > SALTO_MINIMO_ANUAL for a, b in pairwise(grupo)):
             continue
         fechas = [dia_local(t.date, tz) for t in grupo]
         cierre = indice_ultima_pareja_anual(fechas, [t.amount for t in grupo])
