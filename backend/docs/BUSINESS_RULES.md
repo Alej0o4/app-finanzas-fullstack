@@ -270,6 +270,8 @@
   termina la serie desde ahí. Pedir un mes anterior al inicio de la serie no genera filas.
 - **Validación de período en `PUT` (QA-023):** `month` 1–12, `year` 2020–2100, `currency`
   `^[A-Z]{3}$` — valores fuera de rango/patrón → `422`.
+- **Límite aceptado:** `GET /budgets/?month=&year=` crea los presupuestos recurrentes que falten en el mes pedido,
+  aunque no sea el actual. La app no lo llama con período.
 
 ## Eliminaciones
 
@@ -362,6 +364,8 @@ Spec: `docs/specs/fase_35_spec.md`; dirección en `docs/VISION_FINANZAS_RESPONSA
   sobre **todas** las cuentas y los sobres activos; foto de hoy, independiente del mes consultado. Puede
   ser **negativo** y eso **no bloquea nada** (no se impide gastar ni aportar): se informa. El flujo
   mensual sigue siendo la cifra principal del dashboard.
+- **Límites aceptados:** el detalle de un sobre devuelve sus 50 movimientos más recientes, sin paginación. No hay
+  endpoint para ajustar su saldo: se corrige aportando o retirando.
 
 ## Págate primero (Fase 47)
 
@@ -381,6 +385,8 @@ Spec: `docs/specs/fase_47_spec.md`.
   balance. `null` sin ingresos; puede ser negativa. Un gasto pagado con sobre cuenta como gasto; aportar a un sobre no
   la cambia. Analítica muestra la misma tasa sobre los totales del período, la cuenta y la moneda elegidos (Fase 49), no
   el promedio de los meses.
+- **Límite aceptado:** los aportes no guardan de qué ingreso salieron, así que por la API se puede repartir dos veces
+  el mismo ingreso con claves de idempotencia distintas.
 
 ## Gasto contra sobre (Fase 36)
 
@@ -581,3 +587,4 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 
 - **Validación de paginación (QA-025):** `GET /notifications` valida `skip` ≥ 0 y `limit`
   1–1000 (default 50). `limit=0`, negativo o `>1000` → `422`.
+- **Límite aceptado:** un push que falla (p. ej. sin red) no se reintenta; el aviso queda en la bandeja.

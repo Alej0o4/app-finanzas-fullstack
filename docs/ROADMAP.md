@@ -358,6 +358,7 @@ abajo siguen el orden de `docs/VISION_FINANZAS_RESPONSABLES.md` §4.
 | Baja | **Filtro por moneda en `/transactions`** | Sale del `/code-review` del clic en Analítica (2026-11-28): con USD o una moneda distinta a la preferida y "Todas las cuentas", los totales del gráfico son de una sola moneda pero la lista de destino mezcla monedas. El filtro por tipo llegó sin este en la Fase 46. |
 | Baja | **`◀ ▶` en los chips de `/transactions`** | Separado de la Fase 30 (Q3). Mismo patrón que Analítica (`?ref=`, título dinámico); falta decidir cómo convive con las fechas editadas a mano. |
 | Baja | **Multi-moneda ampliado** (tasas de cambio) | El modelo ya soporta agrupación por moneda; la conversión no está y no se necesita todavía. |
+| Baja | **CI y tests de componentes del frontend** | Estaban fuera de scope; el dueño los reabrió el 2026-12-28 para más adelante. Ver `docs/TODO.md`. |
 | Baja | **Recuperar el reparto de un ingreso tras "Ahora no"** | Hoy hay que aportar sobre por sobre desde `/funds` (Fase 47). |
 | Baja | **Proponer reparto con un ingreso recurrente del mes anterior** | El salario del 30 confirmado el 1 queda con fecha del mes pasado y no propone reparto (Fase 47). |
 | Baja | **Editar la frecuencia y la fecha de inicio de una regla recurrente** | Hoy exige borrarla y crearla de nuevo (Fase 37 D6). |
@@ -374,7 +375,6 @@ abajo siguen el orden de `docs/VISION_FINANZAS_RESPONSABLES.md` §4.
 - ~~**Tarjetas de crédito avanzadas** (puntos, millas, intereses de mora, cuotas)~~ — Cada banco calcula distinto y las reglas cambian constantemente. Pesadilla operativa sin equipo dedicado.
 - ~~**Temas visuales dinámicos**~~ — El modo claro/oscuro actual es suficiente. Ya implementado.
 - ~~**Multi-idioma / i18n**~~ — Lanzamiento en español. Ya no aplica: sin plan de usuarios fuera de LATAM ni de usuarios externos en absoluto.
-- ~~**CI/CD**~~ — Sin equipo ni usuarios externos que protejan de una regresión ajena; `run-tests` manual sigue siendo suficiente. Tests de componentes de frontend (React Testing Library): también fuera; Vitest solo para funciones puras de `lib/` entró con la Fase 41.
 - ~~**Apple Sign-In**~~ — Evaluado en Fase 20 y descartado: Developer Program pago (99 USD/año) y complejidad desproporcionada para un proyecto web-only.
 - ~~**Rol admin en la API**~~ — Evaluado en Fase 21 y descartado: el proyecto no tiene ningún concepto de roles hoy (authz es siempre "¿sos el dueño del recurso?") y agregarlo solo para operaciones de mantenimiento es desproporcionado. Se usa un script de management en su lugar.
 - ~~**Rate limiting distribuido**~~ *(2026-09-19, antes "diferido")* — `slowapi` en memoria alcanza mientras el backend siga en un worker único, y con el pivote a uso personal no hay razón para escalar a múltiples réplicas. Diseño (Redis + `storage_uri`) queda documentado en `docs/specs/fase_07_spec.md` §2.6.1 por si algún día cambia el contexto, pero no es trabajo planeado.

@@ -306,14 +306,6 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
     recomendable reconstruir/redeployar el backend (`docker compose up -d --build backend`)
     cuando el dueño del proyecto lo confirme, ya que es una acción sobre el despliegue real.
 
-- [ ] **`docker-compose.yml` publica backend (8000) y frontend (3000) en todas las
-  interfaces, no solo Tailscale (auditoría 2026-09-15).**
-  - Los puertos se publican como `"8000:8000"`/`"3000:3000"` (bind a `0.0.0.0`).
-  - **Verificado con el usuario (2026-09-16): el host no tiene ninguna otra interfaz de red
-    pública** (solo Tailscale) — el riesgo queda confirmado como teórico/bajo por ahora. Se
-    deja anotado, sin tarea de fase: revisar de nuevo si el despliegue alguna vez gana otra
-    ruta de red (IP pública directa, otra VPN, NAT de nube).
-
 - [x] **Un usuario nuevo no puede registrar nada — obsoleto, ya resuelto.** *(detectado como
   desactualizado el 2026-09-16, al convertir el audit en fases del ROADMAP)*
   - Este ítem quedó sin marcar tras la Fase 8 (2026-08-23, "Cuenta por defecto al registrarse"):
@@ -399,10 +391,10 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
     106%).
   - (QA-006 confirmado también en Postgres: con 9 borradas, `total` 110 vs 101 items reales.)
 
-- [ ] **UX, estados de error y accesibilidad de la QA 2026-09-26 (🟡/🟢).** Resueltos en la
+- [x] **UX, estados de error y accesibilidad de la QA 2026-09-26 (🟡/🟢) — resueltos todos.** Resueltos en la
   Fase 31 (`docs/specs/fase_31_spec.md`, 2026-09-27): QA-010 (F6), QA-013 (F2), QA-019 (B6),
-  QA-020 (B7) y QA-022 (B8), marcados `[x]` abajo. Siguen abiertos, por flujo corto: QA-014,
-  QA-016, QA-017 y QA-018.
+  QA-020 (B7) y QA-022 (B8), marcados `[x]` abajo. QA-014, QA-016,
+  QA-017 y QA-018 se cerraron por flujo corto el 2026-10-03.
   - [x] *(2026-09-27, Fase 31)* **QA-010** — `/transactions` muestra un error de API como "Aún no tienes movimientos"
     (misma clase de bug que Fase 24 arregló en el dashboard); permite rango de fechas
     invertido sin aviso; durante reintentos los filtros desaparecen tras el skeleton.
@@ -480,14 +472,6 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
 - [x] **QA-041** 🟢 — Voseo visible y mayúsculas CSS en fechas. **Resuelto (2026-10-04, Fase 33 F10/F11):** 8 textos a tuteo en 3 archivos; `formatDateLabel`/`capitalizeFirst` en los 4 feeds. `?onboarding=1` se deja (Fase 15, Decisión 15.5.1).
 - [x] **QA-042** 🟢 — El email del Sidebar se veía `Qa3@Test.com`. **Resuelto (2026-10-04, Fase 33 F13):** se quitó `capitalize`.
 
-- [ ] **Deuda nueva consciente de la Fase 34 (2026-10-04).** *(desplegada y con las fechas correctas, confirmado por el dueño el 2026-12-28)*
-  - 🟢 Con `/users/me` caído, la sección de zona de Ajustes queda en skeleton.
-  - 🟢 Los `queryKeys` no llevan la zona como segmento: dependen de que el cambio de zona invalide
-    por prefijo (`useUserPreferences`). Si aparece una query nueva que dependa de fechas, agregarla ahí.
-  - 🟢 `lib/dates.ts` y `lib/dateRanges.ts` no tienen tests propios (Vitest existe desde la Fase 41); solo se
-    verificaron con Playwright (Tokyo y Bogotá).
-  - 🟢 `cashflow-series` en SQLite (opt-in offline) agrupa en UTC; solo Postgres respeta la zona.
-
 - [x] **El filtro de cuentas destacadas no es el mismo en todo el dashboard (Fase 29,
   aceptado) — resuelto.** *(2026-12-23, flujo corto)*
   - El dueño decidió sumar todas las cuentas en todo el dashboard: un ingreso en una cuenta sin
@@ -515,18 +499,6 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
     curso), igual que `dashboard/summary`. Una transacción con fecha futura del mismo mes ya
     no cuenta en la tarjeta de la cuenta, cuadre con la tarjeta del dashboard. Los tests
     (`TestMonthlySummaryCurrentMonthCeiling`) validan que la transacción de hoy sí cuenta.
-
-- [ ] **`GET /budgets/?month=&year=` sigue generando presupuestos recurrentes en meses
-  cerrados (Fase 29, aceptado).**
-  - El guard de la Decisión B5 acota al mes actual la generación tanto en
-    `dashboard/budgets-progress` como en el motor de alertas, pero este tercer caller quedó
-    fuera a propósito: listar un mes pasado por la API crea las filas que la plantilla
-    recurrente habría generado, igual que antes de la fase.
-  - Ningún call site del frontend lo usa con período, así que no hay efecto en la app; queda
-    anotado para que no se lea como un descuido cuando se toque `budgets.py`.
-  - *(2026-10-03, flujo corto de recurrencia)* parcialmente mitigado: la plantilla ahora solo
-    sale de períodos anteriores, así que pedir un mes anterior al inicio de la serie ya no
-    genera filas hacia atrás. Sigue habiendo escritura al pedir meses posteriores.
 
 - [x] **API keys: TTL opcional y scopes — cerrado como fuera de scope.** *(2026-09-19, pivote a
   uso personal, ver `docs/ROADMAP.md`)*
@@ -593,12 +565,9 @@ Decisiones tomadas por el agente sin `/grilling`; el dueño las revisa (ver `doc
   empieza a usarlas. `accounts_total` suma el saldo de
   todas las cuentas igual que `GET /accounts/summary`. Si el dueño usa cuentas `credit` con saldo de
   deuda, decidir si restan o se excluyen.
-- [ ] **Idempotencia por request en aportes y retiros (D7).** Hoy se previene en el frontend con el botón
-  deshabilitado; `IdempotencyKey` es de transacciones (`transaction_id NOT NULL`).
-- [ ] **Endpoint de ajustes (`adjustment`, D10).** El tipo existe en el CHECK pero no hay endpoint
-  (reservado para reconciliar un sobre).
-- [ ] **Movimientos del sobre sin paginar.** El detalle devuelve los 50 más recientes; si un sobre
-  acumula muchos, agregar `GET /funds/{id}/entries` con `skip/limit`.
+- [ ] **Un aporte o retiro de sobre se puede duplicar al reintentar (D7)** — prioridad baja. El frontend lo
+  previene con el botón deshabilitado, pero el servidor no: si la respuesta se pierde, el reintento lo repite.
+  Falta idempotencia por request; `IdempotencyKey` es de transacciones (`transaction_id NOT NULL`).
 
 ## 🟡 Deuda de la Fase 36 (gasto contra sobre, 2026-10-17)
 
@@ -608,18 +577,11 @@ Deuda consciente, acordada en el `/grilling` (spec `docs/specs/fase_36_spec.md`)
   gasto, incluido lo pagado con sobre: un seguro pagado con su sobre empuja la alerta del presupuesto de su
   categoría aunque estuviera provisionado. Cuando se quiera, excluir (o mostrar aparte) lo enlazado en
   `budget_alerts.spent_por_categoria_y_moneda` y en `GET /dashboard/budgets-progress`.
-- [ ] **`planned_expense` histórico no es una foto (D16).** Se calcula en vivo sobre las transacciones
-  enlazadas: editar o borrar un gasto enlazado de un mes pasado cambia el planeado de ese mes, y borrar el sobre
-  borra la marca de todos sus gastos. Si importa el histórico fiel, guardar el planeado en la propia entrada.
 - [x] **Transferencias entre cuentas (QA-030)** — resuelto en la Fase 39 (2026-10-24). El gasto debe salir de la cuenta del sobre (`422` si no); pagar
   desde otra cuenta con el dinero de un sobre exige resolver transferencias antes.
-- [ ] **Selector en edición con cuenta distinta.** Al cambiar la cuenta de un gasto enlazado desde la web el
-  modal lo desvincula (manda `fund_id: null`); solo un cliente API ve el `409`.
-
-## 🟡 Deuda de la Fase 47 (págate primero, 2026-12-23)
-
-- [ ] **Repartir dos veces el mismo ingreso** por la API es posible con claves de idempotencia distintas: los aportes no
-  guardan de qué ingreso salieron.
+- [ ] **Avisar antes de desvincular un gasto de su sobre.** Al cambiar la cuenta de un gasto enlazado,
+  `EditTransactionModal` lo desvincula sin decirlo (manda `fund_id: null`). El dueño espera un aviso antes de
+  guardar (2026-12-28).
 
 ## 🟡 Deuda de la Fase 46 (libre este mes, 2026-12-23)
 
@@ -628,13 +590,10 @@ Deuda consciente, acordada en el `/grilling` (spec `docs/specs/fase_36_spec.md`)
 
 ## 🟡 Deuda de la Fase 37 (recurrentes, 2026-10-18)
 
-Deuda consciente (spec `docs/specs/fase_37_spec.md`; D1–D20 sin `/grilling`, a revisar por el dueño):
+Deuda consciente (spec `docs/specs/fase_37_spec.md`; D1–D20 revisadas por el dueño):
 
 - [x] **Revisar D1–D20 con el dueño** — revisadas y mantenidas (ver `docs/ROADMAP.md`, Fase 37). En especial D1 (propone/confirma, sin auto-registro), D2 (sin job ni
   push de pendientes), D3 (sin quincena nativa: dos reglas mensuales) y D6 (frecuencia/inicio no editables).
-- [ ] **`GET /recurring/suggestions` carga entidades ORM completas** (26 meses de gasto) y agrupa en Python;
-  el frontend la refresca en cada montaje. Seleccionar solo las columnas o agrupar en SQL si pesa.
-- [ ] **Tope de 100 reglas no atómico:** conteo + insert sin lock (dos POST simultáneos en 99 dejan 101).
 - [ ] **Helper de invalidaciones compartido en el frontend:** `useRecurring.ts` copia la lista de claves
   que invalida crear una transacción (igual que `TransactionModal`/captura); extraer
   `invalidateAfterTransactionChange(queryClient)`.
@@ -642,7 +601,7 @@ Deuda consciente (spec `docs/specs/fase_37_spec.md`; D1–D20 sin `/grilling`, a
 
 ## 🟡 Deuda de la Fase 38 (CDT, 2026-10-18)
 
-Deuda consciente (spec `docs/specs/fase_38_spec.md`; D1–D16 sin `/grilling`, a revisar por el dueño):
+Deuda consciente (spec `docs/specs/fase_38_spec.md`; D1–D16 confirmadas por el dueño):
 
 - [x] **Revisar D1–D16 con el dueño** — confirmadas el 2026-10-24 (spec de la Fase 38). En especial D1 (el CDT no mueve saldos: el capital debe dejar de figurar en
   una cuenta por ajuste manual, si no el patrimonio lo cuenta dos veces), D4 (redimir solo cambia de estado) y D3
@@ -664,18 +623,16 @@ Deuda nueva de la Fase 39 (2026-10-24):
 - [ ] **`app/services/cdt.py` duplica** la construcción de `Transfer` de constitución y de redención y repite
   `_constitucion`/`_vinculos`; extraer un helper en `services/transfers.py`.
 - [ ] **`_resolver_fecha` (router de transacciones) e `instante_de_fecha` (transfers) están duplicadas.**
-- [ ] Tope de 50 CDT sin lock (carrera menor, igual que el tope de 100 de recurrentes).
 - [ ] Mover `Chip`/`formatDay`/`money` de `components/recurring/recurringPresentation` a un módulo compartido.
 - [ ] Validación de cliente en `CdtFormModal`: decimales de la tasa (4) y plazo máximo (10 años).
 - [ ] Cosmético: el foco cae en `body` tras confirmar el borrado de un CDT (L3); el botón Eliminar baja de línea
   en el grid de 3 columnas a 1280 px (L5).
-- [ ] `pnpm build` falla dentro de un worktree por `.next` de root (contenedor de dev); se usó `tsc --noEmit`.
+- [x] `pnpm build` fallaba dentro de un worktree por `.next` de root — ya no se reproduce (2026-12-28, Fase 51).
 
 ## 🟡 Deuda de la Fase 44 (resumen semanal recuperable, 2026-12-22)
 
 - [x] **El resumen del lunes no llegaba si el portátil estaba apagado o suspendido a las 07:00** — resuelto
   2026-12-22 (Fase 44): el job corre al arrancar y cada hora. Confirmado en producción por el dueño (aviso y push, 2026-12-28).
-- [ ] **Un push fallido no se reintenta** (p. ej. sin red al arrancar): el aviso queda solo en la bandeja.
 
 ## 🟡 Ajustes de UI del uso diario (2026-12-22)
 
@@ -766,18 +723,6 @@ Deuda nueva de la Fase 39 (2026-10-24):
     orquestador (estado de filtros URL-synced, paginación, mutaciones). Refactor puro, sin
     cambio de comportamiento — `pnpm lint`/`pnpm build` limpios.
 
-- [ ] **Tipos de dominio no compartidos backend→frontend.**
-  - Enums en Python vs string unions en TS, mantenidos a mano.
-  - Resuelto a medias en Fase 16 §16.3: ya existe codegen desde OpenAPI
-    (`frontend/types/generated/api.ts` + script `pnpm gen:types`), usado para código nuevo
-    (API keys, reconciliación). Pendiente: migrar oportunistamente los call sites existentes
-    que usan los tipos manuales (Decisión 16.3.2, convivencia deliberada sin fecha de
-    deprecación).
-
-- [ ] **Nomenclatura mezclada español/inglés** dentro del mismo módulo.
-  - `crear_transaccion` devuelve `TransactionResponse`; variables `cuenta`/`transaccion`
-    junto a `models.Account`. Irrelevante en solitario, molesto si el proyecto se abre.
-
 - [x] **`category-distribution` no expone `icon` — resuelto.** *(2026-09-18, Fase 24 §24.4,
   commit `529de0c`)*
   - `CategoryDistributionData`/`category-distribution` ahora exponen `category_icon` (mismo
@@ -786,22 +731,13 @@ Deuda nueva de la Fase 39 (2026-10-24):
 
 ---
 
-## 🔵 Solo si el proyecto crece
+## 🔵 Más adelante
+
+El dueño quiere mantenerlos abiertos (2026-12-28).
 
 - [ ] CI/CD (lint + test + build en cada cambio).
 - [ ] Tests de componentes de frontend (React Testing Library). Vitest ya existe desde la Fase 41 (2026-12-05) pero solo
-  para funciones puras de `lib/`.
-- [ ] Paralelizar la suite del backend (`pytest-xdist`) — no instalado y bloqueado, no es falta de
-  ganas: `ALTER DATABASE … SET timezone` de los dos tests de timezone es **a nivel de base** y no
-  se aísla ni con esquemas por worker, el teardown del seam de sesiones reales hace `TRUNCATE` de
-  tablas globales y hay una sola base compartida. Paralelizar obligaría a un contenedor o un
-  `CREATE DATABASE` por worker, y ~2,5 min es tolerable para un gate manual. Decisión Q9 del
-  `/grilling` de la Fase 32 (`docs/specs/fase_32_spec.md`).
-- [ ] 🟢 Detector de fugas entre tests del seam real (Fase 32, review): es posicional —
-  `test_soft_delete.py:94` es hoy el único conteo global que delata una fuga de filas—, así que
-  un test nuevo que commitee datos sin pasar por `real_client`/`real_session` (cuyo teardown
-  trunca) contaminaría a los demás sin que nada lo avise. Un fixture `autouse` que verifique las
-  tablas vacías tras cada test `concurrencia` lo haría explícito. Sin urgencia: hoy no hay fuga.
+  para funciones puras de `lib/`; faltan también `lib/dates.ts` y `lib/dateRanges.ts`.
 
 ---
 
