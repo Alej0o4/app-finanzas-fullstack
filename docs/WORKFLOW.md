@@ -118,8 +118,9 @@ cambiados sin decisión que los explique, tests y docs faltantes.
 - Entrada en `docs/CHANGELOG.md` (resumen de 3–5 líneas que apunta a la spec, la más reciente
   arriba).
 - `docs/ROADMAP.md`: mover la fase a completada y ajustar el backlog.
-- `docs/TODO.md`: marcar `[x]` con fecha lo que la fase resolvió y anotar la deuda nueva
-  consciente.
+- `docs/TODO.md`: marcar `[x]` con fecha lo que la fase resolvió. **Solo entra como `[ ]` lo que de
+  verdad se piensa arreglar.** Las ideas van al backlog de `docs/ROADMAP.md`; los límites aceptados
+  se quedan en la spec, y si explican cómo se comporta la app, también en `BUSINESS_RULES.md`.
 - Si cambió un contrato de API, actualizar **ambos** `backend/docs/API_REFERENCE.md` y
   `frontend/docs/API_CONTRACT.md`.
 - `backend/docs/BUSINESS_RULES.md` si cambió una regla, y `docs/agents/hechos-por-fase.md` con los

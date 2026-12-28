@@ -5,7 +5,7 @@ description: Run the full backend and frontend check suite (pytest, ruff, eslint
 
 # Run Tests
 
-Oikos has no CI/CD configured yet (tracked in `docs/TODO.md` under "Solo si el proyecto crece"). This skill is the manual pre-commit gate until that exists.
+Oikos has no CI/CD configured yet (tracked in `docs/TODO.md` under "Más adelante"). This skill is the manual pre-commit gate until that exists.
 
 ## Steps
 
