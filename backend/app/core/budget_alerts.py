@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from fastapi import BackgroundTasks
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -86,7 +87,13 @@ def _spent_for_budget(db: Session, presupuesto: models.Budget, tz: ZoneInfo) -> 
 
 
 def evaluate_budget_thresholds_safely(
-    db: Session, user_id: int, category_id: int, fecha: datetime, contexto: str, tz: ZoneInfo
+    db: Session,
+    user_id: int,
+    category_id: int,
+    fecha: datetime,
+    contexto: str,
+    tz: ZoneInfo,
+    background_tasks: BackgroundTasks,
 ) -> None:
     """Envuelve `evaluate_budget_thresholds_for_category` en su propio try/except + rollback
     (Decisión 13.3.4): un fallo del motor nunca debe tumbar el request que ya confirmó el
@@ -99,14 +106,20 @@ def evaluate_budget_thresholds_safely(
     try:
         # Fase 34 B8b/B9b: el período es el mes de `fecha` EN LA ZONA del usuario.
         dia = dia_local(fecha, tz)
-        evaluate_budget_thresholds_for_category(db, user_id, category_id, dia.month, dia.year, tz)
+        evaluate_budget_thresholds_for_category(db, user_id, category_id, dia.month, dia.year, tz, background_tasks)
     except Exception:
         db.rollback()
         logger.exception("Error al evaluar umbrales de presupuesto (%s)", contexto)
 
 
 def evaluate_budget_thresholds_for_category(
-    db: Session, user_id: int, category_id: int, month: int, year: int, tz: ZoneInfo
+    db: Session,
+    user_id: int,
+    category_id: int,
+    month: int,
+    year: int,
+    tz: ZoneInfo,
+    background_tasks: BackgroundTasks,
 ) -> None:
     """Evalúa si el gasto de (usuario, categoría, período) cruzó un umbral y, de ser así,
     persiste el aviso en `notifications` (una sola vez por umbral y período — Decisión
@@ -157,14 +170,19 @@ def evaluate_budget_thresholds_for_category(
             )
             if ya_existe:
                 break  # este umbral ya se avisó en este período — tampoco evaluar los menores
-            _crear_notificacion(db, presupuesto, tipo, plantilla_titulo, porcentaje)
+            _crear_notificacion(db, presupuesto, tipo, plantilla_titulo, porcentaje, background_tasks)
             break  # si ya cruzó el 100%, no evaluar también el 80% en la misma pasada
 
 
 def _crear_notificacion(
-    db: Session, presupuesto: models.Budget, tipo: str, plantilla_titulo: str, porcentaje: float
+    db: Session,
+    presupuesto: models.Budget,
+    tipo: str,
+    plantilla_titulo: str,
+    porcentaje: float,
+    background_tasks: BackgroundTasks,
 ) -> models.Notification:
-    """Persiste el aviso en la bandeja in-app y dispara el push sobre la misma fila.
+    """Persiste el aviso en la bandeja in-app y agenda el push sobre la misma fila.
 
     La persistencia y el push viven en `app.core.notification_dispatch` (Decisión
     14.2.1, compartido con el resumen semanal de Fase 14). Un fallo aquí es un fallo
@@ -183,4 +201,5 @@ def _crear_notificacion(
         title=titulo,
         body=body,
         budget_id=presupuesto.id,
+        background_tasks=background_tasks,
     )

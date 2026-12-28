@@ -7,7 +7,7 @@ declaran ANTES de `/{rule_id}`.
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
@@ -83,6 +83,7 @@ def eliminar_regla(rule_id: int, db: Session = Depends(get_db), current_user: mo
 def confirmar_ocurrencia(
     rule_id: int,
     datos: schemas.RecurringConfirm,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -112,6 +113,7 @@ def confirmar_ocurrencia(
             transaccion.date,
             f"confirmar recurrente {rule_id} (transacción {transaccion.id}) del usuario {current_user.id}",
             get_zoneinfo(current_user.timezone),
+            background_tasks,
         )
     # Mismos campos de sobre que `POST /transactions` (Fase 46, D46-8).
     enlace = funds_service.vinculos(db, [transaccion.id]).get(transaccion.id, (None, None))

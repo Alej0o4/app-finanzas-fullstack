@@ -4,7 +4,7 @@ import logging
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from sqlalchemy import desc, func, or_, update
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
@@ -161,6 +161,7 @@ def _replay_con_enlace(
 def crear_transaccion(
     request: Request,
     transaccion: schemas.TransactionCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
     idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=255),
@@ -308,6 +309,7 @@ def crear_transaccion(
             fecha,
             f"crear transacción {nueva_transaccion.id} del usuario {current_user.id}",
             get_zoneinfo(current_user.timezone),
+            background_tasks,
         )
 
     _adjuntar_enlaces(db, [nueva_transaccion])
@@ -466,6 +468,7 @@ def eliminar_transaccion(
 def actualizar_transaccion(
     transaction_id: int,
     transaccion_actualizada: schemas.TransactionUpdate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> models.Transaction:
@@ -623,6 +626,7 @@ def actualizar_transaccion(
             fecha_nueva,
             f"actualizar transacción {transaction_id} del usuario {current_user.id} (categoría nueva)",
             get_zoneinfo(current_user.timezone),
+            background_tasks,
         )
         # Si cambió de categoría, también se evalúa la de origen — contra el período al
         # que pertenecía la transacción ANTES del cambio (fecha_vieja_original), no el de
@@ -637,6 +641,7 @@ def actualizar_transaccion(
                 fecha_vieja,
                 f"actualizar transacción {transaction_id} del usuario {current_user.id} (categoría anterior)",
                 get_zoneinfo(current_user.timezone),
+                background_tasks,
             )
 
     _adjuntar_enlaces(db, [transaccion_db])
