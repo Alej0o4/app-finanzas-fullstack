@@ -373,7 +373,6 @@ Formato: `[ ]` pendiente · `[x]` resuelto — marcar con fecha al resolver.
 
 ## 🟡 Integridad y escala
 
-- [ ] **Una renovación de sesión colgada retrasa a las demás pestañas (Fase 50, 2026-12-27)** — 🟢 sesión — `auth/refresh` corre dentro de `navigator.locks` y sin `timeout` (`frontend/lib/api.ts`). Si en una pestaña no responde ni falla, las otras con el token vencido esperan. Se recupera sola; un `timeout` no es gratis, porque abortar después de que el servidor rotó el token cierra la sesión. Sin reproducir.
 - [ ] **Transacciones no refresca las páginas anteriores tras editar o borrar (Fase 50, 2026-12-27)** — 🟡 UX — con más de una página cargada solo se vuelve a pedir la última (`skip` actual), y la unión descarta los ids ya cargados: una fila editada puede seguir con datos viejos y una borrada puede seguir en la lista hasta recargar. Ya pasaba antes de la fase; visto leyendo `app/(dashboard)/transactions/page.tsx`, sin reproducir.
 - [x] **Bugs de dinero/visualización de la QA 2026-09-26 (🟡) — resueltos todos.** *(2026-09-27, Fase 31, `docs/specs/fase_31_spec.md`)*
   QA-006 (B5), QA-007 (F7), QA-008 (B9/F8: balance = ingreso real − gasto real, "esperado"

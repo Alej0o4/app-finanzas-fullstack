@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, Suspense } from 'react';
+import { useState, useRef, useSyncExternalStore, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, Wallet } from 'lucide-react';
@@ -12,6 +12,8 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton';
 import type { UserResponse } from '@/types/api';
+
+const sinSuscripcion = () => () => {};
 
 /**
  * Los avisos son lo único que depende de la URL: `useSearchParams` obliga a un `<Suspense>` que no
@@ -55,6 +57,13 @@ export default function LoginPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
+  // El formulario llega en el HTML: antes de hidratar, un envío nativo recargaría la página y
+  // borraría lo escrito. Un botón de envío deshabilitado también frena Enter.
+  const hydrated = useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false
+  );
   const [error, setError] = useState<string | null>(null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -227,6 +236,7 @@ export default function LoginPage() {
           variant="primary"
           size="lg"
           loading={isLoading}
+          disabled={!hydrated}
           className="mt-2 w-full"
         >
           Iniciar Sesión

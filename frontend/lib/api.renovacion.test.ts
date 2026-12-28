@@ -54,10 +54,19 @@ async function abrirPestana() {
 function crearLocks() {
   let cola: Promise<unknown> = Promise.resolve();
   return {
-    request: (_nombre: string, tarea: () => Promise<unknown>) => {
-      const turno = cola.then(tarea);
+    request: (
+      _nombre: string,
+      { signal }: { signal: AbortSignal },
+      tarea: () => Promise<unknown>
+    ) => {
+      const turno = cola.then(() => (signal.aborted ? undefined : tarea()));
       cola = turno.catch(() => {});
-      return turno;
+      return Promise.race([
+        turno,
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))
+        ),
+      ]);
     },
   };
 }
@@ -247,6 +256,29 @@ describe('dos pestañas', () => {
     await cargarLasDos();
 
     expect(refrescos()).toBe(2);
+  });
+
+  it('si otra pestaña retiene el turno, la petición sale igual y no se redirige', async () => {
+    vi.useFakeTimers();
+    try {
+      const locks = crearLocks();
+      void locks.request(
+        'x',
+        { signal: new AbortController().signal },
+        () => new Promise(() => {})
+      );
+      vi.stubGlobal('navigator', { locks });
+      accessVigente = true;
+
+      const respuesta = (await abrirPestana()).get('a/');
+      await vi.advanceTimersByTimeAsync(10_100);
+
+      await expect(respuesta).resolves.toBeDefined();
+      expect(urls()).toEqual(['a/']);
+      expect(location.href).toBe('/');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sin navigator.locks cada una renueva por su cuenta', async () => {

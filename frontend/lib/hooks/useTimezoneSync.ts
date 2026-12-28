@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { safeTimezone } from '@/lib/dates';
 import { readTimezone, writeTimezone } from '@/lib/deviceMemory';
@@ -16,14 +16,16 @@ export function useTimezoneSync() {
   const queryClient = useQueryClient();
   const { data: user } = useCurrentUser();
   const zona = user?.timezone ? safeTimezone(user.timezone) : undefined;
-  // Con el almacenamiento bloqueado, la referencia es lo único que detecta un cambio.
+  // La recordada se lee al montar, que es la que usaron las queries de esta pestaña: al llegar
+  // `users/me`, otra pestaña puede haber escrito ya la nueva.
+  const [recordada] = useState(readTimezone);
   const usada = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!zona) return;
-    const anterior = usada.current ?? readTimezone();
+    const anterior = usada.current ?? recordada;
     usada.current = zona;
     writeTimezone(zona);
     if (anterior && anterior !== zona) void corregirZona(queryClient);
-  }, [zona, queryClient]);
+  }, [zona, recordada, queryClient]);
 }

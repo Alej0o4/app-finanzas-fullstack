@@ -17,6 +17,8 @@ let sinCookieDeVencimiento = false;
 
 let renovacion: Promise<void> | null = null;
 
+const ESPERA_MAXIMA_DEL_TURNO_MS = 10_000;
+
 const es401 = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 401;
 
 // 🆕 Fase 26 (Hallazgo 3): usa `api`, no `axios` crudo — si no, withCredentials no aplica y
@@ -32,7 +34,12 @@ async function renovarConTurno(): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.locks) return pedirRenovacion();
 
   const antes = leerCookie(COOKIE_VENCIMIENTO);
-  await navigator.locks.request('oikos-auth-refresh', async () => {
+  // La señal solo corta la ESPERA del turno, nunca una renovación en curso: si otra pestaña se
+  // quedó colgada, la petición sigue por el camino del 401.
+  const espera = new AbortController();
+  const limite = setTimeout(() => espera.abort(), ESPERA_MAXIMA_DEL_TURNO_MS);
+  await navigator.locks.request('oikos-auth-refresh', { signal: espera.signal }, async () => {
+    clearTimeout(limite);
     const ahora = leerCookie(COOKIE_VENCIMIENTO);
     if (ahora && ahora !== antes) return;
     await pedirRenovacion();
