@@ -4,7 +4,7 @@ for (const [name, n, path, session, warm] of S) {
   const b = await launch(n), rows = [], errs = [];
   for (let i = 0; i < R; i++) {
     const c = await ctx(b, n, { session }); let p = await c.newPage();
-    if (warm) { await p.goto('https://oikos.test' + path); await settle(p, 300); await p.close(); p = await c.newPage(); if (session === 'expired') await c.clearCookies({ name: 'access_token' }); }
+    if (warm) { await p.goto('https://oikos.test' + path); await settle(p, 300); await p.close(); p = await c.newPage(); if (session === 'expired') for (const name of ['access_token', 'access_expires_at']) await c.clearCookies({ name }); }
     p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errs.push(m.text().slice(0, 160))); p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
     await throttle(p); await p.goto('https://oikos.test' + path, { timeout: 90000 }); await settle(p); rows.push(await collect(p)); await c.close();
   }

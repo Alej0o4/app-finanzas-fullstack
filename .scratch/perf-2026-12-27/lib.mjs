@@ -6,7 +6,7 @@ export const PORT = { 100: 8441, 1000: 8442, 10000: 8443 };
 export const med = (v) => { v = v.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
 export const max = (v) => { v = v.filter((x) => x != null); return v.length ? Math.max(...v) : null; };
 export async function launch(n) {
-  return chromium.launch({ args: ['--ignore-certificate-errors-spki-list=NKICmggsYASciFMX4KUjJh9htneCI0K0lchQhBd5fhc=', `--host-resolver-rules=MAP oikos.test:443 127.0.0.1:${PORT[n]}`] });
+  return chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${process.env.SPKI}`, `--host-resolver-rules=MAP oikos.test:443 127.0.0.1:${PORT[n]}`] });
 }
 const refs = {};
 export async function ctx(b, n, { session = 'fresh', sw = 'block', tok } = {}) {
@@ -14,7 +14,8 @@ export async function ctx(b, n, { session = 'fresh', sw = 'block', tok } = {}) {
   if (session !== 'none') {
     const t = tok ?? JSON.parse(fs.readFileSync(`${T}/tok-${n}.json`)).access; const base = { domain: 'oikos.test', secure: true, sameSite: 'Lax' };
     const cs = [{ ...base, name: 'csrf_token', value: 'perfcsrf', path: '/' }];
-    if (session === 'fresh') cs.push({ ...base, name: 'access_token', value: t, path: '/', httpOnly: true });
+    // Fase 50 (D50-27): el backend acompaña el token con `access_expires_at`; sin ella se mediría una renovación falsa.
+    if (session === 'fresh') cs.push({ ...base, name: 'access_token', value: t, path: '/', httpOnly: true }, { ...base, name: 'access_expires_at', value: String(Math.floor(Date.now() / 1000) + 172800), path: '/' });
     else { refs[n] ??= JSON.parse(fs.readFileSync(`${T}/ref-${n}.json`)); refs[n].i = refs[n].i ?? Math.floor(Math.random() * 55); cs.push({ ...base, name: 'refresh_token', value: refs[n].splice(0, 1)[0], path: '/api/v1/auth', httpOnly: true }); fs.writeFileSync(`${T}/ref-${n}.json`, JSON.stringify([...refs[n]])); }
     await c.addCookies(cs);
   }
