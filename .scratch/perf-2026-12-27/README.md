@@ -11,3 +11,12 @@ Scripts usados para `PERFORMANCE.md`. Todo corre contra contenedores `oikos-perf
 7. Limpiar: `docker rm -fv $(docker ps -aq --filter name=oikos-perf-) && docker network rm oikos-perf`.
 
 Antes de medir, comprobar el reloj: comparar `CLOCK_MONOTONIC` con `CLOCK_MONOTONIC_RAW`. En esta máquina difería un 9 % (ver `PERFORMANCE.md`).
+
+## Añadido en la Fase 50
+
+Para comparar dos versiones con las mismas bases: construir ambas imágenes con etiqueta (`oikos-perf-backend:<tag>`, `oikos-perf-frontend:<tag>`), `bash swap.sh <tag>`, `bash prep.sh` (renueva tokens) y `bash all.sh <salida>`. `env.sh` calcula el SPKI del paso 5.
+
+- `push_http.py`: latencia por HTTP real con un servicio push simulado. `u6.mjs`: del fin del POST al aviso, dentro de la página.
+- `jsini.mjs`: JS inicial por página. `iconos.mjs`: íconos de categorías. `verif.mjs`: comprobaciones funcionales y capturas.
+- `rt.py` y `suite.py`: cronometran un comando y la suite con `CLOCK_MONOTONIC_RAW`. `prof10.py`: perfil de `suggestions`.
+- Antes de repetir `login.mjs`, borrar las transacciones de los usuarios `onb*`: el flujo crea una por usuario.

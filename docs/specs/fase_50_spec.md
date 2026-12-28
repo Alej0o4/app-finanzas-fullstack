@@ -226,17 +226,17 @@ Estados: pendiente, en curso, hecha, bloqueada. Se actualiza al terminar cada ta
 | Línea base | hecha | `b9b5495` | – | `c829770` | Mediana de 5 cargas; reproduce la auditoría. Las cifras están en la columna "Antes" de cada tarea |
 | T1 | hecha | suite 499 s | 124 s con T3 (152,5 s sola; peor 124,5; 3 corridas) | `2716a9c` | 1.124 tests. Un test en proceso aparte vigila que la app siga en 12 rondas |
 | T4 | hecha | "1.773.571.509 s" | 5,25 s | `b9eb57b` | Los 12 tiempos mayores coinciden con una medición independiente |
-| U2 | hecha | JS inicial de `/` 419 KiB | 231 KiB | `9aa04f0` | `/capture` 397 → 208, `/analytics` 525 → 338. Los 20 íconos del catálogo se ven |
-| U4 | hecha | LCP 3.260 ms | 1.872 ms (peor 1.916) | `99f751d` | El HTML trae el formulario |
-| U5 | hecha | 2.026 ms (peor 2.037) | 27 ms (peor 33) | `8f2a896` | Con push simulado de 2 s: 5 de 5 envíos y avisos |
-| U6 | hecha | Registrar → aviso 1.412 ms | 889 ms; 83 ms tras el POST (peor 85) | `0cca6c9` | Los 83 ms se miden dentro de la página |
-| U7 | hecha | INP 279 ms; 19 y 26 consultas | INP 70 ms (peor 79); 5 consultas | `bbee8db` | Hasta 300 filas. Renders de fila al cargar más ×5: 20.763 → 405 |
-| U10 | hecha | p95 172 ms | p95 48 ms (mediana 46) | `111e57f` | Segundo enfoque; el primero (solo menos columnas) dejaba 112 ms. 271 sugerencias idénticas en 250 usuarios aleatorios |
+| U2 | hecha | JS inicial de `/` 419 KiB | 232 KiB | `9aa04f0` | `/capture` 397 → 208, `/analytics` 525 → 338. Los 20 íconos del catálogo se ven |
+| U4 | hecha | LCP 3.260 ms | 1.848 ms (peor 1.920) | `99f751d` | El HTML trae el formulario |
+| U5 | hecha | 2.026 ms (peor 2.037) | 33 ms (peor 34) | `8f2a896` | Con push simulado de 2 s: 5 de 5 envíos y avisos |
+| U6 | hecha | Registrar → aviso 1.412 ms | 903 ms; 85 ms tras el POST (peor 91) | `0cca6c9` | El tiempo tras el POST se mide dentro de la página |
+| U7 | hecha | INP 279 ms (peor 288); 19 y 26 consultas | INP 79 ms (peor 87); 5 consultas | `bbee8db` | Hasta 300 filas. Renders de fila al cargar más ×5: 20.763 → 405 |
+| U10 | hecha | p95 172 ms | p95 50 ms (mediana 46) | `111e57f` | Segundo enfoque; el primero (solo menos columnas) dejaba 112 ms. 271 sugerencias idénticas en 250 usuarios aleatorios |
 | T2 | hecha | 65,6 s (peor 99,1) | 41,8 s (peor 43,5) | `dfc503d` | 4 builds sin caché de cada versión, alternados. Imagen: 78,0 MB en ambas. Cambio de una línea: 24,5 → 25,5 s |
 | T5 | hecha | 108 tests en `lib/` | 131 | `fea5bf4` | 23 tests, escritos y pasados contra el `api.ts` anterior a U1 |
-| U1 | hecha | LCP vencida con caché 3.596 ms | 2.420 ms (peor 2.424) | `3734345` | Ningún 401: 13 peticiones y 1 renovación (antes, 21 peticiones) |
-| U3 | hecha | LCP con caché 2.436 ms | 1.792 ms (peor 1.808) | `be6f64d` | Sin caché: 5.360 → 3.776 ms |
-| U8 | en curso | CLS 0,274 / 0,387 / 0,354 / 0,188 | – | – | `/`, `/capture`, `/recurring`, `/transactions` |
+| U1 | hecha | LCP vencida con caché 3.596 ms | 2.432 ms (peor 2.496) | `3734345` | Ningún 401: 13 peticiones y 1 renovación (antes, 21). Dos pestañas vencidas a la vez: 1 renovación |
+| U3 | hecha | LCP con caché 2.436 ms | 1.780 ms (peor 1.804) | `be6f64d` | Sin caché: 5.360 → 3.784 ms |
+| U8 | hecha | CLS 0,274 / 0,387 / 0,354 / 0,188 | 0,090 / 0,015 / 0 / 0 (mediana = peor) | `2758976` | `/`, `/capture`, `/recurring`, `/transactions`. `/` con caché: 0,027. Ver Desviaciones |
 | T3 | hecha | `TRUNCATE` ~460 ms | ~46 ms | `925f3a3` | Causa: `fsync` por cada tabla. Superan 2 s un test de migración (2,2 s) y el arranque del contenedor (4,3 s) |
 
 ## Desviaciones
@@ -244,4 +244,12 @@ Estados: pendiente, en curso, hecha, bloqueada. Se actualiza al terminar cada ta
 - **D50-20.** El texto decía que `normalizar_nombre` quita acentos. La de recurrentes los conserva (D15, Fase 37), así que
   "Póliza" y "Poliza" siguen sin agruparse. Se mantiene el comportamiento actual y un test lo fija.
 - **D50-3.** Solo un 401 de `auth/refresh` lleva a `/login`; antes lo hacía cualquier error, incluida la falta de red.
+- **D50-10.** Los campos de login son no controlados, en vez de sincronizar el estado con las refs al enviar: un render
+  intermedio borraba lo autocompletado antes de cargar el JS.
+- **D50-12.** Las invalidaciones se disparan antes del aviso, en el mismo instante, para que un fallo posterior no las salte.
+- **D50-7.** Cambiar la zona en Ajustes usa la misma corrección que la zona recordada; la lista anterior de claves estaba
+  duplicada y no incluía recurrentes ni CDT.
+- **D50-13 y D50-14.** La primera visita a `/` en un dispositivo no sabe si habrá pendientes, así que ahí queda casi todo
+  el CLS (0,09). Con saldo positivo o sin recurrentes da 0,089 a 0,101; en visitas siguientes, 0,038 como máximo.
+- **D50-15.** Si fallan las categorías, `/capture` lo dice en vez de quedarse en "Cargando categorías…".
 - **Reparto.** Los subagentes no pueden usar git fuera de este worktree: dejan los archivos y el orquestador hace el commit.

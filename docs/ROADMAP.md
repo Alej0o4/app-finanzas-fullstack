@@ -37,6 +37,7 @@ sale de ella: **disponible real = saldo de las cuentas − lo comprometido**. Co
 | 47 ✅ | **Págate primero** y tasa de ahorro | **Completada 2026-12-23** (ver `docs/CHANGELOG.md`). Al guardar un ingreso propone repartirlo en los sobres de su cuenta. Ver `docs/specs/fase_47_spec.md`. |
 | 48 | **Cierre de mes con puntaje de cumplimiento** | Necesita jobs mensuales por zona del usuario y datos de todo lo anterior. |
 | 49 ✅ | **Tasa de ahorro en Analítica** | **Completada 2026-12-23** (ver `docs/CHANGELOG.md`). La tasa del período elegido, bajo "Balance Neto". Ver `docs/specs/fase_49_spec.md`. |
+| 50 ✅ | **Rendimiento** | **Completada 2026-12-27** (ver `docs/CHANGELOG.md`). Primera carga, sesión vencida, saltos de layout, registro y suite. Sin migración. Ver `docs/specs/fase_50_spec.md`. |
 
 **Qué NO cambia:** sigue siendo un solo dueño (nada de esto reabre seguridad/auth), el listón de
 calidad (Alembic, tests, servicios, `DomainError`) y que el backend es la fuente de verdad de todo

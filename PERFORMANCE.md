@@ -10,6 +10,41 @@ Fecha: 2026-12-27. Commit medido: `b9b5495`. Fase de medición: no se cambió c�
 - **La pantalla salta al cargar.** El CLS llega a 0,39 en `/capture`, 0,35 en `/recurring` y 0,27 en el dashboard; el límite es 0,1.
 - **La suite del backend tarda 8,4 min y el 71 % es bcrypt.** Con hash barato en tests bajó a 2,4 min.
 
+## Resultado de la Fase 50 (2026-12-27)
+
+Las 14 tareas del alcance (U1 a U8, U10 y T1 a T5) cumplen su criterio. U9 quedó fuera por decisión del dueño. Todo se midió en la misma máquina, con las mismas bases y la misma corrección de reloj, contra una línea base nueva de `b9b5495`. Mediana / peor.
+
+| Página | LCP antes (ms) | LCP después | Datos listos antes | Después | CLS antes | Después |
+|---|---|---|---|---|---|---|
+| `/login` | 3.260 / 3.512 | **1.848** / 1.920 | – | – | 0 | 0 |
+| `/` | 5.360 / 5.384 | **3.784** / 3.796 | 5.387 | 4.291 | 0,274 | **0,090** |
+| `/` con sesión de más de 15 min | 6.528 / 6.548 | **4.452** / 4.464 | 6.520 | 4.943 | 0,274 | **0,090** |
+| `/` con caché | 2.436 / 2.460 | **1.780** / 1.804 | 2.476 | 2.290 | 0,274 | **0,027** |
+| `/` con caché y sesión de más de 15 min | 3.596 / 3.608 | **2.432** / 2.496 | 3.625 | 2.941 | 0,274 | **0,027** |
+| `/capture` | 3.872 / 3.884 | **3.416** / 3.428 | 4.538 | 3.510 | 0,387 | **0,015** |
+| `/transactions` | 4.204 / 4.228 | **3.100** / 3.104 | 5.557 | 4.479 | 0,188 | **0** |
+| `/recurring` | 2.048 / 2.052 | 1.964 / 1.984 | 5.043 | 3.973 | 0,354 | **0** |
+| `/budgets` (no tocada) | 2.040 / 2.048 | 1.976 / 1.980 | 4.763 | 3.684 | 0 | 0 |
+| `/analytics` (no tocada) | 4.868 / 4.884 | 3.564 / 3.592 | 4.844 | 3.546 | 0 | 0 |
+
+| Medida | Antes | Después | Meta |
+|---|---|---|---|
+| JS inicial de `/` | 419 KiB | **232 KiB** | ≤ 250 |
+| Registrar gasto → aviso | 1.412 ms | **903 ms** (85 tras el POST) | ≤ 100 tras el POST |
+| Gasto que cruza un umbral, con push de 2 s | 2.026 ms | **33 ms** | ≤ 50 |
+| INP de "Cargar más" | 279 / 288 ms | **79 / 87 ms** | ≤ 200 |
+| Consultas de `movements/` (20 y 100 filas) | 19 y 26 | **5 y 5** | ≤ 6 |
+| `recurring/suggestions` con 10.000 transacciones, p95 | 172 ms | **50 ms** | ≤ 60 |
+| Login: enviar → dashboard con datos | 4.797 ms | 3.597 ms | – |
+| Suite del backend | 499 s | **124 s** | ≤ 150 |
+| Imagen del frontend sin caché | 65,6 s | **41,8 s** | ≤ 53 |
+
+**Lo que sigue por encima de los objetivos generales de abajo:** el LCP de la primera visita sin caché en `/` (3,8 s), `/capture`, `/transactions` y `/analytics` pasa de 2,5 s, y los datos tardan más de 3 s. Con Slow 4G cada viaje cuesta 0,56 s y quedan el HTML, el JS y la API. Bajarlo más pide renderizar datos en el servidor, que no entraba en la fase.
+
+**El reloj saltó más durante la medición final:** una de cada cinco repeticiones del login mostró 7,2 s. En reloj monótono duró lo mismo que las demás (2.696 ms).
+
+El resto del documento es la auditoría original, sin cambios.
+
 ## 0. Reconocimiento
 
 | Área | Estado |

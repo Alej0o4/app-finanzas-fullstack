@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 50: rendimiento (2026-12-27)
+
+Backend y frontend, sin migración ni dependencias nuevas. Spec `docs/specs/fase_50_spec.md`; cifras antes/después en `PERFORMANCE.md`.
+
+- **Carga:** el dashboard aparece en 1,8 s con caché (antes 2,4) y en 3,8 s sin ella (antes 5,4) con red lenta. Abrirlo tras más de 15 min ya no pasa por un 401: la sesión se renueva antes, con una cookie nueva que solo lleva la hora de vencimiento.
+- **Sin saltos:** las tarjetas, `/capture`, `/recurring` y el menú reservan su sitio mientras cargan.
+- **Registrar un gasto** confirma en cuanto el servidor responde, y el aviso push de presupuesto ya no retrasa la respuesta.
+- **Listas:** "Cargar más" en Transacciones solo pinta las filas nuevas.
+- **Desarrollo:** la suite del backend baja de 8,3 a 2,1 min y la imagen del frontend de 66 a 42 s.
+
+---
+
 ## Fase 49: tasa de ahorro en Analítica (2026-12-23)
 
 Backend y frontend, sin migración; `GET /dashboard/cashflow-series` gana `savings_rate`. Spec `docs/specs/fase_49_spec.md`.
