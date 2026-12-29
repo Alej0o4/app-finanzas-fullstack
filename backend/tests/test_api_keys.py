@@ -6,7 +6,7 @@ listado que nunca expone `key`/`key_hash`, revocación efectiva en el siguiente 
 rate limit por usuario de `POST /transactions` cuando la auth es API key (Decisión
 16.1.7, corregida en la revisión de seguridad post-16.1 — keyed por `user_id` resuelto en
 DB, no por hash del token crudo), y las correcciones de la revisión de seguridad
-(Decisión 16.1.8 / docs/TODO.md): revocación de API keys al confirmar un reset de
+(Decisión 16.1.8 / docs/archive/TODO_resueltos.md): revocación de API keys al confirmar un reset de
 contraseña, y el tope + rate limit sobre la creación de API keys.
 """
 
@@ -177,7 +177,7 @@ class TestRateLimitPorUsuario:
     def test_rate_limit_counter_is_per_user_shared_across_own_keys(
         self, client, test_user, make_account, make_category
     ):
-        """Revisión de seguridad post-16.1 (docs/TODO.md): la primera versión clavaba el
+        """Revisión de seguridad post-16.1 (docs/archive/TODO_resueltos.md): la primera versión clavaba el
         contador por hash de la key, así que dos keys del mismo usuario tenían contadores
         independientes — un usuario podía crear N keys y multiplicar por N su cuota real
         de 60/min, justo la automatización sin freno que la Decisión 16.1.7 buscaba evitar.
@@ -248,7 +248,7 @@ class TestRateLimitPorUsuario:
 
 
 class TestRevisionSeguridadPost161:
-    """Hallazgos de la revisión de seguridad de la Decisión 16.1.8 (ver docs/TODO.md),
+    """Hallazgos de la revisión de seguridad de la Decisión 16.1.8 (ver docs/archive/TODO_resueltos.md),
     corregidos directamente en el código en vez de quedar solo documentados."""
 
     def test_password_reset_confirm_revokes_active_api_keys(self, client, register_and_login, captured_emails):

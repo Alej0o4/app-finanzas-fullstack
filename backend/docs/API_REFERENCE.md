@@ -14,7 +14,7 @@
   `/api/v1/auth/resend-verification`, `/api/v1/auth/google` y `POST /api/v1/api-keys/` (5 req/min por IP via `slowapi`), y `POST /api/v1/transactions/`
   (60 req/min — keyed por usuario cuando la autenticación es con API key, resuelto contra la
   DB para que todas las keys de un mismo usuario compartan un balde; por IP en el resto,
-  Fase 16 §16.1, corregido en la revisión de seguridad post-16.1 — ver `docs/TODO.md`).
+  Fase 16 §16.1, corregido en la revisión de seguridad post-16.1 — ver `docs/archive/TODO_resueltos.md`).
 - CORS: orígenes permitidos vía `ALLOWED_ORIGINS` (env) + regex para IPs de Tailscale (100.x.x.x).
 - Uvicorn escucha en `0.0.0.0` para soportar acceso remoto via Tailscale.
 - Borrado lógico (Fase 8): los endpoints `DELETE` de cuentas/categorías/transacciones/presupuestos marcan
@@ -259,7 +259,7 @@ Características:
   una key revocada falla con `401` (a diferencia del JWT, que vive hasta 15 min sin blacklist).
 - **Sin expiración obligatoria en v1** (mismo criterio que un PAT de GitHub) — decisión de
   producto revisada y mantenida explícitamente en la revisión de seguridad de la Decisión
-  16.1.8 (ver `docs/TODO.md`), no un olvido.
+  16.1.8 (ver `docs/archive/TODO_resueltos.md`), no un olvido.
 - **Máximo 20 API keys activas por usuario** y `POST /api/v1/api-keys/` limitado a 5 req/min
   por IP (mismo patrón que login/registro/reset) — agregado en la revisión de seguridad
   post-16.1 para que un JWT de corta vida robado no alcance para mintear un número
@@ -1375,7 +1375,7 @@ La generación perezosa de filas a partir de la plantilla `is_recurring` (Fase 8
 - `GET /api/v1/budgets/?month=&year=` — genera para el período pedido sin restricción de mes:
   sigue creando filas recurrentes también en meses ya cerrados (solo a partir de filas de
   períodos anteriores: un mes previo al inicio de la serie no genera nada). Queda fuera del guard de la
-  Fase 29 a propósito (deuda registrada en `docs/TODO.md`); el frontend no lo llama con
+  Fase 29 a propósito (límite aceptado, ver `BUSINESS_RULES.md`); el frontend no lo llama con
   período.
 
 ### `GET /api/v1/dashboard/cashflow-series` (actualizado Fase 30)

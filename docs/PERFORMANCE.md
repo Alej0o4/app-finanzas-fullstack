@@ -103,8 +103,8 @@ Fecha: 2026-12-27. Commit medido: `b9b5495`, antes de la Fase 50 y sin cambiar c
 
 **Lo que no existe:**
 
-- CI: descartado a propósito en `docs/ROADMAP.md`, aunque sigue como casilla abierta en `docs/TODO.md`.
-- Tests E2E y de componentes: descartados en el mismo punto del ROADMAP.
+- CI: reabierto para más adelante (`docs/TODO.md`).
+- Tests de componentes: también reabiertos ahí. Tests E2E: sin planear.
 - Seed con volumen: `seed.py` crea unas 77 transacciones. Para esta auditoría lo amplié con un script aparte.
 - Métricas de rendimiento: solo hay un `duration_ms` por petición en el log.
 - Proveedor de cobertura en vitest.

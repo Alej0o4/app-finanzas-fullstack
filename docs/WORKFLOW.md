@@ -118,7 +118,7 @@ cambiados sin decisión que los explique, tests y docs faltantes.
 - Entrada en `docs/CHANGELOG.md` (resumen de 3–5 líneas que apunta a la spec, la más reciente
   arriba).
 - `docs/ROADMAP.md`: mover la fase a completada y ajustar el backlog.
-- `docs/TODO.md`: marcar `[x]` con fecha lo que la fase resolvió. **Solo entra como `[ ]` lo que de
+- `docs/TODO.md`: borrar lo que la fase resolvió (queda contado en el changelog). **Solo entra como `[ ]` lo que de
   verdad se piensa arreglar.** Las ideas van al backlog de `docs/ROADMAP.md`; los límites aceptados
   se quedan en la spec, y si explican cómo se comporta la app, también en `BUSINESS_RULES.md`.
 - Si cambió un contrato de API, actualizar **ambos** `backend/docs/API_REFERENCE.md` y
@@ -148,7 +148,8 @@ Precedente: el popover de analítica fuera de pantalla en mobile (commits `82247
 3. **Fix**, y verificarlo de verdad: test que reproduzca el bug si es backend, o prueba en el
    navegador (Playwright o manual, al viewport afectado) si es UI.
 4. **`/run-tests`**.
-5. **Marcar `[x]` con fecha** en `docs/TODO.md`.
+5. **Borrar el ítem de `docs/TODO.md`** y contarlo en `docs/CHANGELOG.md`, con la causa si sirve para reconocer el
+   problema si vuelve.
 6. **Push, PR, merge y `git pull`** en `main`, igual que el paso 12.
 
 Si a mitad del fix aparece una decisión de diseño que no se puede resolver en una frase, se

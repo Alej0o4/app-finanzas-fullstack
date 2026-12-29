@@ -8,7 +8,7 @@ def key_func_por_usuario_o_ip(request) -> str:
     protege de sí misma ni de un abuso si la key se filtra. Si es JWT o anónima, se
     mantiene el límite por IP existente (sin cambio de comportamiento para el frontend web).
 
-    Revisión de seguridad post-16.1 (Decisión 16.1.8, ver docs/TODO.md): la primera versión
+    Revisión de seguridad post-16.1 (Decisión 16.1.8, ver docs/archive/TODO_resueltos.md): la primera versión
     de esta función keyeaba directamente por el hash del token presentado, y **no era "por
     usuario" pese al nombre/comentario original** — corregido acá. Dos API keys distintas
     del mismo usuario producían dos hashes distintos, es decir dos contadores

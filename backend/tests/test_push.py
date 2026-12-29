@@ -3,7 +3,7 @@
 Suscribir/desuscribir, upsert por endpoint (multi-dispositivo, Decisión 13.2.3) y el
 cleanup de suscripciones caducadas (WebPushException 404/410) sin romper el resto del
 flujo. El envío real a un navegador real queda fuera de lo que pytest puede cubrir
-(misma limitación que el email real de Fase 7, ver docs/TODO.md) — aquí se mockea
+(misma limitación que el email real de Fase 7, ver docs/archive/TODO_resueltos.md) — aquí se mockea
 `pywebpush.webpush` en `app.core.notification_dispatch` (donde vive el helper compartido
 tras la extracción de Fase 14 §14.2).
 
