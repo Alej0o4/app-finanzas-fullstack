@@ -7,8 +7,6 @@
 
 ## Problemas reales
 
-- [ ] **"Libre este mes" resta dos veces un recurrente pagado a mano**, hasta saltar la ocurrencia: la app no relaciona
-  un gasto registrado aparte con su regla. Confirmar desde "Por revisar" lo evita. Falta decidir cómo relacionarlos.
 - [ ] **Las alertas de presupuesto cuentan lo pagado con sobres** (Fase 36, D8), aunque ya estuviera provisionado. Falta
   decidir si se excluye o se muestra aparte, en `budget_alerts.spent_por_categoria_y_moneda` y en
   `GET /dashboard/budgets-progress`.
@@ -25,7 +23,6 @@ Para cuando se toque ese código.
 - [ ] `app/services/cdt.py` duplica la construcción de `Transfer` de constitución y de redención, y repite
   `_constitucion`/`_vinculos`: extraer un helper en `services/transfers.py`.
 - [ ] `_resolver_fecha` (router de transacciones) e `instante_de_fecha` (transfers) están duplicadas.
-- [ ] Mover `Chip`/`formatDay`/`money` de `components/recurring/recurringPresentation` a un módulo compartido.
 - [ ] `HoverSector` y `HoverBar` repiten el tween de hover: extraer `useHoverTween(isHovered, px)` si aparece un tercer
   gráfico interactivo.
 - [ ] `CdtFormModal`: validar en el cliente los decimales de la tasa (4) y el plazo máximo (10 años).

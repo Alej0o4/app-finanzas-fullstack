@@ -201,7 +201,8 @@ Los hooks de mutación de `lib/hooks/useFunds.ts` invalidan siempre:
 el detalle ya no existe y, con la página aún montada, refetchearlo (o quitarlo del caché) daría un 404
 visible. La página de detalle navega a `/funds` tras borrar.
 
-**Repartir un ingreso (Fase 47).** Guardar o confirmar un ingreso llama a `useIncomeSplitStore.getState().offer(id)`;
+**Repartir un ingreso (Fase 47).** Confirmar un ingreso recurrente llama a `useIncomeSplitStore.getState().offer(id)`; al
+registrarlo lo hace `useRecurringMatchStore` cuando termina su pregunta (Fase 52, abajo);
 `IncomeSplitDialog`, montado en el layout del dashboard, pide `funds.splitProposal(id)` → `['fund-split', id]` y se abre si
 hay algo que proponer. Vive en un store porque debe sobrevivir al cierre del formulario y a la redirección desde
 `/capture`. Es una cola: se atiende un ingreso a la vez, y uno sin nada que proponer
@@ -241,6 +242,11 @@ del calendario y `monthly_commitment` llegan del backend.
 - **Confirmar una ocurrencia** (`useConfirmRecurring`) crea una transacción normal y mueve el saldo, así
   que además de `recurring` llama a `invalidateAfterTransactionChange`. Si falla (`409`/`404`)
   no movió dinero y solo se invalida `recurring`.
+- **¿Es el pago de un recurrente? (Fase 52):** los dos formularios de registro llaman a
+  `useRecurringMatchStore.getState().offer(tx)`. `RecurringMatchDialog` pide `recurring.match(id)` una vez y, al terminar,
+  pasa los ingresos al reparto en sobres: los dos diálogos nunca salen a la vez. `useLinkRecurring` invalida
+  `recurring.all()` y `dashboard.summary()`, también en error. `recurring.match` y `recurring.paymentCandidates` están
+  fuera del prefijo `['recurring']`: enlazar lo invalida con el diálogo aún abierto.
 - **Toasts en el hook, no en `mutate(..., { onSuccess })`:** al confirmar/saltar/borrar, la fila o tarjeta se
   desmonta al refrescar la lista y TanStack no ejecuta los callbacks por-llamada de un observer
   desmontado (el toast no salía). Por eso `skip`, `confirm` y `delete` notifican desde `useMutation`.

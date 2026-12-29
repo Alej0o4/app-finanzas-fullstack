@@ -754,6 +754,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/recurring/match/{transaction_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Buscar Regla Parecida */
+    get: operations['buscar_regla_parecida_api_v1_recurring_match__transaction_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/recurring/{rule_id}/payment-candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Listar Candidatos De Pago */
+    get: operations['listar_candidatos_de_pago_api_v1_recurring__rule_id__payment_candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/recurring/{rule_id}/link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Enlazar Pago */
+    post: operations['enlazar_pago_api_v1_recurring__rule_id__link_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/recurring/{rule_id}': {
     parameters: {
       query?: never;
@@ -2106,6 +2157,81 @@ export interface components {
        */
       email: string;
     };
+    /** PaymentCandidate */
+    PaymentCandidate: {
+      /** Id */
+      id: number;
+      /** Amount */
+      amount: string;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Description */
+      description?: string | null;
+      /** Account Name */
+      account_name: string;
+      /** Category Name */
+      category_name: string;
+      /** Is Match */
+      is_match: boolean;
+      /** Paid With Fund */
+      paid_with_fund: boolean;
+    };
+    /** PaymentCandidatesResponse */
+    PaymentCandidatesResponse: {
+      /** Rule Id */
+      rule_id: number;
+      /** Name */
+      name: string;
+      type: components['schemas']['RecurringType'];
+      /** Amount */
+      amount: string;
+      /** Currency */
+      currency: string;
+      /**
+       * Occurrence Date
+       * Format: date
+       */
+      occurrence_date: string;
+      /** Fund Name */
+      fund_name?: string | null;
+      /** Items */
+      items: components['schemas']['PaymentCandidate'][];
+    };
+    /** PaymentMatchResponse */
+    PaymentMatchResponse: {
+      /** Rule Id */
+      rule_id: number;
+      /** Name */
+      name: string;
+      type: components['schemas']['RecurringType'];
+      /** Amount */
+      amount: string;
+      /** Currency */
+      currency: string;
+      /**
+       * Occurrence Date
+       * Format: date
+       */
+      occurrence_date: string;
+      /** Fund Name */
+      fund_name?: string | null;
+      /** Transaction Id */
+      transaction_id: number;
+      /** Transaction Amount */
+      transaction_amount: string;
+      /**
+       * Transaction Date
+       * Format: date-time
+       */
+      transaction_date: string;
+      /** Transaction Description */
+      transaction_description?: string | null;
+      /** Paid With Fund */
+      paid_with_fund: boolean;
+    };
     /**
      * PaymentMethod
      * @enum {string}
@@ -2223,6 +2349,16 @@ export interface components {
      * @enum {string}
      */
     RecurringFrequency: 'weekly' | 'monthly' | 'yearly';
+    /** RecurringLink */
+    RecurringLink: {
+      /**
+       * Occurrence Date
+       * Format: date
+       */
+      occurrence_date: string;
+      /** Transaction Id */
+      transaction_id: number;
+    };
     /** RecurringResponse */
     RecurringResponse: {
       /** Id */
@@ -2258,6 +2394,8 @@ export interface components {
       is_annual: boolean;
       /** Is Due */
       is_due: boolean;
+      /** Can Link */
+      can_link: boolean;
       /** Account Missing */
       account_missing: boolean;
       /** Category Missing */
@@ -4569,6 +4707,103 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SuggestionResponse'][];
+        };
+      };
+    };
+  };
+  buscar_regla_parecida_api_v1_recurring_match__transaction_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        transaction_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentMatchResponse'] | null;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  listar_candidatos_de_pago_api_v1_recurring__rule_id__payment_candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentCandidatesResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  enlazar_pago_api_v1_recurring__rule_id__link_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecurringLink'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecurringResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

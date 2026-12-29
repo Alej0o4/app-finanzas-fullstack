@@ -73,6 +73,11 @@ export const queryKeys = {
     pending: () => ['recurring', 'pending'] as const,
     calendar: () => ['recurring', 'calendar'] as const,
     suggestions: () => ['recurring', 'suggestions'] as const,
+    /** Fase 52: movimientos que pueden pagar una ocurrencia, y regla que un movimiento recién guardado
+     *  parece pagar. Fuera del prefijo a propósito: enlazar invalida `['recurring']` con el diálogo aún
+     *  abierto, y volver a pedirlos daría un 409 o cambiaría lo que se está eligiendo. */
+    paymentCandidates: (ruleId: number) => ['recurring-payment-candidates', ruleId] as const,
+    match: (transactionId: number | null) => ['recurring-match', transactionId] as const,
   },
   cdts: {
     /** Fase 38: la lista (con sus `totals`) cuelga de aquí. Las mutaciones de CDT invalidan

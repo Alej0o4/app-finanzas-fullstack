@@ -1,17 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Check, SkipForward } from 'lucide-react';
+import { Check, Link2, SkipForward } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import AmountInput from '@/components/ui/AmountInput';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
-import {
-  Chip,
-  FREQUENCY_LABELS,
-  formatDay,
-  money,
-} from '@/components/recurring/recurringPresentation';
+import Chip from '@/components/ui/Chip';
+import { FREQUENCY_LABELS } from '@/components/recurring/recurringPresentation';
+import { formatDay, money } from '@/lib/formatters';
 import {
   useConfirmRecurring,
   useSkipRecurring,
@@ -23,7 +20,13 @@ import type { PendingOccurrence } from '@/types/api';
 
 /** Una ocurrencia vencida. Solo la `is_next` de cada regla se puede resolver (el backend exige
  *  resolver en orden); las demás se muestran deshabilitadas con el motivo a la vista. */
-function PendingRow({ item }: { item: PendingOccurrence }) {
+function PendingRow({
+  item,
+  onLink,
+}: {
+  item: PendingOccurrence;
+  onLink: (item: PendingOccurrence) => void;
+}) {
   const confirmMutation = useConfirmRecurring();
   const skipMutation = useSkipRecurring();
   const [editing, setEditing] = useState(false);
@@ -116,6 +119,10 @@ function PendingRow({ item }: { item: PendingOccurrence }) {
             >
               {editing ? 'Usar monto de la regla' : 'Editar monto'}
             </Button>
+            <Button size="sm" variant="secondary" onClick={() => onLink(item)} disabled={busy}>
+              <Link2 size={14} aria-hidden="true" />
+              {item.type === 'income' ? 'Ya lo recibí' : 'Ya lo pagué'}
+            </Button>
             <Button size="sm" variant="ghost" onClick={skip} disabled={busy}>
               <SkipForward size={14} aria-hidden="true" />
               Saltar
@@ -135,7 +142,9 @@ function PendingRow({ item }: { item: PendingOccurrence }) {
  *  ocupa lugar (el estado vacío se comunica en una línea). */
 export default function PendingRecurringSection({
   query,
+  onLink,
 }: {
+  onLink: (item: PendingOccurrence) => void;
   query: ReturnType<typeof usePendingRecurring>;
 }) {
   const { data: pending, isLoading, isError, refetch } = query;
@@ -162,6 +171,7 @@ export default function PendingRecurringSection({
             <PendingRow
               key={`${item.rule_id}-${item.occurrence_date}-${item.amount}`}
               item={item}
+              onLink={onLink}
             />
           ))}
         </ul>

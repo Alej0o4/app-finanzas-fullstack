@@ -17,7 +17,7 @@ import Select from '@/components/ui/Select';
 import Skeleton, { FieldSkeleton } from '@/components/ui/Skeleton';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
 import { fundSpendNotice } from '@/lib/fundSpendNotice';
-import { useIncomeSplitStore } from '@/store/useIncomeSplitStore';
+import { useRecurringMatchStore } from '@/store/useRecurringMatchStore';
 import CategoryIcon from '@/components/ui/CategoryIcon';
 import type { Account, CreateTransactionPayload, Transaction } from '@/types/api';
 
@@ -99,7 +99,7 @@ export default function TransactionCaptureForm({
       setDescription('');
       setIdempotencyKey(crypto.randomUUID());
       onSuccess();
-      if (created.type === 'income') useIncomeSplitStore.getState().offer(created.id);
+      useRecurringMatchStore.getState().offer(created);
     },
     onError: (error: unknown) => {
       toast.error(getApiError(error));

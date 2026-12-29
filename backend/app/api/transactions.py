@@ -569,6 +569,12 @@ def actualizar_transaccion(
             monto_nuevo=transaccion_actualizada.amount,
         )
 
+        # Fase 52: con otro tipo u otra moneda ya no puede ser el pago de su recurrente. Se suelta el
+        # vínculo para que pueda pagar otro; la ocurrencia no se reabre (D52-6).
+        if (transaccion_db.type, transaccion_db.currency) != (transaccion_actualizada.type, cuenta_nueva.currency):
+            transaccion_db.recurring_rule_id = None
+            transaccion_db.recurring_occurrence = None
+
         transaccion_db.amount = transaccion_actualizada.amount
         transaccion_db.type = transaccion_actualizada.type
         transaccion_db.account_id = transaccion_actualizada.account_id

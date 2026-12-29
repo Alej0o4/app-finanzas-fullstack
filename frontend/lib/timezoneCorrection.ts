@@ -20,6 +20,8 @@ const DEPENDEN_DE_LA_ZONA = new Set([
   'fund',
   'fund-split',
   'recurring',
+  'recurring-match',
+  'recurring-payment-candidates',
   'cdts',
 ]);
 

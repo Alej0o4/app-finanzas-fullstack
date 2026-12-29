@@ -5,7 +5,7 @@ import { Landmark, Plus } from 'lucide-react';
 import CdtCard from '@/components/cdts/CdtCard';
 import CdtFormModal from '@/components/cdts/CdtFormModal';
 import CdtRedeemModal from '@/components/cdts/CdtRedeemModal';
-import { money } from '@/components/recurring/recurringPresentation';
+import { money } from '@/lib/formatters';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';

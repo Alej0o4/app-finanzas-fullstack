@@ -1032,6 +1032,7 @@ borró), `account_id`, `category_id`, `frequency` (`weekly` | `monthly` | `yearl
 calendario), `next_date` (próxima ocurrencia **no resuelta**), `status` (`active` | `paused`),
 `monthly_equivalent` (semanal `amount x 52 / 12`, mensual `amount`, anual `amount / 12`; 2 decimales
 `ROUND_HALF_UP`), `is_annual` (`frequency = yearly`), `is_due` (activa, con cuenta y categoría vivas y `next_date <= hoy`),
+`can_link` (Fase 52: vigente y `next_date` a más tardar el último día del mes en curso; se puede dar por pagada con un movimiento existente),
 `account_missing`, `category_missing` (defensa: la cuenta/categoría se borró por otra vía; la regla no propone ni proyecta, y
 `confirm` responde `404`; `DELETE /accounts/{id}` y `DELETE /categories/{id}` dan `409` mientras haya reglas que las usen), `created_at`.
 
@@ -1058,7 +1059,7 @@ pausa); pausar no toca `next_date`.
 
 ### `DELETE /api/v1/recurring/{rule_id}` → `204`
 
-Borrado real. Las transacciones ya confirmadas no se tocan (no guardan su regla de origen). Toma `FOR UPDATE`
+Borrado real. Las transacciones ya confirmadas o enlazadas no se tocan; solo pierden el vínculo con la regla. Toma `FOR UPDATE`
 de la regla: un `confirm` concurrente que espera el lock responde `404`.
 
 ### `GET /api/v1/recurring/pending` → `PendingOccurrenceResponse[]`
@@ -1083,6 +1084,28 @@ Dos confirmaciones concurrentes de la misma ocurrencia: una `200`, el resto `409
 ### `POST /api/v1/recurring/{rule_id}/skip` → `RecurringResponse`
 
 Body `{occurrence_date}`. Avanza `next_date` sin registrar nada. Mismos `409` que `confirm`.
+
+### `GET /api/v1/recurring/match/{transaction_id}` → `PaymentMatchResponse | null` (Fase 52)
+
+La regla cuya próxima ocurrencia parece pagar ese movimiento: mismo tipo, cuenta y categoría, monto a ±25 % y fecha a
+10 días o menos (3 si es semanal). Solo ocurrencias que vencen hasta fin de mes. Con varias, la de monto más cercano.
+`null` si no hay ninguna o si el movimiento ya está enlazado. Trae `rule_id`, `name`, `type`, `amount`, `currency`,
+`occurrence_date`, `fund_name` (sobre activo de la regla o `null`), `transaction_id`, `transaction_amount`,
+`transaction_date`, `transaction_description` y `paid_with_fund`. `404` movimiento ajeno o borrado.
+
+### `GET /api/v1/recurring/{rule_id}/payment-candidates` → `PaymentCandidatesResponse` (Fase 52)
+
+Los mismos campos de la ocurrencia más `items`: hasta 100 movimientos sin enlazar, del mismo tipo y moneda, desde el
+primer día del mes de la ocurrencia (o antes, si cabe en la tolerancia de fecha). Cada uno: `id`, `amount`, `date`,
+`description`, `account_name`, `category_name`, `is_match` (cumple los criterios de `match`; van primero) y
+`paid_with_fund`. `409` si la regla está pausada o no vence este mes.
+
+### `POST /api/v1/recurring/{rule_id}/link` → `RecurringResponse` (Fase 52)
+
+Body `{occurrence_date, transaction_id}`. Da por resuelta la ocurrencia con un movimiento existente: guarda el vínculo y
+avanza `next_date`. No crea transacción ni toca saldos, sobres o el monto de la regla. `404` regla o movimiento ajeno;
+`409` si `occurrence_date != next_date`, si la regla está pausada o no vence este mes, o si el movimiento ya está
+enlazado; `422` si no coinciden el tipo o la moneda.
 
 ### `GET /api/v1/recurring/calendar` → `CalendarResponse`
 

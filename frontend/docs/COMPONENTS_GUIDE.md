@@ -343,7 +343,9 @@ Página `app/(dashboard)/recurring/page.tsx` y subcomponentes en `components/rec
 - `RecurringCalendarSection` — 12 meses, totales por moneda, insignia "Anual", "Vencida" y `monthly_commitment`.
 - `RecurringSuggestionsSection` — cargos anuales detectados; no se muestra si no hay.
 - `components/ReviewStrip` — franja "Por revisar" del dashboard (Fase 45; reemplaza `PendingRecurringCard` y `DueCdtCard`): recurrentes por confirmar y CDT por vencer o vencidos; no ocupa lugar si no hay nada.
-- `recurringPresentation.tsx` — etiquetas de frecuencia, `formatDay`/`formatMonthLabel` y `Chip`.
+- `LinkPaymentModal` — "Ya lo pagué" / "Ya lo recibí" (Fase 52): elegir el movimiento que pagó la próxima ocurrencia. Se abre desde "Por confirmar" y desde la tarjeta si `can_link`.
+- `RecurringMatchDialog` — montado en el layout: tras registrar un movimiento parecido, "¿Es el pago de «X»?". Al cerrarse sigue con `IncomeSplitDialog` si era un ingreso.
+- `recurringPresentation.ts` — etiquetas de frecuencia y `formatMonthLabel`. `Chip` vive en `components/ui/`, y `formatDay` y `money` en `lib/formatters.ts`.
 
 ### CDT (Fase 38)
 
@@ -353,7 +355,7 @@ Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 - `CdtFormModal` — crear/editar sobre `ModalShell`; selector opcional de cuenta de origen (misma moneda; sin cuenta no mueve saldos). Fechas como `YYYY-MM-DD`.
 - `CdtRedeemModal` — fecha de redención, monto recibido opcional (vacío = lo calcula el backend) y cuenta de destino opcional (misma moneda).
 - `NetWorthLine` — línea "Patrimonio total" de `/accounts` (`net_worth` del backend; en el dashboard hasta la Fase 45).
-- `cdtPresentation.tsx` — `formatRate`, `daysToMaturityLabel` y `CdtAlertBadge`. Reusa `Chip`, `formatDay` y `money` de `recurringPresentation.tsx`.
+- `cdtPresentation.tsx` — `formatRate`, `daysToMaturityLabel` y `CdtAlertBadge`. Usa `components/ui/Chip`.
 
 ### Transferencias (Fase 39)
 

@@ -1,4 +1,4 @@
-import { Chip } from '@/components/recurring/recurringPresentation';
+import Chip from '@/components/ui/Chip';
 import type { Cdt } from '@/types/api';
 
 // Fase 38: solo presentación de campos que ya llegan calculados del backend.

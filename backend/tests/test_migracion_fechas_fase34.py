@@ -85,7 +85,8 @@ def test_upgrade_mueve_la_medianoche_utc_a_las_17z_y_downgrade_la_devuelve(url_m
     engine = create_engine(url_migrable, poolclass=NullPool, **engine_kwargs_for_url(url_migrable))
     try:
         with Session(engine) as db:
-            # SQL crudo para `users`: el modelo ya tiene columnas posteriores a REV_ANTERIOR (Fase 44).
+            # SQL crudo para `users` y `transactions`: sus modelos ya tienen columnas posteriores a
+            # REV_ANTERIOR (Fases 44 y 52).
             user_id = db.execute(
                 text(
                     "INSERT INTO users (email, full_name, weekly_summary_enabled, email_verified) "
@@ -97,18 +98,20 @@ def test_upgrade_mueve_la_medianoche_utc_a_las_17z_y_downgrade_la_devuelve(url_m
             db.add_all([cuenta, cat])
             db.flush()
             for descripcion, fecha in SEMBRADAS.items():
-                db.add(
-                    models.Transaction(
-                        amount=Decimal("10.00"),
-                        currency="COP",
-                        type="expense",
-                        description=descripcion,
-                        date=fecha,
-                        user_id=user_id,
-                        account_id=cuenta.id,
-                        category_id=cat.id,
-                        deleted_at=_utc(2026, 6, 1) if descripcion == "borrada" else None,
-                    )
+                db.execute(
+                    text(
+                        "INSERT INTO transactions (amount, currency, type, description, date, user_id, account_id, "
+                        "category_id, deleted_at) VALUES (10, 'COP', 'expense', :descripcion, :fecha, :user_id, "
+                        ":account_id, :category_id, :deleted_at)"
+                    ),
+                    {
+                        "descripcion": descripcion,
+                        "fecha": fecha,
+                        "user_id": user_id,
+                        "account_id": cuenta.id,
+                        "category_id": cat.id,
+                        "deleted_at": _utc(2026, 6, 1) if descripcion == "borrada" else None,
+                    },
                 )
             db.commit()
 

@@ -99,6 +99,14 @@ class Transaction(Base, SoftDeleteMixin):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False, index=True)
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=False, index=True)
+    # Fase 52 (D52-5): ocurrencia de un recurrente que resolvió este movimiento. `SET NULL` (y no un
+    # UPDATE previo, como las demás FK) para que borrar la regla no toque `updated_at`.
+    recurring_rule_id = Column(
+        Integer,
+        ForeignKey("recurring_rules.id", name="fk_transactions_recurring_rule_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    recurring_occurrence = Column(Date, nullable=True)
 
     owner = relationship("User", back_populates="transactions")
     account = relationship("Account", back_populates="transactions")
@@ -436,7 +444,7 @@ class RecurringRule(Base):
     `start_date` es el ancla del calendario y `next_date` la próxima ocurrencia **no resuelta**
     (ambas son días de calendario en la zona del usuario, no instantes). La moneda no se guarda:
     es la de la cuenta. Sin `SoftDeleteMixin`: borrar la regla es un borrado real y no toca las
-    transacciones ya confirmadas (que no recuerdan de qué regla vinieron).
+    transacciones ya confirmadas, que pierden el vínculo con ella (Fase 52).
     """
 
     __tablename__ = "recurring_rules"

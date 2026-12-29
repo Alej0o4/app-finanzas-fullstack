@@ -9,6 +9,8 @@ import { queryKeys } from '@/lib/queryKeys';
 import { useIncomeSplitStore } from '@/store/useIncomeSplitStore';
 import type {
   CreateRecurringPayload,
+  PaymentCandidates,
+  PaymentMatch,
   PendingOccurrence,
   RecurringCalendar,
   RecurringRule,
@@ -103,6 +105,57 @@ export function useDeleteRecurring(id: number) {
       return invalidate();
     },
     onError: (error) => toast.error(getApiError(error)),
+  });
+}
+
+/** Movimientos que pueden pagar la próxima ocurrencia de la regla (Fase 52). */
+export function usePaymentCandidates(ruleId: number) {
+  return useQuery({
+    queryKey: queryKeys.recurring.paymentCandidates(ruleId),
+    queryFn: async () =>
+      (await api.get(`recurring/${ruleId}/payment-candidates`)).data as PaymentCandidates,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Regla que un movimiento recién guardado parece pagar, o `null` (Fase 52). */
+export function useRecurringMatch(transactionId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.recurring.match(transactionId),
+    enabled: transactionId !== null,
+    queryFn: async () =>
+      (await api.get(`recurring/match/${transactionId}`)).data as PaymentMatch | null,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** Da por pagada una ocurrencia con un movimiento existente (Fase 52). No mueve dinero: solo cambian
+ *  lo recurrente y "Libre este mes". */
+export function useLinkRecurring() {
+  const invalidate = useInvalidateRecurring();
+  return useMutation({
+    mutationFn: async ({
+      ruleId,
+      occurrenceDate,
+      transactionId,
+    }: {
+      ruleId: number;
+      occurrenceDate: string;
+      transactionId: number;
+    }) =>
+      (
+        await api.post(`recurring/${ruleId}/link`, {
+          occurrence_date: occurrenceDate,
+          transaction_id: transactionId,
+        })
+      ).data as RecurringRule,
+    onSuccess: (rule) =>
+      toast.success(`${rule.name}: marcado como ${rule.type === 'income' ? 'recibido' : 'pagado'}`),
+    // También en error: un 409 (ya resuelta en otra pestaña) se arregla re-leyendo la lista.
+    onSettled: () => invalidate(),
   });
 }
 

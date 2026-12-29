@@ -371,6 +371,8 @@ export interface RecurringRule {
   is_annual: boolean;
   /** Activa y `next_date <= hoy`. */
   is_due: boolean;
+  /** La próxima ocurrencia se puede dar por pagada con un movimiento existente (Fase 52). */
+  can_link: boolean;
   account_missing: boolean;
   category_missing: boolean;
   created_at: string | null;
@@ -410,6 +412,42 @@ export interface PendingOccurrence {
   occurrence_date: string;
   /** Solo la primera ocurrencia de cada regla se puede confirmar o saltar. */
   is_next: boolean;
+}
+
+/** Ocurrencia que un movimiento ya registrado puede dar por pagada (Fase 52). */
+interface PaymentOccurrence {
+  rule_id: number;
+  name: string;
+  type: 'income' | 'expense';
+  amount: number | string;
+  currency: string;
+  occurrence_date: string;
+  /** Sobre activo de la regla: enlazar no lo descuenta. */
+  fund_name: string | null;
+}
+
+export interface PaymentMatch extends PaymentOccurrence {
+  transaction_id: number;
+  transaction_amount: number | string;
+  transaction_date: string;
+  transaction_description: string | null;
+  paid_with_fund: boolean;
+}
+
+export interface PaymentCandidate {
+  id: number;
+  amount: number | string;
+  date: string;
+  description: string | null;
+  account_name: string;
+  category_name: string;
+  /** Parecido en cuenta, categoría, monto y fecha; el backend los manda primero. */
+  is_match: boolean;
+  paid_with_fund: boolean;
+}
+
+export interface PaymentCandidates extends PaymentOccurrence {
+  items: PaymentCandidate[];
 }
 
 interface RecurringCalendarItem {

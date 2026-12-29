@@ -19,7 +19,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
 import { fundSpendNotice } from '@/lib/fundSpendNotice';
-import { useIncomeSplitStore } from '@/store/useIncomeSplitStore';
+import { useRecurringMatchStore } from '@/store/useRecurringMatchStore';
 import type { CreateTransactionPayload, Transaction } from '@/types/api';
 
 interface TransactionModalProps {
@@ -107,7 +107,7 @@ export default function TransactionModal({
       toast.success('Transacción creada correctamente', { description: fundNotice });
       onSuccess?.();
       onClose();
-      if (created.type === 'income') useIncomeSplitStore.getState().offer(created.id);
+      useRecurringMatchStore.getState().offer(created);
     },
     onError: (error: unknown) => {
       toast.error(getApiError(error));

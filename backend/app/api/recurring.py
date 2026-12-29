@@ -60,6 +60,32 @@ def sugerencias(db: Session = Depends(get_db), current_user: models.User = Depen
     return servicio.sugerencias(db, current_user, _ahora())
 
 
+@router.get("/match/{transaction_id}", response_model=schemas.PaymentMatchResponse | None)
+def buscar_regla_parecida(
+    transaction_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
+):
+    return servicio.regla_parecida(db, current_user, transaction_id, _ahora())
+
+
+@router.get("/{rule_id}/payment-candidates", response_model=schemas.PaymentCandidatesResponse)
+def listar_candidatos_de_pago(
+    rule_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
+):
+    return servicio.candidatos_de_pago(db, current_user, rule_id, _ahora())
+
+
+@router.post("/{rule_id}/link", response_model=schemas.RecurringResponse)
+def enlazar_pago(
+    rule_id: int,
+    datos: schemas.RecurringLink,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    respuesta = servicio.enlazar(db, current_user, rule_id, datos.occurrence_date, datos.transaction_id, _ahora())
+    db.commit()
+    return respuesta
+
+
 @router.put("/{rule_id}", response_model=schemas.RecurringResponse)
 def actualizar_regla(
     rule_id: int,

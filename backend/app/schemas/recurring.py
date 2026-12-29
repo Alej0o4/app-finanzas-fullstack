@@ -73,6 +73,11 @@ class RecurringSkip(BaseModel):
     occurrence_date: date
 
 
+class RecurringLink(BaseModel):
+    occurrence_date: date
+    transaction_id: int
+
+
 class RecurringResponse(BaseModel):
     id: int
     name: str
@@ -91,6 +96,9 @@ class RecurringResponse(BaseModel):
     is_annual: bool
     # Activa y con la próxima ocurrencia vencida (`next_date <= hoy` en la zona del usuario).
     is_due: bool
+    # La próxima ocurrencia se puede dar por pagada con un movimiento existente: regla vigente que
+    # vence, a más tardar, el último día del mes en curso (Fase 52, D52-3).
+    can_link: bool
     account_missing: bool
     category_missing: bool
     created_at: datetime | None = None
@@ -108,6 +116,43 @@ class PendingOccurrenceResponse(BaseModel):
     occurrence_date: date
     # Solo la ocurrencia más antigua de cada regla se puede confirmar o saltar (D9).
     is_next: bool
+
+
+class PaymentOccurrence(BaseModel):
+    """Ocurrencia que se puede dar por pagada con un movimiento ya registrado (Fase 52)."""
+
+    rule_id: int
+    name: str
+    type: RecurringType
+    amount: Decimal
+    currency: str
+    occurrence_date: date
+    # Sobre activo de la regla: enlazar no lo descuenta (D52-7).
+    fund_name: str | None = None
+
+
+class PaymentMatchResponse(PaymentOccurrence):
+    transaction_id: int
+    transaction_amount: Decimal
+    transaction_date: datetime
+    transaction_description: str | None = None
+    paid_with_fund: bool
+
+
+class PaymentCandidate(BaseModel):
+    id: int
+    amount: Decimal
+    date: datetime
+    description: str | None = None
+    account_name: str
+    category_name: str
+    # Cumple los criterios de "parecido" (D52-2); van primero.
+    is_match: bool
+    paid_with_fund: bool
+
+
+class PaymentCandidatesResponse(PaymentOccurrence):
+    items: list[PaymentCandidate]
 
 
 class CalendarItem(BaseModel):

@@ -9,6 +9,17 @@
 
 ---
 
+## Fase 52: recurrentes pagados a mano (2026-12-29)
+
+Backend y frontend, con migración (`c4d8e1f7a263`: dos columnas opcionales en `transactions`). Spec `docs/specs/fase_52_spec.md`.
+
+- **"Libre este mes"** ya no resta dos veces un recurrente que registraste a mano, si le dices a la app que es el mismo.
+- **Al registrar** un movimiento parecido a un recurrente pendiente, pregunta si es ese pago. Nunca lo enlaza sola.
+- **En Recurrentes**, "Ya lo pagué" o "Ya lo recibí" permite elegir el movimiento, también antes del vencimiento si vence este mes.
+- **Sin mover dinero:** no cambian los saldos, el monto de la regla ni el sobre. Si la regla usa un sobre y el gasto no, lo avisa.
+
+---
+
 ## CI y tests de componentes (2026-12-29)
 
 - **CI:** GitHub Actions corre lint, formato, tests y build del backend y del frontend en cada PR y en `main`. No bloquea el merge.
