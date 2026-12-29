@@ -1,11 +1,11 @@
 ---
 name: run-tests
-description: Run the full backend and frontend check suite (pytest, ruff, eslint, prettier, vitest) for Oikos. Use before considering a change done, since there's no CI yet — this is the manual substitute.
+description: Run the full backend and frontend check suite (pytest, ruff, eslint, prettier, vitest) for Oikos. Use before considering a change done; CI runs the same checks on every PR.
 ---
 
 # Run Tests
 
-Oikos has no CI/CD configured yet (tracked in `docs/TODO.md` under "Más adelante"). This skill is the manual pre-commit gate until that exists.
+`.github/workflows/ci.yml` runs these checks plus `pnpm build` on every PR and on `main`. It does not block merging, so run this skill before opening a PR. If you add a check here, add it there too.
 
 ## Steps
 
@@ -36,14 +36,14 @@ Run all of these from the repo root. Report failures grouped by suite; don't sto
    cd frontend && pnpm format:check
    ```
 
-5. **Frontend unit tests** (vitest, only pure `lib/` functions — Fase 41):
+5. **Frontend tests** (vitest: `lib/` functions and components):
    ```sh
    cd frontend && pnpm test
    ```
 
 ## Notes
 
-- The frontend suite is vitest on pure `lib/` functions only (no component tests / React Testing Library, see `docs/TODO.md`); there is no `tsc` typecheck script — `pnpm build` typechecks, but don't invent a separate one.
+- Component tests (`components/**/*.test.tsx`, React Testing Library) start with `// @vitest-environment jsdom`; `lib/` tests run in node. There is no `tsc` typecheck script — `pnpm build` typechecks, but don't invent a separate one.
 - With Docker down the backend suite aborts with exit code 2 (it never falls back to SQLite silently) — report that, don't route around it.
 - If `ruff format --check` or `pnpm format:check` fail, offer to run the writing variant (`ruff format .` / `pnpm format`) rather than hand-fixing formatting.
 - A failing test is not automatically a regression to fix silently — report what failed and let the user decide, unless they've asked you to fix as you go.

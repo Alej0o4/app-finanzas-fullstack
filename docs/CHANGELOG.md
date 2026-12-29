@@ -9,6 +9,13 @@
 
 ---
 
+## CI y tests de componentes (2026-12-29)
+
+- **CI:** GitHub Actions corre lint, formato, tests y build del backend y del frontend en cada PR y en `main`. No bloquea el merge.
+- **Tests del frontend:** React Testing Library para componentes, empezando por `EditTransactionModal`, y tests de `lib/dates.ts` y `lib/dateRanges.ts`.
+
+---
+
 ## Fix: movimientos al día y un solo modal de edición (2026-12-29)
 
 Solo frontend.
