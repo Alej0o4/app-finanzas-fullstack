@@ -7,17 +7,6 @@
 
 ## Problemas reales
 
-Los tres primeros son solo de frontend y no necesitan decisiones.
-
-- [ ] **Transacciones muestra filas viejas tras editar o borrar.** Con más de una página cargada solo se vuelve a pedir
-  la última (`skip` actual) y la unión descarta los ids ya cargados: una fila editada puede seguir con datos viejos y una
-  borrada, en la lista, hasta recargar. Visto leyendo `app/(dashboard)/transactions/page.tsx`, sin reproducir.
-  `/categories/[id]` ya lo resuelve con una query por página.
-- [ ] **`/accounts/[id]` y `/categories/[id]` tienen su propio modal de edición.** Conservan errores ya corregidos en
-  `EditTransactionModal` (Fase 31, F2/F3): validación nativa sin error por campo y categoría visible distinta de la
-  enviada. Se cierra reutilizando ese modal.
-- [ ] **Avisar antes de desvincular un gasto de su sobre.** Al cambiar la cuenta de un gasto enlazado,
-  `EditTransactionModal` lo desvincula sin decirlo (manda `fund_id: null`). El dueño espera un aviso antes de guardar.
 - [ ] **"Libre este mes" resta dos veces un recurrente pagado a mano**, hasta saltar la ocurrencia: la app no relaciona
   un gasto registrado aparte con su regla. Confirmar desde "Por revisar" lo evita. Falta decidir cómo relacionarlos.
 - [ ] **Las alertas de presupuesto cuentan lo pagado con sobres** (Fase 36, D8), aunque ya estuviera provisionado. Falta
@@ -33,8 +22,6 @@ Los tres primeros son solo de frontend y no necesitan decisiones.
 
 Para cuando se toque ese código.
 
-- [ ] Extraer `invalidateAfterTransactionChange(queryClient)`: `useRecurring.ts`, `TransactionModal`, la captura y las
-  páginas de movimientos repiten la lista de claves a invalidar.
 - [ ] `app/services/cdt.py` duplica la construcción de `Transfer` de constitución y de redención, y repite
   `_constitucion`/`_vinculos`: extraer un helper en `services/transfers.py`.
 - [ ] `_resolver_fecha` (router de transacciones) e `instante_de_fecha` (transfers) están duplicadas.

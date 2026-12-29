@@ -9,6 +9,18 @@
 
 ---
 
+## Fix: movimientos al día y un solo modal de edición (2026-12-29)
+
+Solo frontend.
+
+- **Transacciones** mostraba datos viejos tras editar o borrar con más de una página cargada: las páginas se acumulaban en estado local y solo se volvía a pedir la última. Ahora hay una query por página y se refrescan todas.
+- **Cuentas y categorías** editan con el mismo modal que Transacciones: errores por campo, "Mostrar todas las categorías" y "Pagar con sobre". Antes, cambiar ahí la cuenta de un gasto con sobre fallaba.
+- **Desvincular un sobre:** cambiar la cuenta de un gasto pagado con sobre, o pasarlo a ingreso, explica las consecuencias en el formulario y pide confirmación al guardar. Volver a la cuenta original restaura el sobre.
+- **Diálogos:** Escape y Tab solo actúan sobre el diálogo de arriba cuando hay uno encima de otro.
+- **Código:** `invalidateAfterTransactionChange` reemplaza las listas repetidas de claves a invalidar.
+
+---
+
 ## Fase 51: login con Google y correos deshabilitados (2026-12-28)
 
 Backend y frontend, sin migración. Spec `docs/specs/fase_51_spec.md`.

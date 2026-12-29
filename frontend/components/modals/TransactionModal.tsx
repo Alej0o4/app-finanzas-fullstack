@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { queryKeys } from '@/lib/queryKeys';
+import { invalidateAfterTransactionChange } from '@/lib/invalidateAfterTransactionChange';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
 import { getApiError } from '@/lib/utils';
@@ -102,21 +102,7 @@ export default function TransactionModal({
     onSuccess: (created, variables) => {
       // Antes de invalidar: el nombre del sobre sale del caché de la lista de sobres.
       const fundNotice = fundSpendNotice(queryClient, created, variables.fund_id);
-      for (const queryKey of [
-        queryKeys.transactions.all(),
-        queryKeys.accounts.all(),
-        queryKeys.dashboard.summary(),
-        queryKeys.budgets.progress(),
-        ['analytics-cashflow'],
-        ['analytics-categories'],
-        queryKeys.dashboard.categoryBreakdown(),
-        queryKeys.accounts.summary(),
-        // Fase 36: un gasto enlazado cambia el saldo y los gastos enlazados de algún sobre.
-        queryKeys.funds.all(),
-        queryKeys.funds.details(),
-      ]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+      void invalidateAfterTransactionChange(queryClient);
 
       toast.success('Transacción creada correctamente', { description: fundNotice });
       onSuccess?.();

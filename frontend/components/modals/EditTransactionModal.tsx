@@ -10,7 +10,10 @@ import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
 import { validateAmountText } from '@/lib/validateAmount';
 import { getVisibleCategories } from '@/lib/categoryVisibility';
 import { dayInZone, todayInZone } from '@/lib/dates';
+import { fundUnlinkWarning } from '@/lib/fundUnlinkWarning';
+import { useFunds } from '@/lib/hooks/useFunds';
 import { useTimezone } from '@/lib/hooks/useTimezone';
+import { useConfirmStore } from '@/store/useConfirmStore';
 import type { Account, Category, Transaction, UpdateTransactionPayload } from '@/types/api';
 
 interface EditTransactionModalProps {
@@ -52,6 +55,33 @@ export default function EditTransactionModal({
   const [editFundId, setEditFundId] = useState(
     originalFundId === null ? '' : String(originalFundId)
   );
+  // Cambiar la cuenta o pasar a ingreso obliga a soltar el sobre (el backend responde 409 si no):
+  // se avisa en el formulario y se confirma al guardar. Elegir "Ninguno" a mano no avisa.
+  const originalAccountId = String(transaction.account_id);
+  const { data: funds } = useFunds({ includeArchived: originalFundId !== null });
+  const originalFund = funds?.find((f) => f.id === originalFundId);
+  const unlinkWarning =
+    originalFundId !== null && (editType === 'income' || editAccountId !== originalAccountId)
+      ? fundUnlinkWarning({
+          fund: originalFund,
+          appliedAmount: Number(transaction.fund_applied_amount ?? 0),
+          currency: transaction.currency,
+          becomesIncome: editType === 'income',
+          nextFundName: funds?.find((f) => String(f.id) === editFundId)?.name,
+        })
+      : null;
+
+  // Al volver al gasto y la cuenta originales se restaura lo que tenía elegido ahí: el sobre
+  // original o, si el usuario lo cambió a mano, su elección.
+  const [fundOnOriginalAccount, setFundOnOriginalAccount] = useState(editFundId);
+  const syncFund = (nextType: string, nextAccountId: string) =>
+    setEditFundId(
+      nextType === 'expense' && nextAccountId === originalAccountId ? fundOnOriginalAccount : ''
+    );
+  const handleFundChange = (fundId: string) => {
+    setEditFundId(fundId);
+    if (editAccountId === originalAccountId) setFundOnOriginalAccount(fundId);
+  };
   // Fase 31 F3 (Q10, QA-009, H13): el toggle arranca activado si la categoría original de
   // la transacción es de la otra naturaleza que su tipo (un reembolso) — así el selector no
   // arranca en "Selecciona…" perdiendo la categoría real. `categories` puede llegar
@@ -97,7 +127,7 @@ export default function EditTransactionModal({
 
   const handleTypeChange = (newType: 'income' | 'expense') => {
     setEditType(newType);
-    setEditFundId('');
+    if (newType !== editType) syncFund(newType, editAccountId);
     resetCategoryIfNotVisible(newType, showAllCategories);
   };
 
@@ -134,7 +164,7 @@ export default function EditTransactionModal({
           ? { fund_id: null }
           : {};
 
-    onSave({
+    const payload: UpdateTransactionPayload = {
       id: transaction.id,
       description: editDescription.trim() || null,
       amount: Number(editAmount),
@@ -143,7 +173,15 @@ export default function EditTransactionModal({
       account_id: Number(editAccountId),
       category_id: Number(editCategoryId),
       ...fundPayload,
-    });
+    };
+    // Con el sobre archivado no hay nada que confirmar: el backend rechaza el cambio y lo explica.
+    if (unlinkWarning && originalFund?.status !== 'archived') {
+      useConfirmStore
+        .getState()
+        .confirm(`${unlinkWarning} ¿Guardar el cambio?`, () => onSave(payload), 'Guardar');
+      return;
+    }
+    onSave(payload);
   };
 
   return (
@@ -194,7 +232,7 @@ export default function EditTransactionModal({
             value={editAccountId}
             onChange={(e) => {
               setEditAccountId(e.target.value);
-              setEditFundId('');
+              syncFund(editType, e.target.value);
             }}
             error={editErrors.accountId}
             className="bg-background appearance-none"
@@ -242,10 +280,19 @@ export default function EditTransactionModal({
           <PayWithFundSelect
             accountId={editAccountId}
             value={editFundId}
-            onChange={setEditFundId}
+            onChange={handleFundChange}
             linkedFundId={originalFundId}
           />
         )}
+
+        {/* Región viva siempre montada: si se monta ya con texto, el lector no la anuncia. */}
+        <div role="status" className="mb-0!">
+          {unlinkWarning && (
+            <p className="border-warning/30 bg-warning/10 text-text mb-4 rounded-xl border p-3 text-sm">
+              {unlinkWarning}
+            </p>
+          )}
+        </div>
 
         <Input
           ref={editDateRef}

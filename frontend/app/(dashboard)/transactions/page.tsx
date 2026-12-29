@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
 import { getApiError } from '@/lib/utils';
 import { useQueryParamState, useQueryParamsBatch } from '@/hooks/useQueryParamState';
-import { queryKeys } from '@/lib/queryKeys';
-import { fundSpendNotice } from '@/lib/fundSpendNotice';
-import { useMovements } from '@/lib/hooks/useTransactions';
+import {
+  useDeleteTransaction,
+  useMovementPages,
+  useUpdateTransaction,
+} from '@/lib/hooks/useTransactions';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
 import TransactionFilters, {
@@ -22,7 +23,7 @@ import TransferModal from '@/components/modals/TransferModal';
 import { useDeleteTransfer } from '@/lib/hooks/useTransfers';
 import { Repeat } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import type { Movement, Transaction, Transfer, UpdateTransactionPayload } from '@/types/api';
+import type { Transaction, Transfer } from '@/types/api';
 import {
   normalizeCategoryParam,
   selectedCategoryIds,
@@ -153,7 +154,6 @@ function TransactionsPageContent() {
   }, [displayTimezone, datePreset, startDate, endDate]);
 
   // Edit modal state
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   // Cada apertura del modal incrementa esta key para forzar un remount de
   // EditTransactionModal: garantiza que el formulario siempre arranque desde los valores
@@ -162,10 +162,7 @@ function TransactionsPageContent() {
   // campos explícitamente en cada click).
   const [editSessionKey, setEditSessionKey] = useState(0);
 
-  // Paginación
-  const [skip, setSkip] = useState(0);
-  const [allItems, setAllItems] = useState<Movement[]>([]);
-  const [total, setTotal] = useState(0);
+  const [pageCount, setPageCount] = useState(1);
 
   // La lista se reinicia cuando un filtro cambia de verdad, no en cada clic: elegir la opción que ya
   // estaba no cambia la consulta, y vaciar la lista ahí la dejaba en blanco (Fase 46).
@@ -180,9 +177,7 @@ function TransactionsPageContent() {
   const [listKey, setListKey] = useState(filterKey);
   if (listKey !== filterKey) {
     setListKey(filterKey);
-    setSkip(0);
-    setAllItems([]);
-    setTotal(0);
+    setPageCount(1);
   }
 
   // Fase 34 F3: los límites viajan como días `YYYY-MM-DD` (el valor del `<input type="date">` /
@@ -196,7 +191,7 @@ function TransactionsPageContent() {
   const dateRangeInverted = Boolean(startDate && endDate && startDate > endDate);
 
   const params = useMemo(() => {
-    const p: Record<string, string | number | boolean | number[]> = { skip, limit: PAGE_SIZE };
+    const p: Record<string, string | number | boolean | number[]> = {};
 
     if (startDateParam) p.start_date = startDateParam;
     if (endDateParam) p.end_date = endDateParam;
@@ -206,17 +201,11 @@ function TransactionsPageContent() {
     if (hideTransfers) p.include_transfers = false;
 
     return p;
-  }, [
-    skip,
-    startDateParam,
-    endDateParam,
-    categoryFilter,
-    typeFilter,
-    accountFilter,
-    hideTransfers,
-  ]);
+  }, [startDateParam, endDateParam, categoryFilter, typeFilter, accountFilter, hideTransfers]);
 
-  const { data, isFetching, isError, error, refetch } = useMovements(params, {
+  const { items, total, isFetching, isLoadingMore, error } = useMovementPages(params, {
+    pageCount,
+    pageSize: PAGE_SIZE,
     enabled: !dateRangeInverted && timezoneReady,
   });
 
@@ -224,54 +213,17 @@ function TransactionsPageContent() {
 
   const { data: categories } = useCategories();
 
-  // Acumula páginas conforme llegan — sincroniza React Query con estado local
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+  // Fase 31 F6 (QA-010): un error con filas ya cargadas no las borra ni tapa los filtros: se avisa
+  // con un toast y "Cargar más" queda disponible para reintentar. El id evita repetirlo.
   useEffect(() => {
-    if (!data) return;
-    setTotal(data.total);
-    // Sin repetir ids: la misma página puede llegar dos veces (reintento automático de
-    // React Query + "Cargar más" reintentando esa página tras un error, QA Fase 31).
-    setAllItems((prev) => {
-      if (skip === 0) return data.items;
-      // Los ids se repiten entre transacciones y transferencias: la identidad es `kind-id`.
-      const cargados = new Set(prev.map((t) => `${t.kind}-${t.id}`));
-      return [...prev, ...data.items.filter((t) => !cargados.has(`${t.kind}-${t.id}`))];
-    });
-  }, [data]);
+    if (error && items.length > 0) toast.error(getApiError(error), { id: 'movements-error' });
+    // Solo cuando aparece el error, no cada vez que cambian las filas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
-  // Fase 31 F6: un rango invertido limpia lo que hubiera cargado antes (como
-  // al cambiar de filtro) — el área de la lista no debe mostrar ítems de un filtro previo ni
-  // el mensaje de "Aún no tienes movimientos", solo el error de campo bajo "Fecha final".
-  useEffect(() => {
-    if (dateRangeInverted) {
-      setSkip(0);
-      setAllItems([]);
-      setTotal(0);
-    }
-  }, [dateRangeInverted]);
-
-  // Fase 31 F6 (QA-010): un error al pedir otra página ("Cargar más") no debe borrar lo
-  // ya cargado ni tapar los filtros — se avisa con un toast y el botón vuelve a quedar
-  // disponible para reintentar. Se dedupe con un ref para no repetir el toast mientras
-  // React Query siga reportando el mismo error entre renders.
-  const lastLoadMoreErrorRef = useRef<unknown>(null);
-  useEffect(() => {
-    if (isError && skip > 0 && error !== lastLoadMoreErrorRef.current) {
-      lastLoadMoreErrorRef.current = error;
-      toast.error(getApiError(error));
-    }
-    if (!isError) {
-      lastLoadMoreErrorRef.current = null;
-    }
-  }, [isError, error, skip]);
-
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-
-  const hasMore = total > allItems.length;
-  const loadingInitial =
-    allItems.length === 0 && (isFetching || !timezoneReady) && !dateRangeInverted;
-  const loadingMore = isFetching && allItems.length > 0;
-  const initialLoadFailed = isError && allItems.length === 0 && !dateRangeInverted;
+  const hasMore = total > items.length;
+  const loadingInitial = items.length === 0 && (isFetching || !timezoneReady) && !dateRangeInverted;
+  const initialLoadFailed = !!error && items.length === 0 && !dateRangeInverted;
 
   const changePeriod = (preset: DatePreset) => {
     // "Personalizado" parte de las fechas que ya estaban puestas: la lista no cambia hasta editarlas.
@@ -316,68 +268,14 @@ function TransactionsPageContent() {
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      await api.delete(`transactions/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() });
-      queryClient.invalidateQueries({ queryKey: ['analytics-cashflow'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics-categories'] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.categoryBreakdown() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.summary() });
-      // Fase 36: un gasto enlazado cambia el saldo y los gastos enlazados de algún sobre.
-      queryClient.invalidateQueries({ queryKey: queryKeys.funds.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.funds.details() });
-      toast.success('Transacción eliminada');
-    },
-    onError: (error: unknown) => {
-      toast.error(getApiError(error));
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async (payload: UpdateTransactionPayload) => {
-      const response = await api.put(`transactions/${payload.id}`, payload);
-      return response.data as Transaction;
-    },
-    onSuccess: (updated, variables) => {
-      // Antes de invalidar: el nombre del sobre sale del caché de la lista de sobres.
-      const fundNotice = fundSpendNotice(
-        queryClient,
-        updated,
-        variables.fund_id,
-        editingTransaction
-      );
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() });
-      queryClient.invalidateQueries({ queryKey: ['analytics-cashflow'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics-categories'] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.categoryBreakdown() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.summary() });
-      // Fase 36: un gasto enlazado cambia el saldo y los gastos enlazados de algún sobre.
-      queryClient.invalidateQueries({ queryKey: queryKeys.funds.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.funds.details() });
-      toast.success('Transacción actualizada', { description: fundNotice });
-      setIsEditModalOpen(false);
-      setEditingTransaction(null);
-    },
-    onError: (error: unknown) => {
-      toast.error(getApiError(error));
-    },
-  });
+  const deleteMutation = useDeleteTransaction();
+  const updateMutation = useUpdateTransaction();
 
   // Fase 50 (D50-18): las filas están memorizadas, así que estos cuatro callbacks tienen que ser
   // estables. `mutate` lo es; el objeto que devuelve `useMutation` cambia en cada render.
   const openEditModal = useCallback((tx: Transaction) => {
     setEditingTransaction(tx);
     setEditSessionKey((prev) => prev + 1);
-    setIsEditModalOpen(true);
   }, []);
 
   const { mutate: deleteTransaction } = deleteMutation;
@@ -398,14 +296,20 @@ function TransactionsPageContent() {
     [deleteTransfer]
   );
 
+  const retryFailedPages = () =>
+    queryClient.refetchQueries({
+      queryKey: ['transactions', 'movements'],
+      type: 'active',
+      predicate: (query) => query.state.status === 'error',
+    });
+
   const handleLoadMore = () => {
-    // Si falló la página pedida, reintentar esa misma en vez de avanzar `skip`: avanzar
-    // saltaría una página entera de movimientos (review de Fase 31, F6).
-    if (isError) {
-      refetch();
+    // Si falló una página, reintentar esa misma en vez de avanzar: avanzar dejaría un hueco.
+    if (error) {
+      void retryFailedPages();
       return;
     }
-    setSkip((prev) => prev + PAGE_SIZE);
+    setPageCount((prev) => prev + 1);
   };
 
   // Fase 31 F6 (Q7, QA-010): los filtros se renderizan siempre — solo el área de la lista
@@ -463,7 +367,7 @@ function TransactionsPageContent() {
         <Skeleton className="h-96 rounded-3xl" />
       ) : (
         <TransactionList
-          items={allItems}
+          items={items}
           filtered={
             typeFilter !== 'all' ||
             categoryFilter !== 'all' ||
@@ -475,14 +379,14 @@ function TransactionsPageContent() {
           categories={categories}
           total={total}
           hasMore={hasMore}
-          loadingMore={loadingMore}
+          loadingMore={isLoadingMore}
           onEdit={openEditModal}
           onDelete={handleDelete}
           onEditTransfer={openEditTransfer}
           onDeleteTransfer={handleDeleteTransfer}
           onLoadMore={handleLoadMore}
           isError={initialLoadFailed}
-          onRetry={() => refetch()}
+          onRetry={() => void retryFailedPages()}
         />
       )}
 
@@ -501,13 +405,18 @@ function TransactionsPageContent() {
       {editingTransaction && (
         <EditTransactionModal
           key={editSessionKey}
-          isOpen={isEditModalOpen}
+          isOpen
           transaction={editingTransaction}
           accounts={accounts}
           categories={categories}
           isSaving={updateMutation.isPending}
-          onClose={() => setIsEditModalOpen(false)}
-          onSave={(payload) => updateMutation.mutate(payload)}
+          onClose={() => setEditingTransaction(null)}
+          onSave={(payload) =>
+            updateMutation.mutate(
+              { payload, previous: editingTransaction },
+              { onSuccess: () => setEditingTransaction(null) }
+            )
+          }
         />
       )}
     </div>
