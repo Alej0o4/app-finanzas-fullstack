@@ -1464,6 +1464,8 @@ export interface components {
       amount_limit: string;
       /** Spent */
       spent: string;
+      /** Fund Covered */
+      fund_covered: string;
       /** Remaining */
       remaining: string;
       /** Percentage */
@@ -4469,7 +4471,9 @@ export interface operations {
   aportar_api_v1_funds__fund_id__contributions_post: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'Idempotency-Key'?: string | null;
+      };
       path: {
         fund_id: number;
       };
@@ -4504,7 +4508,9 @@ export interface operations {
   retirar_api_v1_funds__fund_id__withdrawals_post: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'Idempotency-Key'?: string | null;
+      };
       path: {
         fund_id: number;
       };

@@ -999,7 +999,8 @@ moneda.
 Body `{amount, note?}` (`amount` > 0; `note` ≤ 200). Devuelve la `FundEntryResponse` creada (aporte con
 `amount > 0`, retiro con `amount < 0`). Toman un row-lock sobre el sobre. Errores: `422` si el retiro excede
 el saldo del sobre, `409` si el sobre está archivado. Un aporte **puede** superar la meta o el saldo libre de
-la cuenta (no se bloquea).
+la cuenta (no se bloquea). Header opcional `Idempotency-Key` (Fase 53, máx. 255), única por usuario: repetirla con los
+mismos datos devuelve el movimiento original sin crear otro; con otro sobre, tipo, monto o nota, `409`.
 
 ### `POST /api/v1/funds/{fund_id}/archive` y `/unarchive`
 
@@ -1348,7 +1349,8 @@ Devuelve el progreso de los presupuestos del mes consultado, por defecto el mes 
 - `category_name`
 - `category_icon` (string | null, Fase 24 §24.4)
 - `amount_limit`
-- `spent`
+- `spent` — lo que consume el presupuesto: el gasto **sin** lo que cubrieron los sobres (Fase 53)
+- `fund_covered` (Fase 53) — lo que pagaron los sobres; fuera de `spent`, `remaining` y `percentage`
 - `remaining` (Fase 45, aditivo) — `amount_limit - spent`; negativo si el gasto pasó del límite
 - `percentage`
 - `currency` — moneda del presupuesto (`Budget.currency`); `spent` solo suma los gastos

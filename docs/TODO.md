@@ -7,14 +7,8 @@
 
 ## Problemas reales
 
-- [ ] **Las alertas de presupuesto cuentan lo pagado con sobres** (Fase 36, D8), aunque ya estuviera provisionado. Falta
-  decidir si se excluye o se muestra aparte, en `budget_alerts.spent_por_categoria_y_moneda` y en
-  `GET /dashboard/budgets-progress`.
 - [ ] **El ingreso "Rendimientos" de un CDT no está vinculado a él** (Fase 39): es una `Transaction` común, y editarla o
   borrarla desincroniza el CDT y la cuenta. Falta decidir si se bloquea o se sincroniza.
-- [ ] **Un aporte o retiro de sobre se puede duplicar al reintentar** (Fase 35, D7), prioridad baja. El frontend lo
-  previene con el botón deshabilitado, pero el servidor no: si la respuesta se pierde, el reintento lo repite.
-  `IdempotencyKey` no sirve tal cual, es de transacciones (`transaction_id NOT NULL`).
 
 ## Limpieza de código y detalles menores
 

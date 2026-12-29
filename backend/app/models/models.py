@@ -214,6 +214,7 @@ class FundEntry(Base):
     period = Column(String(7), nullable=False)  # "YYYY-MM" en la zona del usuario
     transaction_id = Column(Integer, ForeignKey("transactions.id"), nullable=True)
     note = Column(String(200), nullable=True)
+    idempotency_key = Column(String(255), nullable=True)  # Fase 53: solo aportes y retiros manuales
 
     fund = relationship("Fund", back_populates="entries")
 
@@ -227,6 +228,14 @@ class FundEntry(Base):
         Index("ix_fund_entries_fund_id_occurred_at", "fund_id", "occurred_at"),
         # Fase 36 (D13): no único; "a lo sumo un sobre por transacción" lo garantiza el servicio.
         Index("ix_fund_entries_transaction_id", "transaction_id"),
+        Index(
+            "uq_fund_entries_user_key",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
     )
 
 

@@ -91,6 +91,42 @@ class TestAportesParalelos:
         assert len(detalle["entries"]) == 9
 
 
+class TestMismaClaveEnParalelo:
+    def test_ocho_envios_del_mismo_aporte_cuentan_uno(self, real_client, real_register_and_login, real_make_account):
+        usuario, fondo = _preparar(
+            real_client, real_register_and_login, real_make_account, "fondos-clave@example.com", "10.00"
+        )
+        cabeceras = usuario["headers"] | {"Idempotency-Key": "la-misma"}
+
+        def _aportar(_: int) -> int:
+            return real_client.post(
+                f"{URL}{fondo['id']}/contributions", json={"amount": "5.00"}, headers=cabeceras
+            ).status_code
+
+        assert _disparar(8, _aportar) == [200] * 8
+        detalle = real_client.get(f"{URL}{fondo['id']}", headers=usuario["headers"]).json()
+        assert Decimal(str(detalle["balance"])) == Decimal("15.00")
+
+    def test_en_dos_sobres_a_la_vez_solo_entra_uno(self, real_client, real_register_and_login, real_make_account):
+        usuario, fondo = _preparar(
+            real_client, real_register_and_login, real_make_account, "fondos-clave2@example.com", "10.00"
+        )
+        otro = real_client.post(
+            URL,
+            json={"name": "Otro", "kind": "goal", "account_id": fondo["account_id"], "target_amount": "100.00"},
+            headers=usuario["headers"],
+        ).json()
+        cabeceras = usuario["headers"] | {"Idempotency-Key": "la-misma"}
+
+        def _aportar(i: int) -> int:
+            destino = (fondo, otro)[i % 2]
+            return real_client.post(
+                f"{URL}{destino['id']}/contributions", json={"amount": "5.00"}, headers=cabeceras
+            ).status_code
+
+        assert sorted(_disparar(2, _aportar)) == [200, 409]
+
+
 class TestRetiroYArchivoParalelos:
     def test_archivar_mientras_se_retira_nunca_deja_saldo_en_un_archivado(
         self, real_client, real_register_and_login, real_make_account

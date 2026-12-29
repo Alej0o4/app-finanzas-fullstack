@@ -7,12 +7,14 @@ no reintroducir el bug de mezclar monedas que ya se corrigió una vez ahí.
 """
 
 import logging
+from collections import defaultdict
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.budget_recurrence import ensure_recurring_budgets_for_period
@@ -31,10 +33,20 @@ THRESHOLDS = [
 ]
 
 
+class GastoDelPeriodo(NamedTuple):
+    cuenta: Decimal  # lo que consume el presupuesto: el gasto menos lo que pagaron los sobres
+    con_sobres: Decimal
+
+
+SIN_GASTO = GastoDelPeriodo(Decimal("0.00"), Decimal("0.00"))
+
+
 def spent_por_categoria_y_moneda(
     db: Session, user_id: int, category_ids: list[int], month: int, year: int, tz: ZoneInfo
-) -> dict[tuple[int, str], Decimal]:
+) -> dict[tuple[int, str], GastoDelPeriodo]:
     """Gasto del período agrupado por `(category_id, currency)` — Fase 11 §11.1.
+
+    Separa lo que cuenta para el presupuesto de lo que cubrieron los sobres (Fase 53, D53-1).
 
     Fuente única de "cuánto gasté" para presupuestos: lo usa tanto
     `dashboard.obtener_progreso_presupuestos` (lectura) como
@@ -52,24 +64,38 @@ def spent_por_categoria_y_moneda(
     # obligatoria y es la razón por la que `rango_mes` no valida nada.
     primer_dia, limite = rango_mes(year, month, datetime.now(UTC), tz)
 
-    spent_rows = (
+    clave = (models.Transaction.category_id, models.Transaction.currency)
+    del_periodo = (
+        models.Transaction.user_id == user_id,
+        models.Transaction.type == "expense",
+        models.Transaction.category_id.in_(category_ids),
+        models.Transaction.date >= primer_dia,
+        models.Transaction.date < limite,
+    )
+    gastado = db.query(*clave, func.sum(models.Transaction.amount)).filter(*del_periodo).group_by(*clave).all()
+    # Lo que puso el sobre en cada gasto es el neto de sus entradas; tras desvincularlo es 0 (Fase 36).
+    # Se topa en el monto del gasto: bajarlo con el sobre ya archivado no toca el libro (Fase 36, D16)
+    # y el exceso descontaría de los demás gastos de la categoría.
+    aplicado = -func.sum(models.FundEntry.amount)
+    por_gasto = (
         db.query(
-            models.Transaction.category_id,
-            models.Transaction.currency,
-            func.sum(models.Transaction.amount).label("spent"),
+            *clave,
+            case((aplicado > models.Transaction.amount, models.Transaction.amount), else_=aplicado).label("cubierto"),
         )
-        .filter(
-            models.Transaction.user_id == user_id,
-            models.Transaction.type == "expense",
-            models.Transaction.category_id.in_(category_ids),
-            models.Transaction.date >= primer_dia,
-            models.Transaction.date < limite,
-        )
-        .group_by(models.Transaction.category_id, models.Transaction.currency)
+        .select_from(models.FundEntry)
+        .join(models.Transaction, models.Transaction.id == models.FundEntry.transaction_id)
+        .filter(*del_periodo)
+        .group_by(models.Transaction.id, *clave, models.Transaction.amount)
         .all()
     )
-
-    return {(r.category_id, r.currency): r.spent for r in spent_rows}
+    por_clave: dict[tuple[int, str], Decimal] = defaultdict(lambda: Decimal("0.00"))
+    for categoria, moneda, cubierto in por_gasto:
+        por_clave[(categoria, moneda)] += cubierto
+    return {
+        (categoria, moneda): GastoDelPeriodo(total - sobres, sobres)
+        for categoria, moneda, total in gastado
+        for sobres in [por_clave[(categoria, moneda)]]
+    }
 
 
 def _spent_for_budget(db: Session, presupuesto: models.Budget, tz: ZoneInfo) -> Decimal:
@@ -83,7 +109,7 @@ def _spent_for_budget(db: Session, presupuesto: models.Budget, tz: ZoneInfo) -> 
     spent_map = spent_por_categoria_y_moneda(
         db, presupuesto.user_id, [presupuesto.category_id], presupuesto.month, presupuesto.year, tz
     )
-    return spent_map.get((presupuesto.category_id, presupuesto.currency), Decimal("0.00"))
+    return spent_map.get((presupuesto.category_id, presupuesto.currency), SIN_GASTO).cuenta
 
 
 def evaluate_budget_thresholds_safely(

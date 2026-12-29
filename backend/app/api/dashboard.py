@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
-from app.core.budget_alerts import spent_por_categoria_y_moneda
+from app.core.budget_alerts import SIN_GASTO, spent_por_categoria_y_moneda
 from app.core.budget_recurrence import ensure_recurring_budgets_for_period
 from app.core.database import get_db
 from app.core.exceptions import CategoryNotFoundError, InternalServerError, NotFoundError
@@ -273,7 +273,7 @@ def obtener_progreso_presupuestos(
 
     progreso_lista = []
     for presupuesto in presupuestos:
-        gastado = spent_map.get((presupuesto.category_id, presupuesto.currency), Decimal("0.00"))
+        gastado, con_sobres = spent_map.get((presupuesto.category_id, presupuesto.currency), SIN_GASTO)
         porcentaje = float(gastado / presupuesto.amount_limit) * 100 if presupuesto.amount_limit > 0 else 0
         cat_name, cat_icon = cat_info_map.get(presupuesto.category_id, ("Desconocida", None))
         progreso_lista.append(
@@ -284,6 +284,7 @@ def obtener_progreso_presupuestos(
                 "category_icon": cat_icon,
                 "amount_limit": presupuesto.amount_limit,
                 "spent": gastado,
+                "fund_covered": con_sobres,
                 "remaining": presupuesto.amount_limit - gastado,
                 "percentage": round(porcentaje, 2),
                 "currency": presupuesto.currency,

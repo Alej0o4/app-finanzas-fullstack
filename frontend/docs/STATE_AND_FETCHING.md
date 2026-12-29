@@ -199,7 +199,10 @@ Los hooks de mutación de `lib/hooks/useFunds.ts` invalidan siempre:
 
 `useDeleteFund(id)` (Ajuste A1) invalida `funds.all()` y `dashboard.summary()` pero **no** `funds.byId(id)`:
 el detalle ya no existe y, con la página aún montada, refetchearlo (o quitarlo del caché) daría un 404
-visible. La página de detalle navega a `/funds` tras borrar.
+visible. La página de detalle navega a `/funds` tras borrar. También invalida `budgets-progress` y `account-budgets-progress`: sus
+gastos vuelven a contar en los presupuestos (Fase 53).
+
+`useFundMovement` exige `idempotencyKey`: `FundMovementModal` reusa la misma al reintentar los mismos datos.
 
 **Repartir un ingreso (Fase 47).** Confirmar un ingreso recurrente llama a `useIncomeSplitStore.getState().offer(id)`; al
 registrarlo lo hace `useRecurringMatchStore` cuando termina su pregunta (Fase 52, abajo);

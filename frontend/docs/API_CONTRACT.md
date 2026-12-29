@@ -248,7 +248,7 @@ en el frontend dice: "Se borra el de este mes. Si venía de meses anteriores, el
 ### Dashboard
 
 - `GET /api/v1/dashboard/summary` — incluye `monthly_flow_balance: number` desde Fase 11 §11.3, sin `null` desde Fase 31 (Decisión B9; ver "Contratos de datos" abajo). Desde Fase 29 acepta los query params `year`/`month` y devuelve tres campos nuevos: `monthly_flow_basis` (obsoleto desde Fase 31, siempre `"actual"`), `first_transaction_month` y `expense_currencies` (ver "Navegación por mes del dashboard" y "Contratos de datos > Dashboard"). El mes cerrado se acota hasta el primer instante del mes siguiente, exclusivo (Fase 31, Decisión B6).
-- `GET /api/v1/dashboard/budgets-progress` — cada fila incluye `currency` desde Fase 11 §11.1 y `category_id: number` desde Fase 40 (D9, aditivo; el detalle `/categories/[id]` busca su presupuesto por `category_id` y moneda, también en meses pasados).
+- `GET /api/v1/dashboard/budgets-progress` — cada fila incluye `currency` desde Fase 11 §11.1 y `category_id: number` desde Fase 40 (D9, aditivo; el detalle `/categories/[id]` busca su presupuesto por `category_id` y moneda, también en meses pasados). Desde Fase 53 `spent`, `remaining` y `percentage` no cuentan lo pagado con sobres, que viene en `fund_covered`.
   Desde Fase 17 §17.2.3 acepta además un query param opcional `currency: string` (Decisión
   17.2.3): si se pasa, el backend filtra las filas a esa moneda **sin recalcular `spent`**
   (el gasto de cada presupuesto es la suma cruzada de todas las cuentas del usuario en esa
@@ -336,7 +336,7 @@ Un sobre reserva dinero de una cuenta **sin moverlo**: aportar o retirar no crea
 - `POST /api/v1/funds/split` (Fase 47) — body `{ transaction_id, items: { fund_id, amount }[] }`, header `Idempotency-Key` (una por diálogo) → `204` sin body. Todos los aportes o ninguno; repetir la clave no aporta dos veces. `422` si la suma supera el ingreso o un sobre es de otra cuenta; `409` si uno está archivado.
 - `GET /api/v1/funds/{id}` — `FundDetail` (= `Fund` + `entries`, los 50 movimientos más recientes).
 - `PUT /api/v1/funds/{id}` — parcial: `name`, `account_id` (misma moneda), `target_amount`/`target_months`, `target_date` (`null` la quita; `422` en un `annual_expense`), `monthly_contribution` (`null` lo quita).
-- `POST /api/v1/funds/{id}/contributions` y `/withdrawals` — body `{ amount, note? }` (`amount` positivo; el signo lo pone el endpoint). `422` si el retiro excede el saldo; `409` si el sobre está archivado.
+- `POST /api/v1/funds/{id}/contributions` y `/withdrawals` — body `{ amount, note? }` (`amount` positivo; el signo lo pone el endpoint), header opcional `Idempotency-Key`: repetir la clave con los mismos datos devuelve el movimiento original y con otros da `409` (Fase 53). `422` si el retiro excede el saldo; `409` si el sobre está archivado.
 - `POST /api/v1/funds/{id}/archive` (`409` con saldo distinto de 0) y `/unarchive`.
 - `DELETE /api/v1/funds/{id}` → `204` sin body: borra el sobre y su historial en cualquier estado o saldo (el saldo vuelve al disponible; las cuentas no cambian). Al borrar, invalida `funds` y `dashboardSummary` (no toca el detalle, la página navega a `/funds`).
 - `GET /api/v1/dashboard/summary` suma `accounts_total`, `committed` y `free_to_spend` (ver "Contratos de datos > Dashboard").
