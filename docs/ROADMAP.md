@@ -43,7 +43,6 @@ Criterio: ¿hace más fácil o más claro registrar, entender **y planear** mis 
 | Baja | **Filtro por moneda en `/transactions`** | Sale del `/code-review` del clic en Analítica (2026-11-28): con USD o una moneda distinta a la preferida y "Todas las cuentas", los totales del gráfico son de una sola moneda pero la lista de destino mezcla monedas. El filtro por tipo llegó sin este en la Fase 46. |
 | Baja | **`◀ ▶` en los chips de `/transactions`** | Separado de la Fase 30 (Q3). Mismo patrón que Analítica (`?ref=`, título dinámico); falta decidir cómo convive con las fechas editadas a mano. |
 | Baja | **Multi-moneda ampliado** (tasas de cambio) | El modelo ya soporta agrupación por moneda; la conversión no está y no se necesita todavía. |
-| Baja | **CI y tests de componentes del frontend** | Estaban fuera de scope; el dueño los reabrió el 2026-12-28 para más adelante. Ver `docs/TODO.md`. |
 | Baja | **Recuperar el reparto de un ingreso tras "Ahora no"** | Hoy hay que aportar sobre por sobre desde `/funds` (Fase 47). |
 | Baja | **Proponer reparto con un ingreso recurrente del mes anterior** | El salario del 30 confirmado el 1 queda con fecha del mes pasado y no propone reparto (Fase 47). |
 | Baja | **Editar la frecuencia y la fecha de inicio de una regla recurrente** | Hoy exige borrarla y crearla de nuevo (Fase 37 D6). |

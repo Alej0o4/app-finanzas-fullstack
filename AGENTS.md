@@ -13,7 +13,7 @@ Este archivo es la fuente única de instrucciones para Claude Code, Codex y Open
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up   # dev: frontend :3001, backend :8001
 cd backend && ./venv/bin/pytest tests/test_x.py -k nombre           # un test; la suite necesita Docker
 cd backend && ./venv/bin/ruff check . && ./venv/bin/ruff format .
-cd frontend && pnpm lint && pnpm format && pnpm test                # pnpm, no npm; vitest solo cubre lib/
+cd frontend && pnpm lint && pnpm format && pnpm test                # pnpm, no npm; vitest cubre lib/ y components/
 cd frontend && pnpm build                                           # único typecheck
 ```
 

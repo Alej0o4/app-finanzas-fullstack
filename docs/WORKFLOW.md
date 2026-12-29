@@ -95,7 +95,8 @@ Siguiendo el `Orden de ejecución`, en orden de dependencias:
 
 ### 8. `/run-tests`
 
-pytest, ruff, eslint y prettier. Es el sustituto manual de CI (no hay CI configurado). Un test
+pytest, ruff, eslint, prettier y vitest. El CI (`.github/workflows/ci.yml`) repite lo mismo más el build en cada PR, sin
+bloquear el merge. Un test
 que falla se reporta; no se "arregla" en silencio. El `pre-commit` versionado
 (`scripts/git-hooks/pre-commit`) vuelve a correr lint/formato sobre lo que está en stage, con
 cualquier herramienta, pero no corre pytest: no reemplaza este paso.

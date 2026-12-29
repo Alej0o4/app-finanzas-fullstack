@@ -31,9 +31,3 @@ Para cuando se toque ese código.
 - [ ] `CdtFormModal`: validar en el cliente los decimales de la tasa (4) y el plazo máximo (10 años).
 - [ ] CDT, cosmético: el foco cae en `body` tras confirmar el borrado, y el botón Eliminar baja de línea en el grid de 3
   columnas a 1280 px.
-
-## Más adelante
-
-- [ ] CI: lint, tests y build en cada cambio.
-- [ ] Tests de componentes del frontend (React Testing Library). Vitest solo cubre funciones puras de `lib/`; faltan
-  también `lib/dates.ts` y `lib/dateRanges.ts`.
