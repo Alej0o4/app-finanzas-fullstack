@@ -910,6 +910,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cdts/{cdt_id}/undo-redeem': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Previa Deshacer Redencion */
+    get: operations['previa_deshacer_redencion_api_v1_cdts__cdt_id__undo_redeem_get'];
+    put?: never;
+    /** Deshacer Redencion */
+    post: operations['deshacer_redencion_api_v1_cdts__cdt_id__undo_redeem_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/transfers/': {
     parameters: {
       query?: never;
@@ -1751,6 +1769,8 @@ export interface components {
       redeem_account_id?: number | null;
       /** Redeem Transfer Id */
       redeem_transfer_id?: number | null;
+      /** Income Transaction Id */
+      income_transaction_id?: number | null;
     };
     /**
      * CdtStatus
@@ -1769,6 +1789,24 @@ export interface components {
       current_value: string;
       /** Maturity Value */
       maturity_value: string;
+    };
+    /**
+     * CdtUndoPreview
+     * @description Qué pasa si se deshace la redención (Fase 54, D54-7). Sin cuenta destino no se mueve nada.
+     */
+    CdtUndoPreview: {
+      /** Account Id */
+      account_id?: number | null;
+      /** Account Name */
+      account_name?: string | null;
+      /** Currency */
+      currency: string;
+      /** Amount */
+      amount: string;
+      /** Balance After */
+      balance_after?: string | null;
+      /** Unlinked Interest */
+      unlinked_interest?: string | null;
     };
     /**
      * CdtUpdate
@@ -2593,6 +2631,8 @@ export interface components {
       fund_id?: number | null;
       /** Fund Applied Amount */
       fund_applied_amount?: string | null;
+      /** Cdt Id */
+      cdt_id?: number | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -2634,6 +2674,8 @@ export interface components {
       fund_id?: number | null;
       /** Fund Applied Amount */
       fund_applied_amount?: string | null;
+      /** Cdt Id */
+      cdt_id?: number | null;
     };
     /**
      * TransactionType
@@ -5090,6 +5132,68 @@ export interface operations {
         'application/json': components['schemas']['CdtRedeem'];
       };
     };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CdtResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  previa_deshacer_redencion_api_v1_cdts__cdt_id__undo_redeem_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cdt_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CdtUndoPreview'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  deshacer_redencion_api_v1_cdts__cdt_id__undo_redeem_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cdt_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description Successful Response */
       200: {

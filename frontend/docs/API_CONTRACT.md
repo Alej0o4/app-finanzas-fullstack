@@ -350,11 +350,13 @@ Sin cuenta vinculada no mueve saldos (Fase 38); desde la Fase 39 puede vinculars
 - `PUT /api/v1/cdts/{id}` — parcial; solo vigentes (`409` si está redimido).
 - `POST /api/v1/cdts/{id}/redeem` — body opcional `{ redeemed_on?, final_amount?, account_id? }`; `409` si ya está redimido; `422` si la fecha (o hoy) es anterior a `maturity_on` (solo se redime desde el vencimiento; la UI deshabilita "Redimir" hasta entonces). Con `account_id` (misma moneda) el dinero entra por una transferencia y, si `final_amount > principal`, la diferencia es un ingreso "Rendimientos"; `final_amount < principal` con cuenta → `422`. Sin `account_id` no crea nada.
 - `PUT` también acepta `source_account_id` (no `null`).
+- `GET /api/v1/cdts/{id}/undo-redeem` (Fase 54) — `CdtUndoPreview`: `{ account_id, account_name, currency, amount, balance_after, unlinked_interest }`, sin cambiar nada. `409` si no está redimido.
+- `POST /api/v1/cdts/{id}/undo-redeem` (Fase 54) — `Cdt` vigente otra vez; revierte capital e ingreso. `409` si no está redimido.
 - `DELETE /api/v1/cdts/{id}` → `204`; `409` si es un CDT redimido con transferencias vinculadas (el backend envía el copy, el frontend lo muestra en un toast).
 - Invalidaciones: toda mutación invalida `cdts` y lo mismo que una transferencia (cuentas, movimientos, dashboard, sobres, presupuestos/analítica).
 - `GET /api/v1/dashboard/summary` suma `cdt_total` y `net_worth` (`BalanceByCurrency[]`, foto de hoy): patrimonio = cuentas + CDT vigentes; **no** cambian `free_to_spend`/`committed`.
 
-`Cdt`: `id`, `name`, `currency`, `principal`, `rate_ea`, `opened_on`, `maturity_on`, `status` (`'active' | 'redeemed'`), `redeemed_on`, `final_amount`, `realized_interest`, `term_days`, `elapsed_days`, `accrued_interest`, `current_value`, `maturity_interest`, `maturity_value`, `days_to_maturity` (`null` si redimido; negativo si venció), `alert` (`'ok' | 'due_soon' | 'matured'`), `created_at`, `source_account_id`, `source_transfer_id`, `redeem_account_id`, `redeem_transfer_id` (Fase 39, nullable).
+`Cdt`: `id`, `name`, `currency`, `principal`, `rate_ea`, `opened_on`, `maturity_on`, `status` (`'active' | 'redeemed'`), `redeemed_on`, `final_amount`, `realized_interest`, `term_days`, `elapsed_days`, `accrued_interest`, `current_value`, `maturity_interest`, `maturity_value`, `days_to_maturity` (`null` si redimido; negativo si venció), `alert` (`'ok' | 'due_soon' | 'matured'`), `created_at`, `source_account_id`, `source_transfer_id`, `redeem_account_id`, `redeem_transfer_id` (Fase 39, nullable). `income_transaction_id` (Fase 54): su ingreso "Rendimientos".
 
 ### Transferencias y movimientos (Fase 39)
 
@@ -567,6 +569,7 @@ El frontend asume:
 - `payment_method` (opcional: `"cash" | "card" | "transfer" | null`)
 - `fund_id` (`number | null`, Fase 36) — sobre con el que se pagó el gasto; `null` si no está enlazado
 - `fund_applied_amount` (`string | null`, Fase 36) — lo que salió del sobre (≤ `amount`); `null` si no está enlazado
+- `cdt_id` (`number | null`, Fase 54) — CDT del que es el rendimiento; borrarla o cambiar monto, cuenta, tipo o fecha es `409`
 
 Reglas:
 

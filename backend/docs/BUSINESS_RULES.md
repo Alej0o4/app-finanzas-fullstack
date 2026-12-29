@@ -481,10 +481,15 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   que solo cuentan dinero líquido. Un CDT redimido deja de contar.
 - **Aviso de vencimiento solo en la UI:** `alert` = `due_soon` (1-15 días) o `matured` (vence hoy o ya venció
   sin redimir). Sin job, push ni fila en `notifications`.
-- **Estados y límites:** `active` → `redeemed` (sin vuelta atrás; si fue un error se borra). Solo un vigente se
+- **Deshacer redención (Fase 54):** el CDT vuelve a vigente, se borran la transferencia de redención y su ingreso, y la cuenta
+  pierde ese dinero aunque quede en negativo. Antes se muestra cuánto sale y en cuánto queda. Sin cuenta no mueve saldos.
+- **Ingreso "Rendimientos" enlazado (Fase 54):** `cdts.income_transaction_id`. Borrarlo o cambiarle monto, cuenta, tipo o fecha es
+  `409`; descripción y categoría se editan. Los redimidos antes de la Fase 54 se enlazaron solo si había un único ingreso
+  que coincidiera; si no, el ingreso es uno cualquiera y deshacer no lo toca.
+- **Estados y límites:** `active` ↔ `redeemed`. Solo un vigente se
   edita (`409` si no). `0 < rate_ea <= 100`, `principal > 0`, `maturity_on > opened_on`, plazo <= 10 años,
   `opened_on` entre hoy − 10 años y hoy + 1 año, hasta 50 CDT por usuario. Moneda propia, sin conversión.
-- **Concurrencia:** `PUT`/`redeem`/`DELETE` toman `FOR UPDATE`; dos `redeem` simultáneos dan un `200` y un `409`.
+- **Concurrencia:** `PUT`/`redeem`/`undo-redeem`/`DELETE` toman `FOR UPDATE` (CDT → transferencia → transacción → cuentas); dos `redeem` simultáneos dan un `200` y un `409`.
 - **Borrado de usuario:** `delete_user_cascade` borra sus CDT (y antes sus transferencias).
 
 ## Transferencias entre cuentas (Fase 39)

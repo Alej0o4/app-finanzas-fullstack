@@ -4,7 +4,7 @@ Un CDT es un módulo aparte del libro contable: por sí solo no toca `Account.ba
 `Transaction`. Desde la Fase 39 puede vincularse a una cuenta de forma **opcional** mediante
 transferencias (`source_account_id` al crear/editar, `account_id` al redimir): la transferencia de
 constitución saca el capital de la cuenta, la de redención lo devuelve y el interés realizado entra
-como un ingreso normal en la categoría base "Rendimientos" (D11/D12). Sin vínculo todo sigue
+como un ingreso en la categoría base "Rendimientos" (D11/D12), enlazado al CDT (Fase 54). Sin vínculo todo sigue
 aislado como en la Fase 38. Este módulo calcula el interés causado, los días que faltan y el aviso de vencimiento, y suma el
 CDT vigente al patrimonio total (`net_worth`), nunca al disponible real ni al fondo de emergencia.
 
@@ -26,7 +26,7 @@ from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.services import ledger
 from app.services.ownership import obtener_propio
-from app.services.transfers import bloquear_cuentas
+from app.services.transfers import bloquear_cuentas, borrar_de_cdt, crear_de_cdt
 
 CENTAVO = Decimal("0.01")
 CERO = Decimal("0.00")
@@ -118,6 +118,7 @@ def _item(
         "source_transfer_id": constitucion.id if constitucion else None,
         "redeem_account_id": redencion.to_account_id if redencion else None,
         "redeem_transfer_id": redencion.id if redencion else None,
+        "income_transaction_id": cdt.income_transaction_id,
     }
 
 
@@ -162,12 +163,15 @@ def _validar_fechas(opened_on: date, maturity_on: date, hoy: date) -> None:
         raise ValidationError("`opened_on` no puede estar a más de un año en el futuro.")
 
 
-def _vinculos(db: Session, ids: list[int]) -> dict[int, dict[str, models.Transfer]]:
+def _vinculos(db: Session, ids: list[int], *, bloquear: bool = False) -> dict[int, dict[str, models.Transfer]]:
     """Transferencias vinculadas por CDT: `constitucion` (cuenta -> CDT) y `redencion` (CDT -> cuenta)."""
     mapa: dict[int, dict[str, models.Transfer]] = {}
     if not ids:
         return mapa
-    for t in db.query(models.Transfer).filter(models.Transfer.cdt_id.in_(ids)).all():
+    consulta = db.query(models.Transfer).filter(models.Transfer.cdt_id.in_(ids))
+    if bloquear:
+        consulta = consulta.with_for_update()
+    for t in consulta.all():
         mapa.setdefault(t.cdt_id, {})["constitucion" if t.from_account_id is not None else "redencion"] = t
     return mapa
 
@@ -177,35 +181,10 @@ def _item_de(db: Session, cdt: models.Cdt, hoy: date) -> dict:
     return _item(cdt, hoy, v.get("constitucion"), v.get("redencion"))
 
 
-def _constitucion(db: Session, cdt_id: int, *, bloquear: bool = False) -> models.Transfer | None:
-    consulta = db.query(models.Transfer).filter(
-        models.Transfer.cdt_id == cdt_id, models.Transfer.from_account_id.is_not(None)
-    )
-    if bloquear:
-        consulta = consulta.with_for_update()
-    return consulta.first()
-
-
-def _constituir(
-    db: Session, user: models.User, cdt: models.Cdt, cuenta: models.Account, ahora: datetime
-) -> models.Transfer:
-    """Transferencia de constitución (D12): el capital sale de la cuenta en la fecha de apertura."""
-    t = models.Transfer(
-        user_id=user.id,
-        from_account_id=cuenta.id,
-        to_account_id=None,
-        cdt_id=cdt.id,
-        amount_out=cdt.principal,
-        currency_out=cdt.currency,
-        amount_in=cdt.principal,
-        currency_in=cdt.currency,
-        date=instante_de_dia(cdt.opened_on, ahora, get_zoneinfo(user.timezone)),
-        description=f"Constitución CDT {cdt.name}",
-    )
-    db.add(t)
-    db.flush()
-    ledger.aplicar_deltas(db, ledger.deltas_transferencia(cuenta.id, None, t.amount_out, t.amount_in))
-    return t
+def _constituir(db: Session, user: models.User, cdt: models.Cdt, cuenta: models.Account, ahora: datetime) -> None:
+    """El capital sale de la cuenta en la fecha de apertura (D12)."""
+    instante = instante_de_dia(cdt.opened_on, ahora, get_zoneinfo(user.timezone))
+    crear_de_cdt(db, cdt, cuenta.id, instante, redencion=False)
 
 
 def _categoria_rendimientos(db: Session) -> models.Category:
@@ -291,7 +270,7 @@ def actualizar(db: Session, user: models.User, cdt_id: int, datos, ahora: dateti
         _validar_fechas(nuevos["opened_on"], nuevos["maturity_on"], hoy)
 
     # Orden de locks: CDT -> transferencia -> cuentas por id (D7).
-    previa = _constitucion(db, cdt.id, bloquear=True)
+    previa = _vinculos(db, [cdt.id], bloquear=True).get(cdt.id, {}).get("constitucion")
     cuenta_nueva_id = datos.source_account_id if "source_account_id" in enviados else None
     if cuenta_nueva_id is None and previa is not None:
         cuenta_nueva_id = previa.from_account_id
@@ -367,40 +346,89 @@ def redimir(db: Session, user: models.User, cdt_id: int, datos, ahora: datetime)
     cdt.final_amount = final
     if cuenta is not None:
         instante = instante_de_dia(fecha, ahora, get_zoneinfo(user.timezone))
-        db.add(
-            models.Transfer(
-                user_id=user.id,
-                from_account_id=None,
-                to_account_id=cuenta.id,
-                cdt_id=cdt.id,
-                amount_out=cdt.principal,
-                currency_out=cdt.currency,
-                amount_in=cdt.principal,
-                currency_in=cdt.currency,
-                date=instante,
-                description=f"Redención CDT {cdt.name}",
-            )
-        )
-        ledger.aplicar_deltas(db, ledger.deltas_transferencia(None, cuenta.id, cdt.principal, cdt.principal))
+        crear_de_cdt(db, cdt, cuenta.id, instante, redencion=True)
         interes = final - cdt.principal
         if interes > 0:
             # Ingreso real (cuenta en flujo). Los ingresos no disparan alertas de presupuesto (solo gasto).
-            db.add(
-                models.Transaction(
-                    user_id=user.id,
-                    account_id=cuenta.id,
-                    category_id=_categoria_rendimientos(db).id,
-                    type="income",
-                    amount=interes,
-                    currency=cuenta.currency,
-                    date=instante,
-                    description=f"Rendimientos CDT {cdt.name}",
-                )
+            ingreso = models.Transaction(
+                user_id=user.id,
+                account_id=cuenta.id,
+                category_id=_categoria_rendimientos(db).id,
+                type="income",
+                amount=interes,
+                currency=cuenta.currency,
+                date=instante,
+                description=f"Rendimientos CDT {cdt.name}",
             )
+            db.add(ingreso)
+            db.flush()
+            cdt.income_transaction_id = ingreso.id
             ledger.registrar_impacto(db, cuenta.id, "income", interes)
     db.flush()
     db.refresh(cdt)
     return _item_de(db, cdt, hoy)
+
+
+def _redimido(db: Session, user: models.User, cdt_id: int, *, bloquear: bool) -> tuple:
+    """`(cdt, redención, ingreso)` de un CDT redimido; las dos últimas son `None` si no movió cuentas o
+    si el ingreso no está enlazado."""
+    cdt = _obtener(db, user.id, cdt_id, bloquear=bloquear)
+    if cdt.status != "redeemed":
+        raise ConflictError("El CDT no está redimido.")
+    redencion = _vinculos(db, [cdt.id], bloquear=bloquear).get(cdt.id, {}).get("redencion")
+    ingreso = None
+    if cdt.income_transaction_id is not None:
+        consulta = db.query(models.Transaction).filter(models.Transaction.id == cdt.income_transaction_id)
+        ingreso = (consulta.with_for_update() if bloquear else consulta).first()
+    return cdt, redencion, ingreso
+
+
+def previa_deshacer(db: Session, user: models.User, cdt_id: int) -> dict:
+    """Cifras del aviso antes de deshacer una redención (Fase 54, D54-7). No cambia nada."""
+    cdt, redencion, ingreso = _redimido(db, user, cdt_id, bloquear=False)
+    if redencion is None:
+        return {"currency": cdt.currency, "amount": CERO}
+    cuenta = db.query(models.Account).filter(models.Account.id == redencion.to_account_id).one()
+    sale = redencion.amount_in + (ingreso.amount if ingreso else CERO)
+    interes = cdt.final_amount - cdt.principal
+    return {
+        "account_id": cuenta.id,
+        "account_name": cuenta.name,
+        "currency": cdt.currency,
+        "amount": sale,
+        "balance_after": cuenta.balance - sale,
+        "unlinked_interest": interes if ingreso is None and interes > 0 else None,
+    }
+
+
+def deshacer_redencion(db: Session, user: models.User, cdt_id: int, ahora: datetime) -> dict:
+    """Devuelve el CDT a vigente y saca de la cuenta el capital y el interés que entraron (Fase 54,
+    D54-4). Se permite aunque la cuenta quede en negativo. Orden de locks: CDT -> transferencia ->
+    transacción -> cuentas."""
+    cdt, redencion, ingreso = _redimido(db, user, cdt_id, bloquear=True)
+    if redencion is not None:
+        bloquear_cuentas(db, user.id, {redencion.to_account_id})
+        borrar_de_cdt(db, redencion)
+    if ingreso is not None:
+        ledger.revertir_impacto(db, ingreso.account_id, ingreso.type, ingreso.amount)
+        ingreso.deleted_at = ahora
+    cdt.income_transaction_id = None
+    cdt.status = "active"
+    cdt.redeemed_on = None
+    cdt.final_amount = None
+    db.flush()
+    db.refresh(cdt)
+    return _item_de(db, cdt, _hoy(user, ahora))
+
+
+def cdt_por_ingreso(db: Session, tx_ids: list[int]) -> dict[int, int]:
+    """`{transacción: CDT}` de los ingresos "Rendimientos" enlazados (Fase 54, D54-1)."""
+    if not tx_ids:
+        return {}
+    filas = db.query(models.Cdt.income_transaction_id, models.Cdt.id).filter(
+        models.Cdt.income_transaction_id.in_(tx_ids)
+    )
+    return {tx_id: cdt_id for tx_id, cdt_id in filas}
 
 
 def eliminar(db: Session, user: models.User, cdt_id: int) -> None:
@@ -408,17 +436,16 @@ def eliminar(db: Session, user: models.User, cdt_id: int) -> None:
     cuenta y borra la transferencia (D12); uno redimido con transferencias vinculadas es 409 (son
     historia real); uno sin vínculo se borra como en la Fase 38."""
     cdt = _obtener(db, user.id, cdt_id, bloquear=True)
-    vinculadas = db.query(models.Transfer).filter(models.Transfer.cdt_id == cdt.id).with_for_update().all()
+    vinculadas = list(_vinculos(db, [cdt.id], bloquear=True).get(cdt.id, {}).values())
     if vinculadas:
         if cdt.status != "active":
             raise ConflictError(
-                "No se puede borrar un CDT redimido con transferencias vinculadas: son parte del historial de tus cuentas."
+                "No se puede borrar un CDT redimido con transferencias vinculadas: son parte del historial de tus "
+                "cuentas. Si fue un error, deshaz la redención."
             )
         bloquear_cuentas(db, user.id, {t.from_account_id for t in vinculadas})
         for t in vinculadas:
-            viejo = ledger.deltas_transferencia(t.from_account_id, t.to_account_id, t.amount_out, t.amount_in)
-            ledger.aplicar_deltas(db, ledger.invertir_deltas(viejo))
-            db.delete(t)
+            borrar_de_cdt(db, t)
         db.flush()
     db.delete(cdt)
 

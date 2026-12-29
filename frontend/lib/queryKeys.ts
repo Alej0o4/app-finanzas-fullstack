@@ -83,6 +83,8 @@ export const queryKeys = {
     /** Fase 38: la lista (con sus `totals`) cuelga de aquí. Las mutaciones de CDT invalidan
      *  solo este prefijo y `dashboard.summary()`; no tocan cuentas, transacciones ni sobres. */
     all: () => ['cdts'] as const,
+    /** Fase 54. Fuera de `['cdts']`: deshacer invalida la lista con el diálogo aún abierto. */
+    undoPreview: (id: number) => ['cdt-undo-preview', id] as const,
   },
   budgets: {
     all: () => ['budgets'] as const,

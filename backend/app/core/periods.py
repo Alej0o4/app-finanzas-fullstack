@@ -80,6 +80,14 @@ def instante_de_dia(dia: date, ahora: datetime, tz: ZoneInfo) -> datetime:
     return mediodia_local(dia, tz)
 
 
+def instante_de_fecha(valor: date | datetime, ahora: datetime, tz: ZoneInfo) -> datetime:
+    """Instante con el que se guarda la `date` de un payload (Fase 34 B9, Fase 39 D13): solo-día →
+    `instante_de_dia`; datetime completo → tal cual (un naive se lee como UTC)."""
+    if isinstance(valor, datetime):
+        return valor
+    return instante_de_dia(valor, ahora, tz)
+
+
 def limites_semana(instante: datetime, tz: ZoneInfo) -> tuple[datetime, datetime]:
     """`[lunes 00:00 local, lunes siguiente 00:00 local)` de la semana lunes-domingo que
     contiene `instante`, en UTC aware. Fin exclusivo (Fase 34 H7)."""

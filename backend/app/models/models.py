@@ -488,8 +488,7 @@ class RecurringRule(Base):
 class Cdt(Base):
     """CDT (Fase 38 §B1): inversión a plazo fijo, módulo independiente del libro contable.
 
-    No referencia cuentas ni transacciones (D1): crear, editar, redimir o borrar un CDT no mueve
-    `Account.balance`. `opened_on`, `maturity_on` y `redeemed_on` son días de calendario en la zona
+    Sin cuenta vinculada, crear, editar, redimir o borrar un CDT no mueve `Account.balance` (D1). `opened_on`, `maturity_on` y `redeemed_on` son días de calendario en la zona
     del usuario (D15). Sin `SoftDeleteMixin`: borrar es real (D10).
     """
 
@@ -505,6 +504,12 @@ class Cdt(Base):
     status = Column(String(10), nullable=False, default="active", server_default="active")
     redeemed_on = Column(Date, nullable=True)
     final_amount = Column(Numeric(14, 2), nullable=True)
+    # Fase 54: su ingreso "Rendimientos", si se redimió con cuenta y hubo interés.
+    income_transaction_id = Column(
+        Integer,
+        ForeignKey("transactions.id", name="fk_cdts_income_transaction_id", ondelete="SET NULL"),
+        nullable=True,
+    )
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), default=func.now(), onupdate=func.now())
 
@@ -519,6 +524,7 @@ class Cdt(Base):
             name="ck_cdts_redeemed_coherent",
         ),
         Index("ix_cdts_user_id_status", "user_id", "status"),
+        Index("uq_cdts_income_transaction_id", "income_transaction_id", unique=True),
     )
 
 

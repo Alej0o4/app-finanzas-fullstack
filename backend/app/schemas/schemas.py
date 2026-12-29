@@ -27,7 +27,16 @@ from app.schemas.auth import (
 )
 from app.schemas.budgets import BudgetBase, BudgetCreate, BudgetResponse
 from app.schemas.categories import CategoryBase, CategoryCreate, CategoryResponse, CategoryType
-from app.schemas.cdt import CdtCreate, CdtListResponse, CdtRedeem, CdtResponse, CdtStatus, CdtTotals, CdtUpdate
+from app.schemas.cdt import (
+    CdtCreate,
+    CdtListResponse,
+    CdtRedeem,
+    CdtResponse,
+    CdtStatus,
+    CdtTotals,
+    CdtUndoPreview,
+    CdtUpdate,
+)
 from app.schemas.common import PaginatedResponse
 from app.schemas.dashboard import (
     BalanceByCurrency,
@@ -139,6 +148,7 @@ __all__ = [
     "CdtResponse",
     "CdtStatus",
     "CdtTotals",
+    "CdtUndoPreview",
     "CdtUpdate",
     "DashboardSummary",
     "FundCreate",

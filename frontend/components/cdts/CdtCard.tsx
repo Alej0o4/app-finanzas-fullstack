@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import { CheckCircle2, Pencil, Trash2, Undo2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
 import { formatDay, money } from '@/lib/formatters';
@@ -13,12 +13,14 @@ interface CdtCardProps {
   cdt: Cdt;
   onEdit: (cdt: Cdt) => void;
   onRedeem: (cdt: Cdt) => void;
+  onUndo: (cdt: Cdt) => void;
+  onDeleted: () => void;
 }
 
 /** Tarjeta de un CDT, vigente o redimido. Interés, valores, días y alerta vienen del backend;
  *  la barra solo pinta `elapsed_days / term_days`. */
-export default function CdtCard({ cdt, onEdit, onRedeem }: CdtCardProps) {
-  const deleteMutation = useDeleteCdt(cdt.id);
+export default function CdtCard({ cdt, onEdit, onRedeem, onUndo, onDeleted }: CdtCardProps) {
+  const deleteMutation = useDeleteCdt(cdt.id, onDeleted);
   const isActive = cdt.status === 'active';
   // El servidor rechaza redimir antes del vencimiento (422); `days_to_maturity` ya viene en la zona del usuario.
   const canRedeem = (cdt.days_to_maturity ?? 1) <= 0;
@@ -129,7 +131,14 @@ export default function CdtCard({ cdt, onEdit, onRedeem }: CdtCardProps) {
         )}
       </dl>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      {/* `px-2!` y `gap-1`: los tres botones caben en una línea en la rejilla de 3 columnas a 1280 px. */}
+      <div className="mt-3 flex flex-wrap gap-1 *:[button]:px-2!">
+        {!isActive && (
+          <Button size="sm" variant="secondary" onClick={() => onUndo(cdt)}>
+            <Undo2 size={14} aria-hidden="true" />
+            Deshacer redención
+          </Button>
+        )}
         {isActive && (
           <>
             <Button
@@ -165,7 +174,7 @@ export default function CdtCard({ cdt, onEdit, onRedeem }: CdtCardProps) {
           </Button>
         ) : (
           <p className="text-text-muted text-xs">
-            No se puede eliminar: sus transferencias son parte del historial de tus cuentas.
+            Para eliminarlo, primero deshaz la redención: su dinero entró a una cuenta.
           </p>
         )}
       </div>

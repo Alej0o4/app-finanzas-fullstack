@@ -9,6 +9,19 @@
 
 ---
 
+## Fase 54: CDT y su ingreso "Rendimientos" (2026-12-29)
+
+Backend y frontend, con migración (`e2a7c4b8d916`: una columna opcional en `cdts`). Spec `docs/specs/fase_54_spec.md`.
+
+- **El rendimiento de un CDT** queda enlazado a él: no se borra ni cambia de monto, cuenta, tipo o fecha. La descripción y la categoría sí se editan.
+- **Deshacer redención:** el CDT vuelve a estar vigente y el dinero sale de la cuenta. Antes muestra cuánto sale y en cuánto queda.
+- **CDT ya redimidos:** se enlazan solos si hay un único ingreso que coincide.
+- **Formulario de CDT:** avisa si la tasa tiene más de 4 decimales o el plazo pasa de 10 años.
+- **Detalles:** el foco ya no se pierde al borrar un CDT y los tres botones de la tarjeta caben en una línea.
+- **Limpieza:** transferencias de CDT y fechas de los payloads se arman en un solo sitio.
+
+---
+
 ## Fase 53: sobres y presupuestos (2026-12-29)
 
 Backend y frontend, con migración (`d1f5b9c3e847`: una columna opcional en `fund_entries`). Spec `docs/specs/fase_53_spec.md`.

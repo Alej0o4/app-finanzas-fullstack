@@ -86,6 +86,8 @@ class TransactionResponse(TransactionBase):
     # D3). `null` si no está enlazado; `fund_applied_amount` nunca excede `amount`.
     fund_id: int | None = None
     fund_applied_amount: Decimal | None = None
+    # Fase 54: CDT del que es el rendimiento. Bloquea borrarla y cambiar monto, cuenta, tipo o fecha.
+    cdt_id: int | None = None
 
     # 🔓 Un response model NO revalida reglas de input (QA-025): `currency` se REDECLARA
     # para no heredar el patrón de `TransactionBase`. Sin esto, una fila con una moneda
