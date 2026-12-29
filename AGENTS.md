@@ -10,16 +10,16 @@ Este archivo es la fuente única de instrucciones para Claude Code, Codex y Open
 ## Comandos
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up   # dev: frontend :3001, backend :8001
+scripts/dev.sh up                                                   # dev: frontend :3001, backend :8001
 cd backend && ./venv/bin/pytest tests/test_x.py -k nombre           # un test; la suite necesita Docker
 cd backend && ./venv/bin/ruff check . && ./venv/bin/ruff format .
 cd frontend && pnpm lint && pnpm format && pnpm test                # pnpm, no npm; vitest cubre lib/ y components/
 cd frontend && pnpm build                                           # único typecheck
 ```
 
-- `docker compose` sin más opciones apunta a **producción** en la máquina de despliegue. Para
-  `exec`, `logs` o `down` en dev usa `-p oikos-dev`. El seed solo va contra dev: ya terminó una vez
-  en la base real.
+- `docker compose` sin más opciones apunta a **producción** en la máquina de despliegue. En
+  dev usa siempre `scripts/dev.sh` (`exec`, `logs`, `down`...), que toma los secretos de `.env.dev`.
+  El seed solo va contra dev: ya terminó una vez en la base real.
 - Sin Docker, pytest aborta con código 2. `TEST_DATABASE_URL=sqlite://` corre la suite sin él, pero
   omite los tests de concurrencia.
 

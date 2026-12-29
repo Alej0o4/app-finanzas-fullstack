@@ -5,18 +5,39 @@
 
 ## Correr (Docker, recomendado)
 
-Necesita un `.env` en la raíz (copiar de `.env.example`) con `POSTGRES_PASSWORD` y `SECRET_KEY` —
-`docker compose up` falla de inmediato si falta alguno, sin fallback silencioso a un valor
-conocido. Las variables de email (`EMAIL_PROVIDER`, `SMTP_*`) son opcionales y por defecto
+Cada entorno tiene su archivo de secretos en la raíz, fuera de git y con valores distintos: `.env`
+para producción (copiar de `.env.example`) y `.env.dev` para desarrollo. Los dos necesitan
+`POSTGRES_PASSWORD` y `SECRET_KEY`; `docker compose up` falla de inmediato si falta alguno, sin
+fallback silencioso a un valor conocido. Las variables de email (`EMAIL_PROVIDER`, `SMTP_*`) son opcionales y por defecto
 `EMAIL_PROVIDER=console` (loguea el email en vez de enviarlo). `EMAIL_FLOWS_ENABLED` (default `false`) decide si
 existen la verificación de email y la recuperación por correo.
 
 ```sh
 docker compose up -d --build                                          # producción
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up      # dev, hot-reload — proyecto separado `oikos-dev`
+scripts/dev.sh up -d                                                  # dev, hot-reload — proyecto separado `oikos-dev`
 docker compose logs -f backend                                        # logs (producción)
-docker compose -p oikos-dev exec backend python -c "from app.core.seed import run_seed; run_seed()"  # seed — SOLO DEV
+scripts/dev.sh exec backend python -c "from app.core.seed import run_seed; run_seed()"  # seed — SOLO DEV
 docker compose exec backend python -c "from app.core.database import SessionLocal; from app.core.user_deletion import delete_user_by_email; db = SessionLocal(); print(delete_user_by_email(db, 'email@ejemplo.com')); db.close()"  # borrar usuario por email (Fase 21, Decisión 21.2.5)
+```
+
+**Crear `.env.dev`** (lo hace el dueño, una vez, en la raíz del checkout principal). No sobrescribe un
+archivo existente, y no hace falta nada más: `docker-compose.dev.yml` ya fija las URLs y el email.
+
+```sh
+(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\nSECRET_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env.dev)
+```
+
+**`scripts/dev.sh`** pasa sus argumentos a `docker compose` con el proyecto `oikos-dev`, los dos `-f` y
+`--env-file .env.dev`. Corre el código del checkout donde está el script; en un worktree sin
+`.env.dev` propio usa el del checkout principal. Todos comparten la misma base de dev.
+
+**`password authentication failed for user "oikos"`:** Postgres solo lee `POSTGRES_PASSWORD` al crear el
+volumen, así que cambiarla en `.env.dev` no alcanza. Para aplicarla sin perder los datos:
+
+```sh
+scripts/dev.sh up -d --wait postgres
+scripts/dev.sh exec postgres sh -c "psql -U oikos -c \"ALTER USER oikos PASSWORD '\$POSTGRES_PASSWORD'\""
+scripts/dev.sh up -d
 ```
 
 **El proyecto compose por defecto en la máquina de despliegue ES producción** (Tailscale Funnel
@@ -24,8 +45,8 @@ hace proxy a su `:3000`/`:8000`). El override de dev (Fase 31, I1) está aislado
 proyecto `oikos-dev`, su propio volumen de DB (`oikos-dev_pgdata`), puertos **`:3001`
 (frontend) / `:8001` (backend)**, `EMAIL_PROVIDER=console`, `FRONTEND_URL`/`ALLOWED_ORIGINS` en
 `localhost:3001`, `restart: "no"` y sin servicio `backup` (queda detrás de
-`profiles: ["backup"]`). Cualquier `exec`/`logs`/`down` contra dev necesita `-p oikos-dev` (o
-ambos `-f`) — **sin eso el comando le pega a producción**, que es como el usuario del seed
+`profiles: ["backup"]`). Cualquier `exec`/`logs`/`down` contra dev va con `scripts/dev.sh`
+— **con `docker compose` a secas el comando le pega a producción**, que es como el usuario del seed
 terminó una vez en la DB real (QA-002). Las cookies no distinguen puertos, así que dev y
 producción abiertos en el mismo navegador sobre `localhost` se pisan la sesión; producción se
 usa por el dominio del Funnel, así que en la práctica no chocan. `pnpm gen:types` lee del backend
@@ -92,7 +113,7 @@ cuando el problema *es* testcontainers. Nunca contra el Postgres de compose:
 
 Solo contra dev o una DB descartable — nunca producción.
 `python -c "from app.core.seed import run_seed; run_seed()"` desde `backend/` (venv activo,
-`DATABASE_URL` apuntando a una DB que no sea producción), o el comando `-p oikos-dev` de arriba —
+`DATABASE_URL` apuntando a una DB que no sea producción), o el comando con `scripts/dev.sh` de arriba —
 crea 3 cuentas, ~75 transacciones y 6 presupuestos bajo `test@test.com` / `testpass123`. Desde la Fase 37 también deja 7 sobres (uno por situación: en ritmo, cumplido, sin respaldo, archivado, en USD, con 2 gastos pagados con sobre), 7 reglas recurrentes (pendientes vencidas, al día, pausada, anual, en USD) y un cargo anual detectable como sugerencia; todas las fechas son relativas a hoy.
 
 ## Hechos operativos del despliegue
