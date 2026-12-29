@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Plus, Repeat } from 'lucide-react';
+import LinkPaymentModal from '@/components/recurring/LinkPaymentModal';
 import PendingRecurringSection from '@/components/recurring/PendingRecurringSection';
 import RecurringCalendarSection from '@/components/recurring/RecurringCalendarSection';
 import RecurringFormModal from '@/components/recurring/RecurringFormModal';
@@ -29,6 +30,7 @@ type FormState =
 
 export default function RecurringPage() {
   const [form, setForm] = useState<FormState | null>(null);
+  const [linking, setLinking] = useState<Pick<RecurringRule, 'id' | 'name' | 'type'> | null>(null);
   // Fase 50 (D50-16): las cuatro peticiones salen a la vez desde aquí. Las secciones reciben el
   // resultado por props: con `staleTime: 0`, llamar al hook al montarlas volvería a pedirlo.
   const pending = usePendingRecurring();
@@ -61,7 +63,10 @@ export default function RecurringPage() {
         </p>
       )}
 
-      <PendingRecurringSection query={pending} />
+      <PendingRecurringSection
+        query={pending}
+        onLink={({ rule_id, name, type }) => setLinking({ id: rule_id, name, type })}
+      />
 
       {/* Lo de abajo se monta cuando "Por confirmar" cargó o falló, para que no lo empuje.
           `isFetched` y no `isPending`: reintentar no debe desmontarlo. */}
@@ -103,6 +108,7 @@ export default function RecurringPage() {
                     key={rule.id}
                     rule={rule}
                     onEdit={(r) => setForm({ mode: 'edit', rule: r })}
+                    onLink={setLinking}
                   />
                 ))}
               </ul>
@@ -118,6 +124,8 @@ export default function RecurringPage() {
           />
         </>
       )}
+
+      {linking && <LinkPaymentModal rule={linking} onClose={() => setLinking(null)} />}
 
       {form && accounts && categories && (
         <RecurringFormModal

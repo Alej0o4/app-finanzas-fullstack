@@ -81,3 +81,18 @@ export function capitalizeFirst(value: string): string {
 export function formatDateLabel(isoString: string, locale = 'es-CO', timeZone?: string): string {
   return capitalizeFirst(formatDate(isoString, locale, timeZone));
 }
+
+/** Un día de calendario `YYYY-MM-DD` (zona del usuario) se pinta como día fijo: no se reinterpreta
+ *  en otra zona (mediodía UTC + `timeZone: 'UTC'`). */
+export function formatDay(day: string): string {
+  return formatDate(`${day}T12:00:00Z`, 'es-CO', 'UTC', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** Montos del backend (Decimal como string) con la moneda de su cuenta, si aún existe. */
+export function money(amount: number | string, currency: string | null): string {
+  return formatCurrency(Number(amount), currency ?? 'COP');
+}

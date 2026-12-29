@@ -2,7 +2,8 @@
 
 import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import { Chip, formatDay, money } from '@/components/recurring/recurringPresentation';
+import Chip from '@/components/ui/Chip';
+import { formatDay, money } from '@/lib/formatters';
 import { CdtAlertBadge, daysToMaturityLabel, formatRate } from '@/components/cdts/cdtPresentation';
 import { useDeleteCdt } from '@/lib/hooks/useCdts';
 import { useConfirmStore } from '@/store/useConfirmStore';

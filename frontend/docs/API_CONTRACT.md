@@ -376,10 +376,13 @@ Una regla propone una transacción cuando vence una ocurrencia; el dueño la con
 - `GET /api/v1/recurring/pending` — `PendingOccurrence[]`; solo la ocurrencia con `is_next` es accionable.
 - `POST /api/v1/recurring/{id}/confirm` — body `{ occurrence_date, amount? }` → `Transaction` (enlazada al sobre de la regla si está activo y tiene saldo). `409` si no es la próxima, no venció o la regla está pausada; `404` regla/cuenta/categoría.
 - `POST /api/v1/recurring/{id}/skip` — body `{ occurrence_date }` → `RecurringRule`. Mismos `409`.
+- `GET /api/v1/recurring/match/{transactionId}` — `PaymentMatch | null`: la regla que ese movimiento parece pagar (Fase 52).
+- `GET /api/v1/recurring/{id}/payment-candidates` — `PaymentCandidates`; `items` trae primero los `is_match`. `409` si la regla no vence este mes o está pausada.
+- `POST /api/v1/recurring/{id}/link` — body `{ occurrence_date, transaction_id }` → `RecurringRule`. No mueve dinero. `409` ocurrencia ya resuelta o movimiento ya enlazado; `422` tipo o moneda distintos.
 - `GET /api/v1/recurring/calendar` — `{ months: [{ month, items, totals }], monthly_commitment: [{ currency, amount }] }` (12 meses).
 - `GET /api/v1/recurring/suggestions` — `RecurringSuggestion[]`; no hay endpoint de "aceptar": el formulario prellena `POST /recurring/` con `frequency: 'yearly'`.
 
-`RecurringRule`: `id`, `name`, `type`, `amount`, `currency` (`null` si la cuenta se borró), `account_id`, `category_id`, `frequency` (`'weekly' | 'monthly' | 'yearly'`), `start_date`, `next_date`, `status`, `monthly_equivalent`, `is_annual`, `is_due`, `account_missing`, `category_missing`, `created_at`. Tipos en `types/api.ts` (y generados en `types/generated/api.ts`).
+`RecurringRule`: `id`, `name`, `type`, `amount`, `currency` (`null` si la cuenta se borró), `account_id`, `category_id`, `frequency` (`'weekly' | 'monthly' | 'yearly'`), `start_date`, `next_date`, `status`, `monthly_equivalent`, `is_annual`, `is_due`, `can_link`, `account_missing`, `category_missing`, `created_at`. Tipos en `types/api.ts` (y generados en `types/generated/api.ts`).
 
 ### Notificaciones (Fase 13 §13.5)
 

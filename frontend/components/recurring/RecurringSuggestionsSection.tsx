@@ -3,7 +3,7 @@
 import { Plus } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import QueryErrorState from '@/components/ui/QueryErrorState';
-import { formatDay, money } from '@/components/recurring/recurringPresentation';
+import { formatDay, money } from '@/lib/formatters';
 import type { useRecurringSuggestions } from '@/lib/hooks/useRecurring';
 import type { RecurringSuggestion } from '@/types/api';
 

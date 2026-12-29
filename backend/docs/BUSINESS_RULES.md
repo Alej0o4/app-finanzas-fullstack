@@ -453,6 +453,13 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   resta `max(0, ocurrencias − saldo)`, sumando por sobre. Confirmar aplica `min(monto, saldo)`; con el sobre archivado o
   vacío registra el gasto sin enlace, nunca lo bloquea. Un sobre con reglas no cambia de cuenta (`409`); borrarlo las deja
   sin sobre; mover la regla de cuenta exige soltarlo (`422`).
+- **Pagado a mano (Fase 52):** un movimiento ya registrado puede resolver la próxima ocurrencia, vencida o que venza este
+  mes. La app sugiere (mismo tipo, cuenta y categoría, monto ±25 %, 10 días o 3 si es semanal) y el dueño confirma; a mano
+  se puede elegir otro del mismo tipo y moneda. Solo avanza `next_date`: no toca saldos, sobres ni el monto de la regla.
+- **Vínculo (Fase 52):** `transactions.recurring_rule_id` y `recurring_occurrence`, también al confirmar. Un movimiento
+  resuelve una sola ocurrencia (`409`). Borrarlo no la reabre; borrar la regla lo deja sin vínculo, y editarlo a otro
+  tipo u otra moneda también, sin reabrirla. Las confirmaciones
+  anteriores a la Fase 52 no lo tienen. Locks: regla → transacción.
 - **Locks (Fase 46):** regla → sobre → cuenta, también al crear o editar la regla y al borrar el sobre.
 
 ## CDT (Fase 38)
