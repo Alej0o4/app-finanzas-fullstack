@@ -166,45 +166,19 @@ bajo el rótulo del mes nuevo).
 
 ## Invalidation patterns
 
-### Crear transacción
+### Crear, editar, eliminar o confirmar una transacción
 
-Cuando se crea una transacción, se invalidan como mínimo:
+Todas llaman a `invalidateAfterTransactionChange(queryClient)` (`lib/invalidateAfterTransactionChange.ts`), la
+**única lista** de lo que depende de las transacciones: movimientos, cuentas y su detalle, resumen y desglose del
+dashboard, presupuestos, Analítica y sobres. Son prefijos: cubren todos los meses, páginas y detalles en caché. Una
+query nueva que dependa de transacciones se agrega ahí, no en cada pantalla.
 
-- `transactions` (cubre también "Últimas 5 del mes" del dashboard, Fase 29)
-- `accounts`
-- `dashboardSummary`
-- `budgets-progress`
-- `analytics-cashflow`, `analytics-categories`
-- `dashboard-category-breakdown`, `accounts-summary` (Fase 11 — la card de flujo mensual y
-  el desglose por categoría del dashboard, y el total de `/accounts`, dependen de datos
-  agregados de transacciones)
+Editar y borrar usan `useUpdateTransaction` y `useDeleteTransaction` (`lib/hooks/useTransactions.ts`), con el mismo
+`EditTransactionModal` en `/transactions`, `/accounts/[id]` y `/categories/[id]`.
 
 Los dos formularios de registro (`TransactionCaptureForm`, `TransactionModal`) confirman y cierran sin
 esperar la recarga (Fase 50, D50-12): leen el aviso del sobre del caché, invalidan sin `await` y muestran el
 toast.
-
-### Editar transacción
-
-Después de editar:
-
-- `transactions` (cubre también "Últimas 5 del mes" del dashboard, Fase 29)
-- vista específica por cuenta o categoría si aplica
-- `accounts`
-- `dashboardSummary`
-- `budgets-progress`
-- `analytics-cashflow`, `analytics-categories`
-- `dashboard-category-breakdown`, `accounts-summary`
-
-### Eliminar transacción
-
-Después de borrar:
-
-- `transactions` (cubre también "Últimas 5 del mes" del dashboard, Fase 29)
-- `accounts`
-- `dashboardSummary`
-- `budgets-progress`
-- `analytics-cashflow`, `analytics-categories`
-- `dashboard-category-breakdown`, `accounts-summary`
 
 ### Crear/editar/eliminar cuenta
 
@@ -240,8 +214,7 @@ que se refresca al volver a la pantalla de sobres.
 
 **Fase 36 — crear/editar/borrar una transacción también invalida los sobres.** Un gasto enlazado
 (`fund_id`) cambia el saldo del sobre, sus `linked_expenses_*` y su "Pagado", así que cada mutación
-de transacción (`TransactionModal`, `TransactionCaptureForm`, y editar/borrar en `/transactions`,
-`/accounts/[id]` y `/categories/[id]`) suma a la lista de arriba:
+de transacción incluye en la lista de arriba:
 
 - `funds.all()` — lista de sobres (y su variante con archivados).
 - `funds.details()` → `['fund']` — prefijo de **todos** los detalles `['fund', id]` (no se sabe de
@@ -266,9 +239,7 @@ del calendario y `monthly_commitment` llegan del backend.
   sobre invalida también `recurring.all()`, porque deja sus reglas sin sobre.
   Saltar también invalida en error (un `409` por ocurrencia ya resuelta se arregla re-leyendo).
 - **Confirmar una ocurrencia** (`useConfirmRecurring`) crea una transacción normal y mueve el saldo, así
-  que además de `recurring` invalida lo mismo que crear una transacción: `transactions`, `accounts`,
-  `accounts-summary`, `dashboardSummary` (por prefijo), `dashboard-category-breakdown`, `budgets-progress`,
-  `budgets`, `analytics-cashflow`, `analytics-categories`, `funds` y `funds.details()`. Si falla (`409`/`404`)
+  que además de `recurring` llama a `invalidateAfterTransactionChange`. Si falla (`409`/`404`)
   no movió dinero y solo se invalida `recurring`.
 - **Toasts en el hook, no en `mutate(..., { onSuccess })`:** al confirmar/saltar/borrar, la fila o tarjeta se
   desmonta al refrescar la lista y TanStack no ejecuta los callbacks por-llamada de un observer
@@ -285,16 +256,17 @@ por `status` y la tarjeta del dashboard (`ReviewStrip`) comparte la misma entrad
 interés, valores, días ni totales.
 
 - **Toda mutación de CDT** (crear, editar, redimir, borrar) invalida `cdts.all()` y, desde la Fase 39 (un CDT
-  vinculado crea/borra transferencias y un ingreso "Rendimientos"), lo mismo que una transferencia más
-  presupuestos y Analítica (`useInvalidateCdts` reutiliza `useInvalidateAfterTransfer`). Editar y redimir
+  vinculado crea/borra transferencias y un ingreso "Rendimientos"), lo mismo que una transacción
+  (`useInvalidateCdts` reutiliza `invalidateAfterTransactionChange`). Editar y redimir
   invalidan también en error (un `409` por CDT ya redimido se arregla re-leyendo).
 - El toast de borrar vive en el hook (la tarjeta se desmonta al refrescar la lista).
 - `/accounts` muestra `net_worth` (`NetWorthLine`, con la query `dashboard.summary()` del mes en curso) y el dashboard, el conteo de CDT con `alert != 'ok'` (`ReviewStrip`).
 
 ### Transferencias y movimientos (Fase 39)
 
-- Feed: `useMovements` (`GET /movements/`) con key `transactions.movements(params)` = `['transactions', 'movements', params]`.
-  Cuelga del prefijo `['transactions']`, así que toda invalidación existente de `transactions.all()` lo refresca.
+- Feed: `useMovementPages` (`GET /movements/`), una query por página (`useQueries`) con key `transactions.movements(params)` = `['transactions', 'movements', params]`.
+  Cuelga del prefijo `['transactions']`: una invalidación de `transactions.all()` refresca **todas** las páginas
+  cargadas. No acumular páginas en estado local: editar o borrar solo refrescaba la última.
   `/transactions` lo usa para la lista (dedupe por `kind-id`); dashboard y páginas de cuenta/categoría siguen con
   `useTransactions`. El filtro "Ocultar transferencias" vive en la URL (`?notransfers=1` → `include_transfers=false`).
 - Mutaciones en `lib/hooks/useTransfers.ts` (`useCreateTransfer`, `useUpdateTransfer`, `useDeleteTransfer`). Todas

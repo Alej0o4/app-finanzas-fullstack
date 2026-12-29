@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { getApiError } from '@/lib/utils';
-import { useInvalidateAfterTransfer } from '@/lib/hooks/useTransfers';
+import { invalidateAfterTransactionChange } from '@/lib/invalidateAfterTransactionChange';
 import type {
   Cdt,
   CdtListResponse,
@@ -29,21 +29,14 @@ export function useCdts(options?: { enabled?: boolean }) {
   });
 }
 
-/** Fase 39: un CDT con cuenta de origen/destino crea o borra transferencias (y un ingreso
- *  "Rendimientos"), así que toda mutación invalida lo mismo que una transferencia — cuentas,
- *  movimientos, dashboard, sobres — más `cdts`. Sin cuenta vinculada sobra, pero es barato. */
+/** Fase 39: un CDT con cuenta de origen/destino crea o borra transferencias y un ingreso
+ *  "Rendimientos", así que toda mutación invalida lo mismo que una transacción, más `cdts`. */
 function useInvalidateCdts() {
   const queryClient = useQueryClient();
-  const invalidateTransferDeps = useInvalidateAfterTransfer();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.cdts.all() }),
-      invalidateTransferDeps(),
-      // El ingreso "Rendimientos" de una redención entra en flujo, presupuestos y Analítica.
-      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() }),
-      queryClient.invalidateQueries({ queryKey: ['analytics-cashflow'] }),
-      queryClient.invalidateQueries({ queryKey: ['analytics-categories'] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.categoryBreakdown() }),
+      invalidateAfterTransactionChange(queryClient),
     ]);
 }
 

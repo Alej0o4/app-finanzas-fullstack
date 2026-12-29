@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { getApiError } from '@/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { invalidateAfterTransactionChange } from '@/lib/invalidateAfterTransactionChange';
 import { queryKeys } from '@/lib/queryKeys';
 import { useIncomeSplitStore } from '@/store/useIncomeSplitStore';
 import type {
@@ -148,25 +149,10 @@ export function useConfirmRecurring() {
     onError: (error) => toast.error(getApiError(error)),
     onSettled: async (_data, error) => {
       // Un 409/404 no movió dinero: basta re-leer lo recurrente.
-      const invalidations = [
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.recurring.all() }),
-      ];
-      if (!error) {
-        invalidations.push(
-          queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.accounts.summary() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.categoryBreakdown() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all() }),
-          queryClient.invalidateQueries({ queryKey: ['analytics-cashflow'] }),
-          queryClient.invalidateQueries({ queryKey: ['analytics-categories'] }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.funds.all() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.funds.details() })
-        );
-      }
-      await Promise.all(invalidations);
+        error ? undefined : invalidateAfterTransactionChange(queryClient),
+      ]);
     },
   });
 }
