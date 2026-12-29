@@ -28,28 +28,28 @@ docker compose logs -f backend
 ### Desarrollo (hot-reload)
 
 ```sh
-# Sin rebuilds — cambios se reflejan al instante
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# Sin rebuilds — cambios se reflejan al instante. Necesita `.env.dev` (ver docs/agents/entorno-y-tests.md)
+scripts/dev.sh up
 ```
 
 Corre como proyecto aparte (`oikos-dev`), con su propia base y en los puertos `:3001` (frontend) y
-`:8001` (backend). En la máquina de despliegue, `docker compose` sin `-p oikos-dev` ni los dos `-f`
-apunta a **producción**.
+`:8001` (backend). En la máquina de despliegue, `docker compose` a secas apunta a
+**producción**; `scripts/dev.sh` siempre apunta a dev.
 
 ### Seed de datos de prueba (solo dev)
 
 ```sh
-docker compose -p oikos-dev exec backend python -c "from app.core.seed import run_seed; run_seed()"
+scripts/dev.sh exec backend python -c "from app.core.seed import run_seed; run_seed()"
 # Credenciales: test@test.com / testpass123
 ```
 
 ### Resetear la base de datos (solo dev)
 
-Sin los dos `-f`, `down -v` borra el volumen de **producción**.
+Con `docker compose` en vez de `scripts/dev.sh`, `down -v` borra el volumen de **producción**.
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v   # -v elimina el volumen de dev
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+scripts/dev.sh down -v   # -v elimina el volumen de dev
+scripts/dev.sh up --build
 ```
 
 ## Despliegue sin Docker (alternativa)

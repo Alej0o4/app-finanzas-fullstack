@@ -28,7 +28,7 @@ Este archivo resume las variables, comandos y supuestos operativos del frontend 
 docker compose up -d --build
 
 # Desarrollo (hot-reload, sin rebuilds)
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+scripts/dev.sh up
 ```
 
 `NEXT_PUBLIC_API_URL` se inyecta como build-time arg en `docker-compose.yml`. Para cambiarla, reconstruir con `--build`.

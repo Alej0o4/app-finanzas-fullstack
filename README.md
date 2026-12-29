@@ -27,15 +27,25 @@ comprometido. Ver [la visión](docs/VISION_FINANZAS_RESPONSABLES.md); aún no es
 ### Docker (recomendado)
 
 ```sh
-# Producción — levantar todo
+# Producción — levantar todo (secretos en .env)
 docker compose up -d --build
 
-# Desarrollo — hot-reload
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up
-
-# Logs
+# Logs de producción
 docker compose logs -f backend
 ```
+
+Desarrollo, con hot-reload (frontend en `:3001`, backend en `:8001`):
+
+```sh
+# Una sola vez, en la raíz del repo: genera los secretos de dev (no sobrescribe un archivo existente)
+(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\nSECRET_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env.dev)
+
+scripts/dev.sh up -d             # levantar
+scripts/dev.sh logs -f backend   # logs
+scripts/dev.sh down              # bajar; conserva la base (con -v la borra)
+```
+
+Detalle y problemas comunes: [entorno y tests](docs/agents/entorno-y-tests.md).
 
 ### Sin Docker
 
@@ -53,9 +63,11 @@ pnpm dev
 
 ## Carga de datos de prueba
 
+Solo en desarrollo, nunca en producción.
+
 ```sh
 # Docker
-docker compose exec backend python -c "from app.core.seed import run_seed; run_seed()"
+scripts/dev.sh exec backend python -c "from app.core.seed import run_seed; run_seed()"
 
 # Sin Docker (desde backend/)
 python -c "from app.core.seed import run_seed; run_seed()"
