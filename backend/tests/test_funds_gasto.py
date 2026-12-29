@@ -433,26 +433,6 @@ class TestDashboard:
         _gasto(client, auth_headers, cuenta["id"], categoria["id"], "40.00")
         assert _resumen(client, auth_headers)["planned_expense"] == []
 
-    def test_presupuestos_cuentan_el_gasto_enlazado(self, client, auth_headers, cuenta, categoria, sobre):
-        """D8: el progreso de presupuesto incluye lo pagado con sobre, sin excepciones."""
-        fondo = sobre("600.00")
-        ahora = datetime.now(UTC)
-        r = client.post(
-            "/api/v1/budgets/",
-            json={
-                "amount_limit": "1000.00",
-                "currency": "COP",
-                "month": ahora.month,
-                "year": ahora.year,
-                "category_id": categoria["id"],
-            },
-            headers=auth_headers,
-        )
-        assert r.status_code == 200, r.text
-        _gasto(client, auth_headers, cuenta["id"], categoria["id"], "250.00", fund_id=fondo["id"])
-        progreso = client.get("/api/v1/dashboard/budgets-progress", headers=auth_headers).json()
-        assert _m(progreso[0]["spent"]) == D("250.00")
-
 
 class TestEmergencia:
     def test_el_promedio_excluye_lo_pagado_con_sobre(

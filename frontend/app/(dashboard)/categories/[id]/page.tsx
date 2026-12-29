@@ -304,6 +304,14 @@ export default function CategoryDetailPage() {
             {formatCurrency(Number(budget.spent), budget.currency)}
           </dd>
         </div>
+        {Number(budget.fund_covered) > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-text-muted">Con sobres (no cuenta)</dt>
+            <dd className="text-text tabular-nums">
+              {formatCurrency(Number(budget.fund_covered), budget.currency)}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3">
           <dt className="text-text-muted">Límite</dt>
           <dd className="text-text tabular-nums">

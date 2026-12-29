@@ -75,8 +75,19 @@ export function useUpdateFund(id: string | number) {
 export function useFundMovement(id: string | number, kind: 'contributions' | 'withdrawals') {
   const invalidate = useInvalidateFunds();
   return useMutation({
-    mutationFn: async (payload: { amount: number; note?: string }) =>
-      (await api.post(`funds/${id}/${kind}`, payload)).data as FundEntry,
+    mutationFn: async ({
+      idempotencyKey,
+      ...payload
+    }: {
+      amount: number;
+      note?: string;
+      idempotencyKey: string;
+    }) =>
+      (
+        await api.post(`funds/${id}/${kind}`, payload, {
+          headers: { 'Idempotency-Key': idempotencyKey },
+        })
+      ).data as FundEntry,
     onSuccess: () => invalidate(id),
   });
 }
@@ -128,6 +139,9 @@ export function useDeleteFund(id: string | number) {
       invalidate();
       // Las reglas que se pagaban con él quedan sin sobre (Fase 46).
       queryClient.invalidateQueries({ queryKey: queryKeys.recurring.all() });
+      // Y sus gastos vuelven a contar completos en los presupuestos (Fase 53, D53-9).
+      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() });
+      queryClient.invalidateQueries({ queryKey: ['account-budgets-progress'] });
     },
   });
 }

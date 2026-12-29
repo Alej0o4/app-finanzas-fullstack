@@ -59,7 +59,10 @@ export interface BudgetProgress {
   category_name: string;
   category_icon?: string;
   amount_limit: number;
+  /** Lo que consume el presupuesto: el gasto sin lo que pagaron los sobres (Fase 53). */
   spent: number;
+  /** Lo que pagaron los sobres; no entra en `spent`, `remaining` ni `percentage`. */
+  fund_covered: number;
   /** Fase 45: `amount_limit - spent`; negativo si el gasto pasó del límite. */
   remaining: number;
   percentage: number;

@@ -230,6 +230,7 @@
   presupuestos de ese mes con su gasto real de ese mes. El `spent` suma transacciones de
   **todas** las cuentas del usuario en la moneda del presupuesto — no solo las destacadas — y
   sale del mismo cálculo que el motor de alertas, para que la vista y el aviso no diverjan.
+- Lo que cubrieron los sobres no entra en `spent`; viene aparte en `fund_covered` (Fase 53).
 - La generación perezosa de las filas recurrentes (plantilla `is_recurring`) depende del
   caller: `budgets-progress` genera **solo para el mes actual**, y el motor de alertas
   (disparado por crear/actualizar un gasto, con el mes de la fecha de esa transacción) genera
@@ -395,11 +396,12 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - Un **gasto** (`expense`) se paga con un sobre mandando `fund_id` en `POST`/`PUT /transactions`. Solo
   gastos (`422` con ingreso) y de la **misma cuenta** que respalda el sobre (`422`; no hay transferencias,
   QA-030 sigue abierto). Sobre ajeno/inexistente `404`; archivado `409`.
-- **Cuenta como gasto real** (D1): el gasto enlazado es gasto real en todas partes — flujo, KPI, presupuestos
-  y alertas, Analítica (la regla de la Fase 31 no cambia). `planned_expense` es solo un **desglose** (monto
-  total de la transacción enlazada) en `GET /dashboard/summary` y `/cashflow-series`. **Deuda consciente
-  (D8):** los presupuestos no distinguen lo planeado, así que un gasto pagado con sobre sigue empujando la
-  alerta del presupuesto de su categoría.
+- **Cuenta como gasto real** (D1): el gasto enlazado es gasto real en flujo, KPI, total de la categoría, Analítica y
+  resumen semanal (la regla de la Fase 31 no cambia). `planned_expense` es solo un **desglose** (monto
+  total de la transacción enlazada) en `GET /dashboard/summary` y `/cashflow-series`.
+- **Los presupuestos son la excepción (Fase 53, reemplaza D8):** ellos y sus avisos cuentan solo la parte que el sobre
+  no cubrió, en cualquier mes. Un gasto de 100 con 80 del sobre cuenta 20. Quitar el sobre, o borrarlo, hace que el gasto
+  vuelva a contar completo; borrarlo no evalúa avisos.
 - **Monto aplicado = `min(gasto, saldo del sobre)`** (D3): el excedente es gasto normal y con el sobre en `0`
   no se crea entrada ni enlace. El libro registra un `withdrawal` negativo con `transaction_id`; reajustes y
   devoluciones son `adjustment` con el mismo `transaction_id`. Monto aplicado a una transacción =

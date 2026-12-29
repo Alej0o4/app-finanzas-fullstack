@@ -311,6 +311,7 @@ export default function AccountDetailPage() {
                 budgetAmount={Number(budget.amount_limit)}
                 spentAmount={Number(budget.spent)}
                 percentage={Number(budget.percentage)}
+                fundCovered={Number(budget.fund_covered)}
                 currency={budget.currency}
               />
             ))}

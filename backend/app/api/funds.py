@@ -89,8 +89,11 @@ def aportar(
     datos: schemas.FundMovement,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=255),
 ):
-    return servicio.registrar_movimiento(db, current_user, fund_id, "contribution", datos.amount, datos.note, _ahora())
+    return servicio.registrar_movimiento(
+        db, current_user, fund_id, "contribution", datos.amount, datos.note, _ahora(), idempotency_key
+    )
 
 
 @router.post("/{fund_id}/withdrawals", response_model=schemas.FundEntryResponse)
@@ -99,8 +102,11 @@ def retirar(
     datos: schemas.FundMovement,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=255),
 ):
-    return servicio.registrar_movimiento(db, current_user, fund_id, "withdrawal", datos.amount, datos.note, _ahora())
+    return servicio.registrar_movimiento(
+        db, current_user, fund_id, "withdrawal", datos.amount, datos.note, _ahora(), idempotency_key
+    )
 
 
 @router.post("/{fund_id}/archive", response_model=schemas.FundResponse)

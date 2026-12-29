@@ -9,6 +9,16 @@
 
 ---
 
+## Fase 53: sobres y presupuestos (2026-12-29)
+
+Backend y frontend, con migración (`d1f5b9c3e847`: una columna opcional en `fund_entries`). Spec `docs/specs/fase_53_spec.md`.
+
+- **Los presupuestos y sus avisos** ya no cuentan lo que pagaron los sobres, tampoco en meses pasados. Se muestra aparte: "+ $ 80.000 con sobres".
+- **El total de la categoría, Analítica y el resumen semanal** siguen con el gasto completo.
+- **Aportar o retirar** dos veces por una respuesta perdida ya no duplica el movimiento.
+
+---
+
 ## Fase 52: recurrentes pagados a mano (2026-12-29)
 
 Backend y frontend, con migración (`c4d8e1f7a263`: dos columnas opcionales en `transactions`). Spec `docs/specs/fase_52_spec.md`.
