@@ -74,7 +74,7 @@ export default function BudgetsPage() {
   const isCurrentMonth = compareMonth(selectedMonth, currentMonth) === 0;
   const selectedMonthParam = formatMonthParam(selectedMonth);
   // Se puede planear el mes siguiente, no más allá: el backend genera filas recurrentes para
-  // cualquier período que se pida (ver `docs/TODO.md`), así que no se anima a navegar al futuro.
+  // cualquier período que se pida (ver `BUSINESS_RULES.md`), así que no se anima a navegar al futuro.
   const nextMonthLimit = shiftMonth(currentMonth, 1);
   // El backend valida `year` 2020–2100.
   const prevDisabled = selectedMonth.year <= 2020 && selectedMonth.month <= 1;

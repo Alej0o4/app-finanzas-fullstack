@@ -776,7 +776,7 @@ def test_update_moving_to_different_currency_account_updates_currency(
 ):
     """Fase 11 §11.2: mover una transacción a una cuenta de otra moneda hereda la moneda
     de la cuenta destino, igual que en la creación (antes quedaba con el valor viejo —
-    bug documentado en docs/TODO.md y resuelto en esta fase)."""
+    bug documentado en docs/archive/TODO_resueltos.md y resuelto en esta fase)."""
     cuenta_cop = make_account(auth_headers, name="Cuenta COP", currency="COP", balance="1000.00")
     cuenta_usd = make_account(auth_headers, name="Cuenta USD", currency="USD", balance="500.00")
     categoria = make_category(auth_headers, name="Comida", type="expense")

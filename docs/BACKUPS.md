@@ -1,6 +1,6 @@
 # Backups de PostgreSQL
 
-Resuelve el bloqueante que estaba en `docs/TODO.md` ("script listo, sin programar"): en vez
+Resuelve el bloqueante que estaba en `docs/archive/TODO_resueltos.md` ("script listo, sin programar"): en vez
 de un cron de host a hora fija (no sirve si la máquina no está prendida 24/7 — es un
 portátil, no un servidor dedicado), el backup se dispara automáticamente **en cada
 `docker compose up`**, vía un servicio dedicado de Docker Compose. Como ya corrés ese

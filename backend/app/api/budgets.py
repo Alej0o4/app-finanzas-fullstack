@@ -146,7 +146,7 @@ def actualizar_presupuesto(
     presupuesto_db.year = presupuesto_actualizado.year
     presupuesto_db.category_id = presupuesto_actualizado.category_id
     # Fase 17 §17.2.5: `currency` se asignaba en silencio desde Fase 11 pero el handler
-    # nunca la aplicaba — mismo patrón de bug que AccountUpdate.currency (TODO.md).
+    # nunca la aplicaba — mismo patrón de bug que AccountUpdate.currency (docs/archive/TODO_resueltos.md).
     presupuesto_db.currency = presupuesto_actualizado.currency
     era_recurrente = presupuesto_db.is_recurring
     presupuesto_db.is_recurring = presupuesto_actualizado.is_recurring

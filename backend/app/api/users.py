@@ -52,7 +52,7 @@ def inicializar_datos_usuario_nuevo(usuario: models.User, db: Session) -> None:
     """Cuenta por defecto + pre-siembra de categorías ocultas. Compartido entre el registro
     por contraseña (crear_usuario) y el registro por Google (login_google) — Fase 20 §20.3,
     Hallazgo 4: un segundo punto de creación de User que se salte esto reabre el bug de
-    'usuario nuevo con 0 cuentas' ya documentado en docs/TODO.md."""
+    'usuario nuevo con 0 cuentas' ya documentado en docs/archive/TODO_resueltos.md."""
     # Cuenta por defecto (Fase 8 §5): un usuario nuevo nunca debe quedarse con 0 cuentas
     # — `account_id` es obligatorio al transaccionar y QuickTransactionModal falla en silencio.
     # Mismo commit que el usuario: o existen ambos, o ninguno.
@@ -102,7 +102,7 @@ def crear_usuario(request: Request, usuario: schemas.UserCreate, db: Session = D
 
     # El registro no debe fallar ni demorarse si el envío de email tiene un problema
     # (decisión original de Fase 7 §2.2). El login sí exige email verificado desde el gate
-    # agregado en auth.py `login()` — ver docs/TODO.md.
+    # agregado en auth.py `login()` — ver docs/archive/TODO_resueltos.md.
     if email_flows_enabled():  # Fase 51
         enviar_email_verificacion(nuevo_usuario, db)
 

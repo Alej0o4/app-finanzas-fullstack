@@ -46,7 +46,7 @@
 - **Revocación inmediata**: `revoked_at` se valida en cada request — la siguiente petición con
   una key revocada falla con `401` (sin ventana de gracia, a diferencia del JWT).
 - No hay expiración obligatoria en v1 (criterio de PAT) — decisión de producto revisada y
-  mantenida en la revisión de seguridad de la Decisión 16.1.8 (ver `docs/TODO.md`), no un
+  mantenida en la revisión de seguridad de la Decisión 16.1.8 (ver `docs/archive/TODO_resueltos.md`), no un
   olvido; sigue como recomendación abierta para v2 si el caso de uso lo justifica.
 - Rate limiting: las peticiones autenticadas con API key están sujetas al límite de
   `POST /transactions` (60/min) keyed por `user_id` (resuelto contra la DB) — todas las
@@ -237,7 +237,7 @@
   atrasada en un mes cerrado ya no crea presupuestos retroactivos ni dispara avisos de ese
   mes; los presupuestos que ya existían en ese mes siguen evaluándose. `GET /budgets/?month=&year=`
   sigue generando para cualquier período, incluidos los ya cerrados (fuera del guard de la
-  Fase 29, registrado en `docs/TODO.md`).
+  Fase 29, aceptado).
 - Los presupuestos se pueden listar por mes y año en `GET /budgets/` (filtros opcionales y
   combinables). Ese listado no calcula progreso: el gasto real por presupuesto solo lo entrega
   `GET /dashboard/budgets-progress`.
@@ -340,7 +340,7 @@ Spec: `docs/specs/fase_35_spec.md`; dirección en `docs/VISION_FINANZAS_RESPONSA
 - Meta: exactamente uno de `target_amount` / `target_months` (CHECK en DB). `target_months` solo en el
   fondo de emergencia: meta = N × **gasto promedio mensual** de los hasta 3 meses completos anteriores
   (todas las cuentas, moneda del sobre, desde el mes de la primera transacción); sin historial no hay
-  meta efectiva. "Gasto esencial" no existe todavía (deuda en `docs/TODO.md`).
+  meta efectiva. "Gasto esencial" no existe todavía (backlog de `docs/ROADMAP.md`).
 - El **fondo de emergencia solo cuenta dinero líquido**: se respalda con una cuenta normal: crear o mover un `emergency` a una cuenta `credit` es `422` (QA 2026-10-18). Mover un sobre a otra cuenta con gastos pagados con él vivos es `409`: el gasto debe salir de la cuenta que respalda el sobre. El CDT, cuando
   llegue, será un módulo aparte.
 - **Gasto anual con fecha** (Ajuste A4): `annual_expense` exige `target_date` al crear y no admite

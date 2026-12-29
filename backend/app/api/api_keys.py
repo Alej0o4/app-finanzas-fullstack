@@ -21,7 +21,7 @@ from app.schemas import schemas
 
 router = APIRouter()
 
-# Revisión de seguridad post-Fase 16 §16.1 (Decisión 16.1.8, ver docs/TODO.md): sin este
+# Revisión de seguridad post-Fase 16 §16.1 (Decisión 16.1.8, ver docs/archive/TODO_resueltos.md): sin este
 # tope, un JWT robado (válido 15 min) alcanza para mintear un número arbitrario de API
 # keys de larga vida antes de que la víctima note algo — cada key sobrevive un reset de
 # contraseña salvo que se revoque a mano. El límite es generoso (ninguna automatización

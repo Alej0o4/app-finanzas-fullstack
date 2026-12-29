@@ -1,7 +1,7 @@
 # Visión — de "anotar gastos" a "finanzas responsables"
 
 > Documento de dirección de producto (2026-10-17). Explica **qué se va a construir y por qué**.
-> El orden y el estado de las fases viven en `docs/ROADMAP.md`; el detalle de implementación de
+> Lo que sigue vive en `docs/ROADMAP.md` y lo completado, en `docs/CHANGELOG.md`; el detalle de implementación de
 > cada una irá en `docs/specs/fase_NN_spec.md` cuando le toque su `/grilling`.
 >
 > **Estado: dirección acordada. La Fase 35 (§2.1 y §2.2: sobres + disponible real) está implementada
@@ -93,8 +93,8 @@ viajes), **fondo de emergencia** y **meta** de mediano plazo (el computador en 1
 **Resuelto en la Fase 35** (sin `/grilling`, decisiones del agente a revisar por el dueño: spec D1–D10): sin
 `UNIQUE (fund_id, period)` y sin idempotencia por header; moneda del sobre = la de su cuenta; no se borra
 una cuenta con sobres activos y la alerta "sin respaldo" es `backing_shortfall`; la meta del fondo de
-emergencia usa el gasto promedio total de 3 meses (el "gasto esencial" quedó como deuda en
-`docs/TODO.md`). **Ajustado tras la primera prueba (2026-10-17, implementado):** los sobres
+emergencia usa el gasto promedio total de 3 meses (el "gasto esencial" quedó en el backlog de
+`docs/ROADMAP.md`). **Ajustado tras la primera prueba (2026-10-17, implementado):** los sobres
 se pueden borrar además de archivar; el gasto anual exige fecha (es lo que lo distingue de la meta);
 el sugerido de aporte explica cuándo la cuota del mes ya está cubierta; y "Disponible real" desglosa
 cada moneda (spec, "Ajustes post-uso"). El texto de abajo es el original.
