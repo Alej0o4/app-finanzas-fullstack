@@ -97,6 +97,19 @@ class CdtResponse(BaseModel):
     source_transfer_id: int | None = None
     redeem_account_id: int | None = None
     redeem_transfer_id: int | None = None
+    # Fase 54: su ingreso "Rendimientos"; solo se borra o cambia de monto deshaciendo la redención.
+    income_transaction_id: int | None = None
+
+
+class CdtUndoPreview(BaseModel):
+    """Qué pasa si se deshace la redención (Fase 54, D54-7). Sin cuenta destino no se mueve nada."""
+
+    account_id: int | None = None
+    account_name: str | None = None
+    currency: str
+    amount: Decimal  # lo que sale de la cuenta: capital + interés enlazado
+    balance_after: Decimal | None = None
+    unlinked_interest: Decimal | None = None  # ingreso que la app no pudo enlazar y no se toca (D54-8)
 
 
 class CdtTotals(BaseModel):

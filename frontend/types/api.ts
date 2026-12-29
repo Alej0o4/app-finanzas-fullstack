@@ -28,6 +28,8 @@ export interface Transaction {
   /** Fase 36: lo que salió del sobre, `min(gasto, saldo)`, calculado por el backend (decimal
    *  como string). null si no hay enlace ni se pidió sobre. */
   fund_applied_amount?: string | null;
+  /** Fase 54: CDT del que es el rendimiento. No se borra ni cambia de monto, cuenta, tipo o fecha. */
+  cdt_id?: number | null;
 }
 
 export interface Category {
@@ -166,6 +168,19 @@ export interface Cdt {
   /** Fase 39: cuenta destino de la redención y su transferencia. */
   redeem_account_id?: number | null;
   redeem_transfer_id?: number | null;
+  /** Fase 54: su ingreso "Rendimientos". */
+  income_transaction_id?: number | null;
+}
+
+/** Qué pasa si se deshace la redención (Fase 54); sin cuenta de destino, `balance_after` es null. */
+export interface CdtUndoPreview {
+  account_id: number | null;
+  account_name: string | null;
+  currency: string;
+  amount: string;
+  balance_after: string | null;
+  /** Ingreso de rendimientos sin vincular: deshacer no lo toca. */
+  unlinked_interest: string | null;
 }
 
 /** Totales por moneda, solo de los CDT vigentes. */

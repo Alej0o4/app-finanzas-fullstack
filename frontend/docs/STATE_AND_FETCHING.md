@@ -269,6 +269,9 @@ interés, valores, días ni totales.
   (`useInvalidateCdts` reutiliza `invalidateAfterTransactionChange`). Editar y redimir
   invalidan también en error (un `409` por CDT ya redimido se arregla re-leyendo).
 - El toast de borrar vive en el hook (la tarjeta se desmonta al refrescar la lista).
+- **Deshacer redención (Fase 54):** `useCdtUndoPreview` usa `cdts.undoPreview(id)` → `['cdt-undo-preview', id]`, fuera de `['cdts']`
+  porque la mutación invalida la lista con el diálogo abierto. `/cdts?redimidos=1` abre la página con los redimidos a la vista.
+- Al borrar o deshacer, la página pasa el foco al título cuando cambia la lista: el botón que lo tenía ya no existe.
 - `/accounts` muestra `net_worth` (`NetWorthLine`, con la query `dashboard.summary()` del mes en curso) y el dashboard, el conteo de CDT con `alert != 'ok'` (`ReviewStrip`).
 
 ### Transferencias y movimientos (Fase 39)

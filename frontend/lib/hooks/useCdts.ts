@@ -9,6 +9,7 @@ import { invalidateAfterTransactionChange } from '@/lib/invalidateAfterTransacti
 import type {
   Cdt,
   CdtListResponse,
+  CdtUndoPreview,
   CreateCdtPayload,
   RedeemCdtPayload,
   UpdateCdtPayload,
@@ -67,7 +68,30 @@ export function useRedeemCdt(id: number) {
   });
 }
 
-export function useDeleteCdt(id: number) {
+/** Cuánto sale de la cuenta si se deshace la redención (Fase 54). */
+export function useCdtUndoPreview(id: number) {
+  return useQuery({
+    queryKey: queryKeys.cdts.undoPreview(id),
+    queryFn: async () => (await api.get(`cdts/${id}/undo-redeem`)).data as CdtUndoPreview,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useUndoRedeemCdt(id: number) {
+  const invalidate = useInvalidateCdts();
+  return useMutation({
+    mutationFn: async () => (await api.post(`cdts/${id}/undo-redeem`)).data as Cdt,
+    // Sin devolver la promesa: el modal cierra ya, y la página mueve el foco cuando la tarjeta cambia.
+    onSettled: () => {
+      void invalidate();
+    },
+  });
+}
+
+/** `onDeleted` avisa a la página, que sigue montada: la tarjeta desaparece al refrescar la lista. */
+export function useDeleteCdt(id: number, onDeleted?: () => void) {
   const invalidate = useInvalidateCdts();
   return useMutation({
     mutationFn: async () => {
@@ -77,6 +101,7 @@ export function useDeleteCdt(id: number) {
     // callbacks por-llamada de un observer desmontado.
     onSuccess: () => {
       toast.success('CDT eliminado');
+      onDeleted?.();
       return invalidate();
     },
     // El 409 de un redimido con transferencias trae su propio copy desde el backend

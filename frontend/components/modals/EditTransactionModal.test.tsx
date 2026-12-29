@@ -158,3 +158,34 @@ describe('EditTransactionModal', () => {
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('fund_id');
   });
 });
+
+describe('rendimiento de un CDT (Fase 54)', () => {
+  it('bloquea lo que descuadraría el CDT y deja editar la descripción', async () => {
+    const { onSave, user } = setup({
+      type: 'income',
+      category_id: 20,
+      fund_id: null,
+      fund_applied_amount: null,
+      cdt_id: 3,
+    });
+    for (const control of [
+      screen.getByRole('button', { name: 'Gasto' }),
+      screen.getByRole('button', { name: 'Ingreso' }),
+      screen.getByLabelText(/Valor/),
+      screen.getByLabelText(/Cuenta/),
+      screen.getByLabelText(/Fecha/),
+    ])
+      expect(control).toHaveProperty('disabled', true);
+    expect(screen.getByRole('link', { name: 'tus CDT' }).getAttribute('href')).toBe(
+      '/cdts?redimidos=1'
+    );
+
+    const descripcion = screen.getByLabelText(/Descripción/);
+    await user.clear(descripcion);
+    await user.type(descripcion, 'Intereses');
+    await user.click(guardar());
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'Intereses', amount: 100000, date: undefined })
+    );
+  });
+});

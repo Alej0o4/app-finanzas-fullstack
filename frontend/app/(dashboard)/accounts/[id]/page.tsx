@@ -7,8 +7,6 @@ import {
   Wallet,
   ArrowDownRight,
   ArrowUpRight,
-  Pencil,
-  Trash2,
   Circle,
   PieChart,
   Tags,
@@ -21,7 +19,6 @@ import { todayInZone } from '@/lib/dates';
 import { useTimezone } from '@/lib/hooks/useTimezone';
 import { formatCurrency, formatDateLabel, getApiError } from '@/lib/utils';
 import { useAppConfig } from '@/providers/AppConfigProvider';
-import { useConfirmStore } from '@/store/useConfirmStore';
 import { queryKeys } from '@/lib/queryKeys';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useCategories } from '@/lib/hooks/useCategories';
@@ -30,6 +27,7 @@ import { useAccounts } from '@/lib/hooks/useAccounts';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
 import Skeleton from '@/components/ui/Skeleton';
 import Button from '@/components/ui/Button';
+import TransactionActions from '@/components/transactions/TransactionActions';
 import EmptyState from '@/components/ui/EmptyState';
 import CategoryIcon from '@/components/ui/CategoryIcon';
 import BudgetRing from '@/components/charts/BudgetRing';
@@ -394,28 +392,11 @@ export default function AccountDetailPage() {
                           {formatDateLabel(tx.date, config.locale, displayTimezone)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-                        <button
-                          onClick={() => openEditModal(tx)}
-                          className="text-text-muted hover:text-text hover:bg-surface-elevated rounded-lg p-2 transition-colors active:scale-95"
-                          aria-label="Editar transacción"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          onClick={() =>
-                            useConfirmStore
-                              .getState()
-                              .confirm('¿Borrar esta transacción?', () =>
-                                deleteMutation.mutate(tx.id)
-                              )
-                          }
-                          className="text-text-muted hover:text-danger hover:bg-surface-elevated rounded-lg p-2 transition-colors active:scale-95"
-                          aria-label="Eliminar transacción"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
+                      <TransactionActions
+                        tx={tx}
+                        onEdit={openEditModal}
+                        onDelete={deleteMutation.mutate}
+                      />
                     </div>
                   </div>
                 );

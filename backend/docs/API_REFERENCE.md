@@ -807,6 +807,9 @@ para distinguir "ausente" de "null explícito":
   `fund_id: null`. Errores del sobre nuevo: los mismos que en `POST`. Cambiar o quitar el enlace de
   un gasto ligado a un sobre **archivado** es `409` (un archivado no recibe devoluciones). La
   respuesta trae `fund_id` y `fund_applied_amount` actualizados.
+- **Rendimiento de un CDT (Fase 54):** si la transacción trae `cdt_id`, cambiar monto, cuenta, tipo o fecha es `409`, y `DELETE`
+  también. Descripción y categoría se editan; mandar el mismo día no mueve la hora. `cdt_id` sale en toda respuesta de
+  transacción y en `/movements`.
 
 `amount` respeta el mismo rango de `POST` (arriba), y el mismo `422` de dominio si el
 recálculo desborda el saldo de alguna cuenta involucrada (la única, o la vieja/nueva si la
@@ -1148,7 +1151,7 @@ Sin `status`: todos (vigentes por `maturity_on` ascendente, luego redimidos por 
 `alert` (`ok` | `due_soon` si faltan 1-15 días | `matured` si vence hoy o ya venció y sigue vigente; un redimido
 siempre es `ok`), `created_at`, y (Fase 39) `source_account_id` / `source_transfer_id` (cuenta y transferencia
 de constitución) y `redeem_account_id` / `redeem_transfer_id` (cuenta y transferencia de redención); todos
-`null` si el CDT no está vinculado. Interés: E.A. compuesto, base 365, **bruto** (sin retención ni GMF), acotado
+`null` si el CDT no está vinculado. `income_transaction_id` (Fase 54): su ingreso "Rendimientos", o `null`. Interés: E.A. compuesto, base 365, **bruto** (sin retención ni GMF), acotado
 al plazo. De un CDT redimido, `elapsed_days` y `accrued_interest` se congelan en `redeemed_on` y
 `current_value` es `final_amount`.
 
@@ -1180,11 +1183,22 @@ categoría base **"Rendimientos"**, fechado en `redeemed_on`, que cuenta como fl
 moneda del CDT (`422`); `final_amount < principal` con cuenta -> `422` (la pérdida se registra a mano); cuenta
 ajena o inexistente -> `404`.
 
+### `GET /api/v1/cdts/{id}/undo-redeem` → `CdtUndoPreview` (Fase 54)
+
+Qué pasaría al deshacer la redención, sin cambiar nada: `account_id`, `account_name`, `currency`, `amount` (lo que sale de la
+cuenta: capital más el interés enlazado), `balance_after` y `unlinked_interest` (ingreso que no está enlazado y no se
+tocaría, o `null`). Redimido sin cuenta: `amount = 0` y el resto `null`. `409` si no está redimido; `404` ajeno.
+
+### `POST /api/v1/cdts/{id}/undo-redeem` → `CdtResponse` (Fase 54)
+
+Vuelve el CDT a `active` y borra la transferencia de redención y el ingreso enlazado, revirtiendo la cuenta. Se permite
+aunque quede en negativo. Mismos errores que la previa; dos a la vez: una `200` y una `409`.
+
 ### `DELETE /api/v1/cdts/{id}` → `204`
 
 Borra la fila. Un CDT **vigente** con transferencia de constitución la borra y devuelve el capital a la cuenta
-en la misma transacción. Un CDT **redimido con transferencias vinculadas** -> `409` (son historia real; no
-hay "deshacer redención"). Un CDT sin vínculo se borra en cualquier estado, sin tocar nada más.
+en la misma transacción. Un CDT **redimido con transferencias vinculadas** -> `409` (son historia real;
+deshaz antes la redención). Un CDT sin vínculo se borra en cualquier estado, sin tocar nada más.
 
 ## Transferencias (Fase 39)
 

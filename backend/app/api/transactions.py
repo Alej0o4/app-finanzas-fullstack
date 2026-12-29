@@ -1,8 +1,9 @@
 import hashlib
 import json
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from sqlalchemy import desc, func, or_, update
@@ -20,7 +21,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
-from app.core.periods import RANGO_DESC, instante_de_dia, resolver_rango
+from app.core.periods import RANGO_DESC, dia_local, instante_de_fecha, resolver_rango
 from app.core.rate_limit import key_func_por_usuario_o_ip, limiter
 
 # 🔒 Importamos a nuestro Guardia de Seguridad
@@ -30,20 +31,13 @@ from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.schemas import schemas
 from app.schemas.common import CURRENCY_PATTERN
+from app.services import cdt as cdt_service
 from app.services import funds as funds_service
 from app.services import ledger
+from app.services.movements import adjuntar_enlaces
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-
-
-def _adjuntar_enlaces(db: Session, transacciones: list[models.Transaction]) -> list[models.Transaction]:
-    """Fase 36 (D15): `fund_id`/`fund_applied_amount` de cada transacción, leídos del libro de
-    sobres en UNA consulta. Son atributos transitorios (no columnas) que el response serializa."""
-    mapa = funds_service.vinculos(db, [t.id for t in transacciones])
-    for t in transacciones:
-        t.fund_id, t.fund_applied_amount = mapa.get(t.id, (None, None))
-    return transacciones
 
 
 # --- Helpers de resolución por nombre (Fase 16 §16.2) ---
@@ -131,17 +125,33 @@ def _resolver_transaccion_idempotente(
     return transaccion_previa
 
 
-def _resolver_fecha(valor: date | datetime | None, tz) -> datetime | None:
-    """Fase 34 B9: convierte la `date` del payload en el instante a guardar.
-
-    Solo-día (`date`) → hoy en la zona del usuario: hora real (`now()`); otro día: las 12:00
-    locales de ese día. Datetime completo → tal cual (un naive conserva el comportamiento de
-    siempre: UTC). Sin `date` → `None` (el caller conserva `now()` o la fecha previa)."""
-    if valor is None:
-        return None
-    if isinstance(valor, datetime):
-        return valor
-    return instante_de_dia(valor, datetime.now(UTC), tz)
+def _rechazar_si_es_de_cdt(
+    db: Session,
+    tx: models.Transaction,
+    cambios: schemas.TransactionUpdate | None = None,
+    tz: ZoneInfo | None = None,
+) -> None:
+    """El ingreso "Rendimientos" de un CDT no se borra ni cambia de monto, cuenta, tipo o fecha: el
+    CDT y la cuenta quedarían desincronizados (Fase 54, D54-2). Sin `cambios`, es un borrado."""
+    if tx.id not in cdt_service.cdt_por_ingreso(db, [tx.id]):
+        return
+    if cambios is not None:
+        if isinstance(cambios.date, datetime):
+            nueva = cambios.date if cambios.date.tzinfo else cambios.date.replace(tzinfo=UTC)
+            misma_fecha = nueva == tx.date
+        else:
+            misma_fecha = cambios.date is None or cambios.date == dia_local(tx.date, tz)
+        if misma_fecha and (cambios.amount, cambios.account_id, cambios.type.value) == (
+            tx.amount,
+            tx.account_id,
+            tx.type,
+        ):
+            cambios.date = None  # el mismo día no mueve la hora guardada (D54-11)
+            return
+    raise ConflictError(
+        "Este ingreso es el rendimiento de un CDT: solo se pueden cambiar su descripción y su categoría. "
+        "Para quitarlo, deshaz la redención desde el CDT."
+    )
 
 
 def _replay_con_enlace(
@@ -149,7 +159,7 @@ def _replay_con_enlace(
 ) -> models.Transaction:
     """Respuesta de un replay idempotente con los campos de sobre del original; si pidió sobre y el
     original quedó sin enlace (sobre sin saldo, D3), `fund_applied_amount` es 0 igual que en el POST."""
-    tx = _adjuntar_enlaces(db, [_resolver_transaccion_idempotente(db, existente, request_hash)])[0]
+    tx = adjuntar_enlaces(db, [_resolver_transaccion_idempotente(db, existente, request_hash)])[0]
     if fund_id_pedido is not None and tx.fund_applied_amount is None:
         tx.fund_applied_amount = Decimal("0.00")
     return tx
@@ -223,7 +233,8 @@ def crear_transaccion(
 
     # Fase 34 B9: solo-día → instante según la zona del usuario (el hash de idempotencia ya
     # se calculó sobre el payload tal cual llegó).
-    transaccion.date = _resolver_fecha(transaccion.date, get_zoneinfo(current_user.timezone))
+    if transaccion.date is not None:
+        transaccion.date = instante_de_fecha(transaccion.date, datetime.now(UTC), get_zoneinfo(current_user.timezone))
 
     # Fase 36 (D6, D17): pagar con un sobre. El sobre se valida y bloquea ANTES del INSERT y de
     # tocar el saldo de la cuenta (orden de locks transacción → sobre → cuentas); los errores de
@@ -312,7 +323,7 @@ def crear_transaccion(
             background_tasks,
         )
 
-    _adjuntar_enlaces(db, [nueva_transaccion])
+    adjuntar_enlaces(db, [nueva_transaccion])
     if fondo is not None and nueva_transaccion.fund_applied_amount is None:
         nueva_transaccion.fund_applied_amount = aplicado  # D3: saldo 0 → sin enlace, aplicado = 0
     return nueva_transaccion
@@ -383,7 +394,7 @@ def obtener_transacciones(
     page = (skip // limit) + 1
 
     return schemas.PaginatedResponse(
-        items=_adjuntar_enlaces(db, transacciones),
+        items=adjuntar_enlaces(db, transacciones),
         total=total,
         page=page,
         page_size=limit,
@@ -415,6 +426,7 @@ def eliminar_transaccion(
 
     if not transaccion:
         raise NotFoundError("La transacción no existe o no tienes permisos.")
+    _rechazar_si_es_de_cdt(db, transaccion)
 
     try:
         # 1. Borrado condicional (segunda defensa, Q2): un UPDATE Core con el mismo
@@ -504,6 +516,7 @@ def actualizar_transaccion(
     # opcional (fallback a la única cuenta) y `category` por nombre → `category_id`.
     cuenta_resuelta = _resolver_cuenta(db, current_user.id, transaccion_actualizada.account_id)
     transaccion_actualizada.account_id = cuenta_resuelta.id
+    _rechazar_si_es_de_cdt(db, transaccion_db, transaccion_actualizada, get_zoneinfo(current_user.timezone))
 
     if transaccion_actualizada.category_id is None:
         categoria_resuelta = _resolver_categoria_por_nombre(
@@ -604,7 +617,9 @@ def actualizar_transaccion(
         # (`ResponseValidationError`), así que acá sigue la regla anterior: ausente o null
         # → conserva la fecha actual.
         if transaccion_actualizada.date is not None:
-            transaccion_db.date = _resolver_fecha(transaccion_actualizada.date, get_zoneinfo(current_user.timezone))
+            transaccion_db.date = instante_de_fecha(
+                transaccion_actualizada.date, datetime.now(UTC), get_zoneinfo(current_user.timezone)
+            )
 
         db.commit()
         db.refresh(transaccion_db)
@@ -650,7 +665,7 @@ def actualizar_transaccion(
                 background_tasks,
             )
 
-    _adjuntar_enlaces(db, [transaccion_db])
+    adjuntar_enlaces(db, [transaccion_db])
     if destino is not None and transaccion_db.fund_applied_amount is None:
         transaccion_db.fund_applied_amount = Decimal("0.00")  # D3: sobre sin saldo → sin enlace, aplicado = 0
     return transaccion_db

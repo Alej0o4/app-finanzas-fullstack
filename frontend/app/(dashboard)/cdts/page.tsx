@@ -1,27 +1,53 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Landmark, Plus } from 'lucide-react';
 import CdtCard from '@/components/cdts/CdtCard';
 import CdtFormModal from '@/components/cdts/CdtFormModal';
 import CdtRedeemModal from '@/components/cdts/CdtRedeemModal';
+import CdtUndoModal from '@/components/cdts/CdtUndoModal';
 import { money } from '@/lib/formatters';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
 import Switch from '@/components/ui/Switch';
+import { useQueryParamState } from '@/hooks/useQueryParamState';
 import { useCdts } from '@/lib/hooks/useCdts';
 import type { Cdt } from '@/types/api';
 
-/** Qué modal está abierto: alta vacía, edición o redención de un CDT. */
-type ModalState = { mode: 'create' } | { mode: 'edit'; cdt: Cdt } | { mode: 'redeem'; cdt: Cdt };
+/** Qué modal está abierto: alta vacía, edición, redención de un CDT o deshacerla. */
+type ModalState = { mode: 'create' } | { mode: 'edit' | 'redeem' | 'undo'; cdt: Cdt };
 
+// `useSearchParams` exige su propio <Suspense>.
 export default function CdtsPage() {
+  return (
+    <Suspense fallback={null}>
+      <CdtsContent />
+    </Suspense>
+  );
+}
+
+function CdtsContent() {
   const [modal, setModal] = useState<ModalState | null>(null);
   // Apagado por defecto, como "Mostrar archivados" en Sobres: "redimido" ya es el estado final de un CDT.
-  const [showRedeemed, setShowRedeemed] = useState(false);
+  // En la URL para que el rendimiento de un CDT, en Movimientos, pueda enlazar aquí (Fase 54).
+  const [redeemedParam, setRedeemedParam] = useQueryParamState('redimidos', '');
+  const showRedeemed = redeemedParam === '1';
   const { data, isLoading, isError, refetch } = useCdts();
+
+  // Borrar un CDT o deshacer su redención quita el botón que tenía el foco, y caería en <body>. Se
+  // pasa al título cuando la lista ya cambió, salvo que el usuario haya enfocado otra cosa.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const refocusRef = useRef(false);
+  const requestRefocus = () => {
+    refocusRef.current = true;
+  };
+  useEffect(() => {
+    if (!refocusRef.current) return;
+    refocusRef.current = false;
+    if (document.activeElement === document.body) titleRef.current?.focus({ preventScroll: true });
+  }, [data]);
 
   // La lista ya viene ordenada del servidor (vigentes por vencimiento, redimidos por fecha desc);
   // aquí solo se parte por estado. Los `totals` son de los vigentes y también vienen calculados.
@@ -34,7 +60,13 @@ export default function CdtsPage() {
     <div className="space-y-8 pb-10">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-sans text-2xl font-bold tracking-tight sm:text-3xl">CDT</h1>
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="font-sans text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+          >
+            CDT
+          </h1>
           <p className="text-text-muted mt-1 text-xs sm:text-sm">
             Certificados de depósito a término: cuánto rinden hoy, cuándo vencen y cuánto recibirás.
             Suman a tu patrimonio, no a tu disponible.
@@ -127,6 +159,8 @@ export default function CdtsPage() {
                     cdt={cdt}
                     onEdit={(c) => setModal({ mode: 'edit', cdt: c })}
                     onRedeem={(c) => setModal({ mode: 'redeem', cdt: c })}
+                    onUndo={(c) => setModal({ mode: 'undo', cdt: c })}
+                    onDeleted={requestRefocus}
                   />
                 ))}
               </ul>
@@ -137,7 +171,7 @@ export default function CdtsPage() {
             <Switch
               label={`Mostrar redimidos (${redeemed.length})`}
               checked={showRedeemed}
-              onChange={(e) => setShowRedeemed(e.target.checked)}
+              onChange={(e) => setRedeemedParam(e.target.checked ? '1' : '')}
             />
           )}
 
@@ -148,7 +182,14 @@ export default function CdtsPage() {
               </h2>
               <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {redeemed.map((cdt) => (
-                  <CdtCard key={cdt.id} cdt={cdt} onEdit={() => {}} onRedeem={() => {}} />
+                  <CdtCard
+                    key={cdt.id}
+                    cdt={cdt}
+                    onEdit={() => {}}
+                    onRedeem={() => {}}
+                    onUndo={(c) => setModal({ mode: 'undo', cdt: c })}
+                    onDeleted={requestRefocus}
+                  />
                 ))}
               </ul>
             </section>
@@ -160,6 +201,9 @@ export default function CdtsPage() {
       {modal?.mode === 'edit' && <CdtFormModal cdt={modal.cdt} onClose={() => setModal(null)} />}
       {modal?.mode === 'redeem' && (
         <CdtRedeemModal cdt={modal.cdt} onClose={() => setModal(null)} />
+      )}
+      {modal?.mode === 'undo' && (
+        <CdtUndoModal cdt={modal.cdt} onClose={() => setModal(null)} onUndone={requestRefocus} />
       )}
     </div>
   );

@@ -82,6 +82,23 @@ def redimir_cdt(
     return respuesta
 
 
+@router.get("/{cdt_id}/undo-redeem", response_model=schemas.CdtUndoPreview)
+def previa_deshacer_redencion(
+    cdt_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
+):
+    return servicio.previa_deshacer(db, current_user, cdt_id)
+
+
+@router.post("/{cdt_id}/undo-redeem", response_model=schemas.CdtResponse)
+def deshacer_redencion(
+    cdt_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
+):
+    with _sin_desborde(db):
+        respuesta = servicio.deshacer_redencion(db, current_user, cdt_id, _ahora())
+        db.commit()
+    return respuesta
+
+
 @router.delete("/{cdt_id}", status_code=status.HTTP_204_NO_CONTENT)
 def eliminar_cdt(cdt_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     with _sin_desborde(db):

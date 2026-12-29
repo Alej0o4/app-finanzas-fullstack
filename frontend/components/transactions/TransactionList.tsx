@@ -13,6 +13,7 @@ import {
 import { formatCurrency, formatDateLabel } from '@/lib/utils';
 import { useAppConfig } from '@/providers/AppConfigProvider';
 import { useTimezone } from '@/lib/hooks/useTimezone';
+import TransactionActions from '@/components/transactions/TransactionActions';
 import EmptyState from '@/components/ui/EmptyState';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useConfirmStore } from '@/store/useConfirmStore';
@@ -113,24 +114,7 @@ const TransactionRow = memo(function TransactionRow({
             {formatDateLabel(tx.date, locale, timezone)}
           </p>
         </div>
-        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-          <button
-            onClick={() => onEdit(tx)}
-            className="text-text-muted hover:text-text hover:bg-surface-elevated rounded-lg p-2 transition-colors active:scale-95"
-            aria-label="Editar transacción"
-          >
-            <Pencil size={16} />
-          </button>
-          <button
-            onClick={() =>
-              useConfirmStore.getState().confirm('¿Borrar esta transacción?', () => onDelete(tx.id))
-            }
-            className="text-text-muted hover:text-danger hover:bg-surface-elevated rounded-lg p-2 transition-colors active:scale-95"
-            aria-label="Eliminar transacción"
-          >
-            <Trash2 size={16} />
-          </button>
-        </div>
+        <TransactionActions tx={tx} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </div>
   );

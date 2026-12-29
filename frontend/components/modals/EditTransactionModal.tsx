@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
 import AmountInput from '@/components/ui/AmountInput';
@@ -35,6 +36,8 @@ export default function EditTransactionModal({
   onClose,
   onSave,
 }: EditTransactionModalProps) {
+  // Fase 54 (D54-3): el rendimiento de un CDT solo admite cambiar descripción y categoría.
+  const lockedByCdt = transaction.cdt_id != null;
   const [editDescription, setEditDescription] = useState(transaction.description || '');
   const [editAmount, setEditAmount] = useState(String(transaction.amount));
   const [editType, setEditType] = useState(transaction.type);
@@ -187,18 +190,34 @@ export default function EditTransactionModal({
   return (
     <ModalShell isOpen={isOpen} onClose={onClose} title="Editar movimiento">
       <form onSubmit={handleUpdate} className="space-y-4" noValidate>
+        {lockedByCdt && (
+          <p className="bg-primary/10 text-text rounded-xl p-3 text-sm">
+            Es el rendimiento de un CDT: solo puedes cambiar la descripción y la categoría. Para lo
+            demás, deshaz la redención en{' '}
+            <Link
+              href="/cdts?redimidos=1"
+              onClick={onClose}
+              className="text-primary font-medium underline underline-offset-2"
+            >
+              tus CDT
+            </Link>
+            .
+          </p>
+        )}
         <div className="flex gap-4">
           <button
             type="button"
+            disabled={lockedByCdt}
             onClick={() => handleTypeChange('expense')}
-            className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors ${editType === 'expense' ? 'bg-background border-border text-text' : 'text-text-muted hover:text-text border-transparent'}`}
+            className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${editType === 'expense' ? 'bg-background border-border text-text' : 'text-text-muted hover:text-text border-transparent'}`}
           >
             Gasto
           </button>
           <button
             type="button"
+            disabled={lockedByCdt}
             onClick={() => handleTypeChange('income')}
-            className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors ${editType === 'income' ? 'bg-primary/10 border-primary/20 text-primary' : 'text-text-muted hover:text-text border-transparent'}`}
+            className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${editType === 'income' ? 'bg-primary/10 border-primary/20 text-primary' : 'text-text-muted hover:text-text border-transparent'}`}
           >
             Ingreso
           </button>
@@ -209,6 +228,7 @@ export default function EditTransactionModal({
           label="Valor"
           required
           value={editAmount}
+          disabled={lockedByCdt}
           currency={accounts?.find((a) => String(a.id) === editAccountId)?.currency}
           onChange={setEditAmount}
           error={editErrors.amount}
@@ -230,6 +250,7 @@ export default function EditTransactionModal({
             label="Cuenta"
             required
             value={editAccountId}
+            disabled={lockedByCdt}
             onChange={(e) => {
               setEditAccountId(e.target.value);
               syncFund(editType, e.target.value);
@@ -300,6 +321,7 @@ export default function EditTransactionModal({
           type="date"
           required
           value={editDate}
+          disabled={lockedByCdt}
           onChange={(e) => setEditDate(e.target.value)}
           error={editErrors.date}
           className="bg-background"
