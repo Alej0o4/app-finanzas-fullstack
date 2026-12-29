@@ -99,6 +99,14 @@ class Transaction(Base, SoftDeleteMixin):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False, index=True)
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=False, index=True)
+    # Fase 52 (D52-5): ocurrencia de un recurrente que resolvió este movimiento. `SET NULL` (y no un
+    # UPDATE previo, como las demás FK) para que borrar la regla no toque `updated_at`.
+    recurring_rule_id = Column(
+        Integer,
+        ForeignKey("recurring_rules.id", name="fk_transactions_recurring_rule_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    recurring_occurrence = Column(Date, nullable=True)
 
     owner = relationship("User", back_populates="transactions")
     account = relationship("Account", back_populates="transactions")
@@ -206,6 +214,7 @@ class FundEntry(Base):
     period = Column(String(7), nullable=False)  # "YYYY-MM" en la zona del usuario
     transaction_id = Column(Integer, ForeignKey("transactions.id"), nullable=True)
     note = Column(String(200), nullable=True)
+    idempotency_key = Column(String(255), nullable=True)  # Fase 53: solo aportes y retiros manuales
 
     fund = relationship("Fund", back_populates="entries")
 
@@ -219,6 +228,14 @@ class FundEntry(Base):
         Index("ix_fund_entries_fund_id_occurred_at", "fund_id", "occurred_at"),
         # Fase 36 (D13): no único; "a lo sumo un sobre por transacción" lo garantiza el servicio.
         Index("ix_fund_entries_transaction_id", "transaction_id"),
+        Index(
+            "uq_fund_entries_user_key",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
     )
 
 
@@ -436,7 +453,7 @@ class RecurringRule(Base):
     `start_date` es el ancla del calendario y `next_date` la próxima ocurrencia **no resuelta**
     (ambas son días de calendario en la zona del usuario, no instantes). La moneda no se guarda:
     es la de la cuenta. Sin `SoftDeleteMixin`: borrar la regla es un borrado real y no toca las
-    transacciones ya confirmadas (que no recuerdan de qué regla vinieron).
+    transacciones ya confirmadas, que pierden el vínculo con ella (Fase 52).
     """
 
     __tablename__ = "recurring_rules"
@@ -471,8 +488,7 @@ class RecurringRule(Base):
 class Cdt(Base):
     """CDT (Fase 38 §B1): inversión a plazo fijo, módulo independiente del libro contable.
 
-    No referencia cuentas ni transacciones (D1): crear, editar, redimir o borrar un CDT no mueve
-    `Account.balance`. `opened_on`, `maturity_on` y `redeemed_on` son días de calendario en la zona
+    Sin cuenta vinculada, crear, editar, redimir o borrar un CDT no mueve `Account.balance` (D1). `opened_on`, `maturity_on` y `redeemed_on` son días de calendario en la zona
     del usuario (D15). Sin `SoftDeleteMixin`: borrar es real (D10).
     """
 
@@ -488,6 +504,12 @@ class Cdt(Base):
     status = Column(String(10), nullable=False, default="active", server_default="active")
     redeemed_on = Column(Date, nullable=True)
     final_amount = Column(Numeric(14, 2), nullable=True)
+    # Fase 54: su ingreso "Rendimientos", si se redimió con cuenta y hubo interés.
+    income_transaction_id = Column(
+        Integer,
+        ForeignKey("transactions.id", name="fk_cdts_income_transaction_id", ondelete="SET NULL"),
+        nullable=True,
+    )
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), default=func.now(), onupdate=func.now())
 
@@ -502,6 +524,7 @@ class Cdt(Base):
             name="ck_cdts_redeemed_coherent",
         ),
         Index("ix_cdts_user_id_status", "user_id", "status"),
+        Index("uq_cdts_income_transaction_id", "income_transaction_id", unique=True),
     )
 
 

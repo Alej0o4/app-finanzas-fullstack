@@ -1,7 +1,7 @@
 'use client';
 
 import { isFundPaid } from '@/components/funds/fundPresentation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
@@ -36,6 +36,9 @@ export default function FundMovementModal({ fund, mode, onClose }: FundMovementM
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState<string>();
   const [formError, setFormError] = useState<string>();
+  // Reintentar lo mismo reusa la clave, por si el servidor sí lo guardó y se perdió la respuesta;
+  // con otro monto o nota es otro movimiento y lleva otra clave (Fase 53, D53-8).
+  const attemptRef = useRef<{ signature: string; key: string } | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,8 +52,14 @@ export default function FundMovementModal({ fund, mode, onClose }: FundMovementM
     setAmountError(error);
     if (error) return;
 
+    const payload = { amount: Number(amount), note: note.trim() || undefined };
+    const signature = JSON.stringify(payload);
+    if (attemptRef.current?.signature !== signature) {
+      attemptRef.current = { signature, key: crypto.randomUUID() };
+    }
+
     mutation.mutate(
-      { amount: Number(amount), note: note.trim() || undefined },
+      { ...payload, idempotencyKey: attemptRef.current.key },
       {
         onSuccess: () => {
           toast.success(isContribution ? 'Aporte registrado' : 'Retiro registrado');

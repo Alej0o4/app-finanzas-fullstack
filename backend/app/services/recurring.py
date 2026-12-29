@@ -42,6 +42,9 @@ from app.services.ownership import obtener_propio
 CENTAVO = Decimal("0.01")
 MAX_REGLAS_POR_USUARIO = 100  # D17
 MAX_PENDIENTES_POR_REGLA = 12  # D10
+TOLERANCIA_MONTO = Decimal("0.25")  # Fase 52, D52-2
+DIAS_TOLERANCIA = {"weekly": 3, "monthly": 10, "yearly": 10}  # D52-2
+MAX_CANDIDATOS = 100  # D52-4
 TOPE_PROYECCION = 400  # D13: iteraciones máximas por regla en el calendario
 MESES_CALENDARIO = 12  # D13
 MESES_HISTORIAL_SUGERENCIAS = 26  # D15
@@ -50,6 +53,7 @@ LOTE_HISTORIAL = 400
 SALTO_MINIMO_ANUAL = timedelta(days=348)  # 350 días (D15) menos el margen de la zona horaria
 ANIOS_MAX_FUTURO = 10  # guarda de desborde de `date` (no está en la spec; ver "Desvíos")
 _MSG_NO_EXISTE = "La regla recurrente no existe o no tienes permisos."
+_MSG_TX_NO_EXISTE = "El movimiento no existe o no tienes permisos."
 
 
 # --------------------------------------------------------------------------------------
@@ -107,6 +111,18 @@ def equivalente_mensual(monto: Decimal, frecuencia: str) -> Decimal:
     else:
         mensual = monto
     return mensual.quantize(CENTAVO, rounding=ROUND_HALF_UP)
+
+
+def fin_de_mes(hoy: date) -> date:
+    return hoy.replace(day=ultimo_dia_mes(hoy.year, hoy.month))
+
+
+def es_parecido(monto: Decimal, dia: date, monto_regla: Decimal, ocurrencia: date, frecuencia: str) -> bool:
+    """Monto y fecha de un movimiento que podría ser el pago de una ocurrencia (Fase 52, D52-2)."""
+    return (
+        abs(monto - monto_regla) <= monto_regla * TOLERANCIA_MONTO
+        and abs((dia - ocurrencia).days) <= DIAS_TOLERANCIA[frecuencia]
+    )
 
 
 def normalizar_nombre(texto: str) -> str:
@@ -208,6 +224,10 @@ def _respuesta(regla: models.RecurringRule, cuenta: models.Account | None, categ
         "monthly_equivalent": equivalente_mensual(regla.amount, regla.frequency),
         "is_annual": regla.frequency == "yearly",
         "is_due": regla.status == "active" and cuenta is not None and categoria_ok and regla.next_date <= hoy,
+        "can_link": regla.status == "active"
+        and cuenta is not None
+        and categoria_ok
+        and regla.next_date <= fin_de_mes(hoy),
         "account_missing": cuenta is None,
         "category_missing": not categoria_ok,
         "created_at": regla.created_at,
@@ -316,6 +336,12 @@ def actualizar(db: Session, user: models.User, rule_id: int, datos, ahora: datet
 
 def eliminar(db: Session, user: models.User, rule_id: int) -> None:
     regla = _obtener(db, user.id, rule_id, bloquear=True)
+    # Explícito, además del `ON DELETE SET NULL`: SQLite no aplica las FK en la suite sin Docker.
+    # `updated_at` se asigna a sí mismo para que el `onupdate` no marque los movimientos como editados.
+    db.query(models.Transaction).filter(models.Transaction.recurring_rule_id == regla.id).update(
+        {models.Transaction.recurring_rule_id: None, models.Transaction.updated_at: models.Transaction.updated_at},
+        synchronize_session=False,
+    )
     db.delete(regla)
 
 
@@ -351,7 +377,7 @@ def por_pagar_este_mes(db: Session, user: models.User, ahora: datetime) -> dict[
     un sobre activo resta solo lo que le falte al sobre, sumando por sobre para que dos reglas no
     usen el mismo saldo (D46-7)."""
     hoy = dia_local(ahora, get_zoneinfo(user.timezone))
-    hasta = hoy.replace(day=ultimo_dia_mes(hoy.year, hoy.month))
+    hasta = fin_de_mes(hoy)
     grupos: dict[tuple[str, int | None], Decimal] = defaultdict(lambda: Decimal("0.00"))
     for regla, cuenta in _reglas_vigentes(db, user):
         if regla.type == "expense":
@@ -404,6 +430,8 @@ def confirmar(
         account_id=cuenta.id,
         category_id=regla.category_id,
         currency=cuenta.currency,  # hereda la moneda de la cuenta
+        recurring_rule_id=regla.id,
+        recurring_occurrence=ocurrencia,
     )
     db.add(transaccion)
     db.flush()
@@ -419,6 +447,135 @@ def saltar(db: Session, user: models.User, rule_id: int, ocurrencia: date, ahora
     hoy = dia_local(ahora, get_zoneinfo(user.timezone))
     regla = _obtener(db, user.id, rule_id, bloquear=True)
     _validar_ocurrencia(regla, ocurrencia, hoy)
+    _avanzar(regla)
+    db.flush()
+    db.refresh(regla)
+    return _construir(db, user, [regla], hoy)[0]
+
+
+def _ocurrencia_pagable(db: Session, user: models.User, regla: models.RecurringRule, moneda: str) -> dict:
+    fondo = (
+        db.query(models.Fund.name)
+        .filter(models.Fund.id == regla.fund_id, models.Fund.user_id == user.id, models.Fund.status == "active")
+        .scalar()
+        if regla.fund_id is not None
+        else None
+    )
+    return {
+        "rule_id": regla.id,
+        "name": regla.name,
+        "type": regla.type,
+        "amount": regla.amount,
+        "currency": moneda,
+        "occurrence_date": regla.next_date,
+        "fund_name": fondo,
+    }
+
+
+def regla_parecida(db: Session, user: models.User, transaction_id: int, ahora: datetime) -> dict | None:
+    """Regla con una ocurrencia pendiente que este movimiento parece pagar (Fase 52, D52-2, D52-3), o
+    `None`. Con varias gana la de monto más cercano y, a igual monto, la de fecha más cercana."""
+    tz = get_zoneinfo(user.timezone)
+    hasta = fin_de_mes(dia_local(ahora, tz))
+    tx = obtener_propio(db, models.Transaction, user.id, transaction_id, _MSG_TX_NO_EXISTE)
+    if tx.recurring_rule_id is not None:
+        return None
+    dia = dia_local(tx.date, tz)
+    parecidas = [
+        (regla, cuenta)
+        for regla, cuenta in _reglas_vigentes(db, user)
+        if (regla.type, regla.account_id, regla.category_id) == (tx.type, tx.account_id, tx.category_id)
+        and regla.next_date <= hasta
+        and es_parecido(tx.amount, dia, regla.amount, regla.next_date, regla.frequency)
+    ]
+    if not parecidas:
+        return None
+    regla, cuenta = min(
+        parecidas, key=lambda rc: (abs(rc[0].amount - tx.amount), abs((rc[0].next_date - dia).days), rc[0].id)
+    )
+    return {
+        **_ocurrencia_pagable(db, user, regla, cuenta.currency),
+        "transaction_id": tx.id,
+        "transaction_amount": tx.amount,
+        "transaction_date": tx.date,
+        "transaction_description": tx.description,
+        "paid_with_fund": tx.id in funds_service.vinculos(db, [tx.id]),
+    }
+
+
+def _validar_enlazable(regla: models.RecurringRule, hoy: date) -> None:
+    if regla.status != "active":
+        raise ConflictError("La regla está pausada; reanúdala para resolver ocurrencias.")
+    if regla.next_date > fin_de_mes(hoy):
+        raise ConflictError("Esta regla no tiene ocurrencias pendientes este mes.")
+
+
+def candidatos_de_pago(db: Session, user: models.User, rule_id: int, ahora: datetime) -> dict:
+    """Movimientos sin enlazar que pueden pagar la próxima ocurrencia (D52-4): mismo tipo y moneda,
+    desde el primer día del mes de la ocurrencia, o desde antes si aún cabe en la tolerancia de fecha."""
+    tz = get_zoneinfo(user.timezone)
+    hoy = dia_local(ahora, tz)
+    regla = _obtener(db, user.id, rule_id)
+    _validar_enlazable(regla, hoy)
+    cuenta = _cuenta_del_usuario(db, user.id, regla.account_id)
+    desde = min(primer_dia_del_mes(regla.next_date), regla.next_date - timedelta(days=DIAS_TOLERANCIA[regla.frequency]))
+    inicio, fin = rango_dias(desde, fin_de_mes(hoy), tz)
+    tx = models.Transaction
+    filas = (
+        db.query(tx, models.Account.name, models.Category.name)
+        .join(models.Account, models.Account.id == tx.account_id)
+        .join(models.Category, models.Category.id == tx.category_id)
+        .filter(
+            tx.user_id == user.id,
+            tx.type == regla.type,
+            tx.currency == cuenta.currency,
+            tx.recurring_rule_id.is_(None),
+            tx.date >= inicio,
+            tx.date < fin,
+        )
+        .order_by(tx.date.desc(), tx.id.desc())
+        .all()
+    )
+    con_sobre = funds_service.vinculos(db, [t.id for t, _, _ in filas])
+    items = [
+        {
+            "id": t.id,
+            "amount": t.amount,
+            "date": t.date,
+            "description": t.description,
+            "account_name": nombre_cuenta,
+            "category_name": nombre_categoria,
+            "is_match": t.account_id == regla.account_id
+            and t.category_id == regla.category_id
+            and es_parecido(t.amount, dia_local(t.date, tz), regla.amount, regla.next_date, regla.frequency),
+            "paid_with_fund": t.id in con_sobre,
+        }
+        for t, nombre_cuenta, nombre_categoria in filas
+    ]
+    items.sort(key=lambda i: not i["is_match"])  # estable: dentro de cada grupo, el más reciente primero
+    return {**_ocurrencia_pagable(db, user, regla, cuenta.currency), "items": items[:MAX_CANDIDATOS]}
+
+
+def enlazar(
+    db: Session, user: models.User, rule_id: int, ocurrencia: date, transaction_id: int, ahora: datetime
+) -> dict:
+    """Da por resuelta la ocurrencia con un movimiento ya registrado (Fase 52): no crea transacción ni
+    toca saldos, sobres ni el monto de la regla (D52-7). Locks: regla → transacción."""
+    hoy = dia_local(ahora, get_zoneinfo(user.timezone))
+    regla = _obtener(db, user.id, rule_id, bloquear=True)
+    _validar_enlazable(regla, hoy)
+    if ocurrencia != regla.next_date:
+        raise ConflictError(f"La ocurrencia a resolver es la del {regla.next_date.isoformat()}.")
+    cuenta = _cuenta_del_usuario(db, user.id, regla.account_id)
+    tx = obtener_propio(db, models.Transaction, user.id, transaction_id, _MSG_TX_NO_EXISTE, bloquear=True, releer=True)
+    if tx.recurring_rule_id is not None:
+        raise ConflictError("Este movimiento ya está marcado como el pago de un recurrente.")
+    if tx.type != regla.type:
+        raise ValidationError("El movimiento y la regla deben ser del mismo tipo.")
+    if tx.currency != cuenta.currency:
+        raise ValidationError("El movimiento y la regla deben tener la misma moneda.")
+    tx.recurring_rule_id = regla.id
+    tx.recurring_occurrence = ocurrencia
     _avanzar(regla)
     db.flush()
     db.refresh(regla)

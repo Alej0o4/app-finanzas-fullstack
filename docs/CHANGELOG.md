@@ -9,6 +9,47 @@
 
 ---
 
+## Fase 54: CDT y su ingreso "Rendimientos" (2026-12-29)
+
+Backend y frontend, con migración (`e2a7c4b8d916`: una columna opcional en `cdts`). Spec `docs/specs/fase_54_spec.md`.
+
+- **El rendimiento de un CDT** queda enlazado a él: no se borra ni cambia de monto, cuenta, tipo o fecha. La descripción y la categoría sí se editan.
+- **Deshacer redención:** el CDT vuelve a estar vigente y el dinero sale de la cuenta. Antes muestra cuánto sale y en cuánto queda.
+- **CDT ya redimidos:** se enlazan solos si hay un único ingreso que coincide.
+- **Formulario de CDT:** avisa si la tasa tiene más de 4 decimales o el plazo pasa de 10 años.
+- **Detalles:** el foco ya no se pierde al borrar un CDT y los tres botones de la tarjeta caben en una línea.
+- **Limpieza:** transferencias de CDT y fechas de los payloads se arman en un solo sitio.
+
+---
+
+## Fase 53: sobres y presupuestos (2026-12-29)
+
+Backend y frontend, con migración (`d1f5b9c3e847`: una columna opcional en `fund_entries`). Spec `docs/specs/fase_53_spec.md`.
+
+- **Los presupuestos y sus avisos** ya no cuentan lo que pagaron los sobres, tampoco en meses pasados. Se muestra aparte: "+ $ 80.000 con sobres".
+- **El total de la categoría, Analítica y el resumen semanal** siguen con el gasto completo.
+- **Aportar o retirar** dos veces por una respuesta perdida ya no duplica el movimiento.
+
+---
+
+## Fase 52: recurrentes pagados a mano (2026-12-29)
+
+Backend y frontend, con migración (`c4d8e1f7a263`: dos columnas opcionales en `transactions`). Spec `docs/specs/fase_52_spec.md`.
+
+- **"Libre este mes"** ya no resta dos veces un recurrente que registraste a mano, si le dices a la app que es el mismo.
+- **Al registrar** un movimiento parecido a un recurrente pendiente, pregunta si es ese pago. Nunca lo enlaza sola.
+- **En Recurrentes**, "Ya lo pagué" o "Ya lo recibí" permite elegir el movimiento, también antes del vencimiento si vence este mes.
+- **Sin mover dinero:** no cambian los saldos, el monto de la regla ni el sobre. Si la regla usa un sobre y el gasto no, lo avisa.
+
+---
+
+## CI y tests de componentes (2026-12-29)
+
+- **CI:** GitHub Actions corre lint, formato, tests y build del backend y del frontend en cada PR y en `main`. No bloquea el merge.
+- **Tests del frontend:** React Testing Library para componentes, empezando por `EditTransactionModal`, y tests de `lib/dates.ts` y `lib/dateRanges.ts`.
+
+---
+
 ## Fix: movimientos al día y un solo modal de edición (2026-12-29)
 
 Solo frontend.

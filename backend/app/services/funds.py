@@ -15,6 +15,7 @@ from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AccountNotFoundError, ConflictError, NotFoundError, ValidationError
@@ -557,6 +558,9 @@ def _saldo_bloqueado(db: Session, fund_id: int) -> Decimal:
     return _saldos(db, [fund_id]).get(fund_id, Decimal("0.00"))
 
 
+CLAVE_USADA = "Este movimiento ya se registró con otros datos. Revisa el sobre."
+
+
 def _entrada_manual(
     fund: models.Fund, user: models.User, tipo: str, monto: Decimal, nota: str | None, ahora: datetime
 ) -> models.FundEntry:
@@ -573,11 +577,33 @@ def _entrada_manual(
 
 
 def registrar_movimiento(
-    db: Session, user: models.User, fund_id: int, tipo: str, monto: Decimal, nota: str | None, ahora: datetime
+    db: Session,
+    user: models.User,
+    fund_id: int,
+    tipo: str,
+    monto: Decimal,
+    nota: str | None,
+    ahora: datetime,
+    clave: str | None = None,
 ) -> models.FundEntry:
     """Aporte (`contribution`) o retiro (`withdrawal`). Toma el row-lock del sobre antes de
-    leer el saldo, así dos retiros concurrentes no pueden dejarlo en negativo (B6)."""
+    leer el saldo, así dos retiros concurrentes no pueden dejarlo en negativo (B6).
+
+    Con `clave` (Fase 53), un reintento devuelve el movimiento original. Se busca con el lock ya
+    tomado, para que dos envíos simultáneos no pasen los dos, y antes de validar estado y saldo: el
+    primero pudo vaciar el sobre."""
     fund = _obtener(db, user.id, fund_id, bloquear=True)
+    if clave:
+        previa = (
+            db.query(models.FundEntry)
+            .filter(models.FundEntry.user_id == user.id, models.FundEntry.idempotency_key == clave)
+            .first()
+        )
+        if previa is not None:
+            firmado = monto if tipo == "contribution" else -monto
+            if (previa.fund_id, previa.type, previa.amount, previa.note) != (fund.id, tipo, firmado, nota):
+                raise ConflictError(CLAVE_USADA)
+            return previa
     if fund.status != "active":
         raise ConflictError("El sobre está archivado.")
     if tipo == "withdrawal":
@@ -585,8 +611,14 @@ def registrar_movimiento(
         if monto > saldo:
             raise ValidationError(f"El sobre solo tiene {saldo} apartado.")
     entrada = _entrada_manual(fund, user, tipo, monto, nota, ahora)
+    entrada.idempotency_key = clave or None
     db.add(entrada)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Misma clave a la vez en otro sobre: el lock no los ordena, el índice único sí.
+        db.rollback()
+        raise ConflictError(CLAVE_USADA) from None
     db.refresh(entrada)
     return entrada
 

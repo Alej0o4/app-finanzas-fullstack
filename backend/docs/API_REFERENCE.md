@@ -807,6 +807,9 @@ para distinguir "ausente" de "null explícito":
   `fund_id: null`. Errores del sobre nuevo: los mismos que en `POST`. Cambiar o quitar el enlace de
   un gasto ligado a un sobre **archivado** es `409` (un archivado no recibe devoluciones). La
   respuesta trae `fund_id` y `fund_applied_amount` actualizados.
+- **Rendimiento de un CDT (Fase 54):** si la transacción trae `cdt_id`, cambiar monto, cuenta, tipo o fecha es `409`, y `DELETE`
+  también. Descripción y categoría se editan; mandar el mismo día no mueve la hora. `cdt_id` sale en toda respuesta de
+  transacción y en `/movements`.
 
 `amount` respeta el mismo rango de `POST` (arriba), y el mismo `422` de dominio si el
 recálculo desborda el saldo de alguna cuenta involucrada (la única, o la vieja/nueva si la
@@ -999,7 +1002,8 @@ moneda.
 Body `{amount, note?}` (`amount` > 0; `note` ≤ 200). Devuelve la `FundEntryResponse` creada (aporte con
 `amount > 0`, retiro con `amount < 0`). Toman un row-lock sobre el sobre. Errores: `422` si el retiro excede
 el saldo del sobre, `409` si el sobre está archivado. Un aporte **puede** superar la meta o el saldo libre de
-la cuenta (no se bloquea).
+la cuenta (no se bloquea). Header opcional `Idempotency-Key` (Fase 53, máx. 255), única por usuario: repetirla con los
+mismos datos devuelve el movimiento original sin crear otro; con otro sobre, tipo, monto o nota, `409`.
 
 ### `POST /api/v1/funds/{fund_id}/archive` y `/unarchive`
 
@@ -1032,6 +1036,7 @@ borró), `account_id`, `category_id`, `frequency` (`weekly` | `monthly` | `yearl
 calendario), `next_date` (próxima ocurrencia **no resuelta**), `status` (`active` | `paused`),
 `monthly_equivalent` (semanal `amount x 52 / 12`, mensual `amount`, anual `amount / 12`; 2 decimales
 `ROUND_HALF_UP`), `is_annual` (`frequency = yearly`), `is_due` (activa, con cuenta y categoría vivas y `next_date <= hoy`),
+`can_link` (Fase 52: vigente y `next_date` a más tardar el último día del mes en curso; se puede dar por pagada con un movimiento existente),
 `account_missing`, `category_missing` (defensa: la cuenta/categoría se borró por otra vía; la regla no propone ni proyecta, y
 `confirm` responde `404`; `DELETE /accounts/{id}` y `DELETE /categories/{id}` dan `409` mientras haya reglas que las usen), `created_at`.
 
@@ -1058,7 +1063,7 @@ pausa); pausar no toca `next_date`.
 
 ### `DELETE /api/v1/recurring/{rule_id}` → `204`
 
-Borrado real. Las transacciones ya confirmadas no se tocan (no guardan su regla de origen). Toma `FOR UPDATE`
+Borrado real. Las transacciones ya confirmadas o enlazadas no se tocan; solo pierden el vínculo con la regla. Toma `FOR UPDATE`
 de la regla: un `confirm` concurrente que espera el lock responde `404`.
 
 ### `GET /api/v1/recurring/pending` → `PendingOccurrenceResponse[]`
@@ -1083,6 +1088,28 @@ Dos confirmaciones concurrentes de la misma ocurrencia: una `200`, el resto `409
 ### `POST /api/v1/recurring/{rule_id}/skip` → `RecurringResponse`
 
 Body `{occurrence_date}`. Avanza `next_date` sin registrar nada. Mismos `409` que `confirm`.
+
+### `GET /api/v1/recurring/match/{transaction_id}` → `PaymentMatchResponse | null` (Fase 52)
+
+La regla cuya próxima ocurrencia parece pagar ese movimiento: mismo tipo, cuenta y categoría, monto a ±25 % y fecha a
+10 días o menos (3 si es semanal). Solo ocurrencias que vencen hasta fin de mes. Con varias, la de monto más cercano.
+`null` si no hay ninguna o si el movimiento ya está enlazado. Trae `rule_id`, `name`, `type`, `amount`, `currency`,
+`occurrence_date`, `fund_name` (sobre activo de la regla o `null`), `transaction_id`, `transaction_amount`,
+`transaction_date`, `transaction_description` y `paid_with_fund`. `404` movimiento ajeno o borrado.
+
+### `GET /api/v1/recurring/{rule_id}/payment-candidates` → `PaymentCandidatesResponse` (Fase 52)
+
+Los mismos campos de la ocurrencia más `items`: hasta 100 movimientos sin enlazar, del mismo tipo y moneda, desde el
+primer día del mes de la ocurrencia (o antes, si cabe en la tolerancia de fecha). Cada uno: `id`, `amount`, `date`,
+`description`, `account_name`, `category_name`, `is_match` (cumple los criterios de `match`; van primero) y
+`paid_with_fund`. `409` si la regla está pausada o no vence este mes.
+
+### `POST /api/v1/recurring/{rule_id}/link` → `RecurringResponse` (Fase 52)
+
+Body `{occurrence_date, transaction_id}`. Da por resuelta la ocurrencia con un movimiento existente: guarda el vínculo y
+avanza `next_date`. No crea transacción ni toca saldos, sobres o el monto de la regla. `404` regla o movimiento ajeno;
+`409` si `occurrence_date != next_date`, si la regla está pausada o no vence este mes, o si el movimiento ya está
+enlazado; `422` si no coinciden el tipo o la moneda.
 
 ### `GET /api/v1/recurring/calendar` → `CalendarResponse`
 
@@ -1124,7 +1151,7 @@ Sin `status`: todos (vigentes por `maturity_on` ascendente, luego redimidos por 
 `alert` (`ok` | `due_soon` si faltan 1-15 días | `matured` si vence hoy o ya venció y sigue vigente; un redimido
 siempre es `ok`), `created_at`, y (Fase 39) `source_account_id` / `source_transfer_id` (cuenta y transferencia
 de constitución) y `redeem_account_id` / `redeem_transfer_id` (cuenta y transferencia de redención); todos
-`null` si el CDT no está vinculado. Interés: E.A. compuesto, base 365, **bruto** (sin retención ni GMF), acotado
+`null` si el CDT no está vinculado. `income_transaction_id` (Fase 54): su ingreso "Rendimientos", o `null`. Interés: E.A. compuesto, base 365, **bruto** (sin retención ni GMF), acotado
 al plazo. De un CDT redimido, `elapsed_days` y `accrued_interest` se congelan en `redeemed_on` y
 `current_value` es `final_amount`.
 
@@ -1156,11 +1183,22 @@ categoría base **"Rendimientos"**, fechado en `redeemed_on`, que cuenta como fl
 moneda del CDT (`422`); `final_amount < principal` con cuenta -> `422` (la pérdida se registra a mano); cuenta
 ajena o inexistente -> `404`.
 
+### `GET /api/v1/cdts/{id}/undo-redeem` → `CdtUndoPreview` (Fase 54)
+
+Qué pasaría al deshacer la redención, sin cambiar nada: `account_id`, `account_name`, `currency`, `amount` (lo que sale de la
+cuenta: capital más el interés enlazado), `balance_after` y `unlinked_interest` (ingreso que no está enlazado y no se
+tocaría, o `null`). Redimido sin cuenta: `amount = 0` y el resto `null`. `409` si no está redimido; `404` ajeno.
+
+### `POST /api/v1/cdts/{id}/undo-redeem` → `CdtResponse` (Fase 54)
+
+Vuelve el CDT a `active` y borra la transferencia de redención y el ingreso enlazado, revirtiendo la cuenta. Se permite
+aunque quede en negativo. Mismos errores que la previa; dos a la vez: una `200` y una `409`.
+
 ### `DELETE /api/v1/cdts/{id}` → `204`
 
 Borra la fila. Un CDT **vigente** con transferencia de constitución la borra y devuelve el capital a la cuenta
-en la misma transacción. Un CDT **redimido con transferencias vinculadas** -> `409` (son historia real; no
-hay "deshacer redención"). Un CDT sin vínculo se borra en cualquier estado, sin tocar nada más.
+en la misma transacción. Un CDT **redimido con transferencias vinculadas** -> `409` (son historia real;
+deshaz antes la redención). Un CDT sin vínculo se borra en cualquier estado, sin tocar nada más.
 
 ## Transferencias (Fase 39)
 
@@ -1325,7 +1363,8 @@ Devuelve el progreso de los presupuestos del mes consultado, por defecto el mes 
 - `category_name`
 - `category_icon` (string | null, Fase 24 §24.4)
 - `amount_limit`
-- `spent`
+- `spent` — lo que consume el presupuesto: el gasto **sin** lo que cubrieron los sobres (Fase 53)
+- `fund_covered` (Fase 53) — lo que pagaron los sobres; fuera de `spent`, `remaining` y `percentage`
 - `remaining` (Fase 45, aditivo) — `amount_limit - spent`; negativo si el gasto pasó del límite
 - `percentage`
 - `currency` — moneda del presupuesto (`Budget.currency`); `spent` solo suma los gastos

@@ -72,7 +72,8 @@ class BudgetProgress(BaseModel):
     category_name: str
     category_icon: str | None = None
     amount_limit: Decimal  # 🔁 antes: float
-    spent: Decimal  # 🔁 antes: float
+    spent: Decimal  # lo que consume el presupuesto: sin lo que cubrieron los sobres (Fase 53)
+    fund_covered: Decimal  # Fase 53 (D53-2): lo que pagaron los sobres, fuera de `spent`
     remaining: Decimal  # Fase 45 (D45-4): amount_limit - spent; negativo si se pasó del límite
     percentage: float  # ✅ se queda float, es un porcentaje calculado, no dinero
     currency: str

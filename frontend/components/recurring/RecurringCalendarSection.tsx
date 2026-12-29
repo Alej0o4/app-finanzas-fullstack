@@ -2,12 +2,9 @@
 
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import Skeleton from '@/components/ui/Skeleton';
-import {
-  Chip,
-  formatDay,
-  formatMonthLabel,
-  money,
-} from '@/components/recurring/recurringPresentation';
+import Chip from '@/components/ui/Chip';
+import { formatMonthLabel } from '@/components/recurring/recurringPresentation';
+import { formatDay, money } from '@/lib/formatters';
 import type { useRecurringCalendar } from '@/lib/hooks/useRecurring';
 
 /** Calendario de 12 meses. Todo (ocurrencias, totales por moneda, `monthly_commitment`) lo

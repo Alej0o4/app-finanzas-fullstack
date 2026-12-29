@@ -207,6 +207,7 @@ function CategoryDetail({
                 <span>Presupuesto del mes</span>
                 <span className="tabular-nums">
                   {fmt(budget.spent)} de {fmt(budget.amount_limit)}
+                  {Number(budget.fund_covered) > 0 && ` (+ ${fmt(budget.fund_covered)} con sobres)`}
                 </span>
               </div>
               <div

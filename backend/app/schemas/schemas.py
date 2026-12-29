@@ -27,7 +27,16 @@ from app.schemas.auth import (
 )
 from app.schemas.budgets import BudgetBase, BudgetCreate, BudgetResponse
 from app.schemas.categories import CategoryBase, CategoryCreate, CategoryResponse, CategoryType
-from app.schemas.cdt import CdtCreate, CdtListResponse, CdtRedeem, CdtResponse, CdtStatus, CdtTotals, CdtUpdate
+from app.schemas.cdt import (
+    CdtCreate,
+    CdtListResponse,
+    CdtRedeem,
+    CdtResponse,
+    CdtStatus,
+    CdtTotals,
+    CdtUndoPreview,
+    CdtUpdate,
+)
 from app.schemas.common import PaginatedResponse
 from app.schemas.dashboard import (
     BalanceByCurrency,
@@ -63,10 +72,15 @@ from app.schemas.recurring import (
     CalendarResponse,
     CalendarTotals,
     MonthlyCommitment,
+    PaymentCandidate,
+    PaymentCandidatesResponse,
+    PaymentMatchResponse,
+    PaymentOccurrence,
     PendingOccurrenceResponse,
     RecurringConfirm,
     RecurringCreate,
     RecurringFrequency,
+    RecurringLink,
     RecurringResponse,
     RecurringSkip,
     RecurringStatus,
@@ -134,6 +148,7 @@ __all__ = [
     "CdtResponse",
     "CdtStatus",
     "CdtTotals",
+    "CdtUndoPreview",
     "CdtUpdate",
     "DashboardSummary",
     "FundCreate",
@@ -153,7 +168,11 @@ __all__ = [
     "PaginatedResponse",
     "PasswordResetConfirm",
     "PasswordResetRequest",
+    "PaymentCandidate",
+    "PaymentCandidatesResponse",
+    "PaymentMatchResponse",
     "PaymentMethod",
+    "PaymentOccurrence",
     "PendingOccurrenceResponse",
     "PreferencesUpdate",
     "PushSubscriptionCreate",
@@ -163,6 +182,7 @@ __all__ = [
     "RecurringConfirm",
     "RecurringCreate",
     "RecurringFrequency",
+    "RecurringLink",
     "RecurringResponse",
     "RecurringSkip",
     "RecurringStatus",

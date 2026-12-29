@@ -16,6 +16,12 @@ import { validateAmountText } from '@/lib/validateAmount';
 import type { Cdt, CreateCdtPayload, UpdateCdtPayload } from '@/types/api';
 
 const CURRENCY_OPTIONS = ['COP', 'USD', 'EUR'];
+const MAX_TERM_YEARS = 10;
+
+/** `YYYY-MM-DD` más N años. Sirve para comparar: un 29 de febrero sin año bisiesto queda después del
+ *  28 y antes del 1 de marzo, igual que el tope del servidor. */
+const addYears = (day: string, years: number) =>
+  `${String(Number(day.slice(0, 4)) + years).padStart(4, '0')}${day.slice(4)}`;
 
 interface CdtFormModalProps {
   /** CDT vigente a editar; sin él el modal crea uno nuevo. */
@@ -75,10 +81,14 @@ export default function CdtFormModal({ cdt, onClose }: CdtFormModalProps) {
     if (!rate.trim() || !Number.isFinite(rateNumber) || rateNumber <= 0 || rateNumber > 100) {
       next.rate = 'Indica una tasa E.A. mayor que 0 y hasta 100 (ej. 11.5).';
     }
+    // Mismos topes que el servidor: `rate_ea` con 4 decimales y plazo de hasta 10 años.
+    else if (!/^\d*(\.\d{1,4})?$/.test(rate.trim())) next.rate = 'Usa máximo 4 decimales.';
     if (!openedOn) next.opened = 'Indica la fecha de apertura.';
     if (!maturityOn) next.maturity = 'Indica la fecha de vencimiento.';
     else if (openedOn && maturityOn <= openedOn) {
       next.maturity = 'El vencimiento debe ser posterior a la apertura.';
+    } else if (openedOn && maturityOn > addYears(openedOn, MAX_TERM_YEARS)) {
+      next.maturity = `El plazo no puede superar ${MAX_TERM_YEARS} años.`;
     }
     setErrors(next);
     if (Object.keys(next).length > 0) return;

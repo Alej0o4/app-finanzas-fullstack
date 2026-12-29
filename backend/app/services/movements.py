@@ -14,15 +14,20 @@ from app.core.periods import resolver_rango
 from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.schemas import schemas
+from app.services import cdt as cdt_service
 from app.services import funds as funds_service
 from app.services import transfers as transfers_service
 
 
-def _adjuntar_enlaces(db: Session, transacciones: list[models.Transaction]) -> None:
-    """Mismos campos transitorios de sobre que `GET /transactions` (Fase 36 D15)."""
-    mapa = funds_service.vinculos(db, [t.id for t in transacciones])
+def adjuntar_enlaces(db: Session, transacciones: list[models.Transaction]) -> list[models.Transaction]:
+    """`fund_id`/`fund_applied_amount` (Fase 36 D15) y `cdt_id` (Fase 54), una consulta por cada uno.
+    Son atributos transitorios (no columnas) que el response serializa."""
+    ids = [t.id for t in transacciones]
+    sobres, cdts = funds_service.vinculos(db, ids), cdt_service.cdt_por_ingreso(db, ids)
     for t in transacciones:
-        t.fund_id, t.fund_applied_amount = mapa.get(t.id, (None, None))
+        t.fund_id, t.fund_applied_amount = sobres.get(t.id, (None, None))
+        t.cdt_id = cdts.get(t.id)
+    return transacciones
 
 
 def listar(
@@ -87,7 +92,7 @@ def listar(
     ids_tr = [r.id for r in pagina if r.kind == "transfer"]
     transacciones = {t.id: t for t in db.query(T).filter(T.id.in_(ids_tx)).all()} if ids_tx else {}
     transferencias = {t.id: t for t in db.query(F).filter(F.id.in_(ids_tr)).all()} if ids_tr else {}
-    _adjuntar_enlaces(db, list(transacciones.values()))
+    adjuntar_enlaces(db, list(transacciones.values()))
     resp_tr = {fila["id"]: fila for fila in transfers_service.respuestas(db, list(transferencias.values()))}
 
     items = []

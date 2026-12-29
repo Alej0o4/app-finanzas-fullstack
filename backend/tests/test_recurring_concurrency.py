@@ -182,3 +182,35 @@ class TestConfirmarVsSobre:
             assert Decimal(str(saldo)) == Decimal("900.00")
             if accion == "retirar":
                 assert Decimal(str(real_client.get(url, headers=headers).json()["balance"])) >= 0
+
+
+class TestEnlazarParalelo:
+    def test_ocho_enlaces_del_mismo_movimiento_resuelven_una_sola_ocurrencia(
+        self, real_client, real_register_and_login, real_make_account, real_make_category, real_session
+    ):
+        """Fase 52: el lock de la regla serializa; la segunda ve la ocurrencia ya resuelta."""
+        usuario, cuenta, regla = _preparar(
+            real_client, real_register_and_login, real_make_account, real_make_category, "rec-link@example.com"
+        )
+        tx = real_client.post(
+            "/api/v1/transactions/",
+            json={
+                "amount": "100.00",
+                "type": "expense",
+                "account_id": cuenta["id"],
+                "category_id": regla["category_id"],
+            },
+            headers=usuario["headers"],
+        ).json()
+
+        def _enlazar(_: int) -> int:
+            return real_client.post(
+                f"{URL}{regla['id']}/link",
+                json={"occurrence_date": regla["next_date"], "transaction_id": tx["id"]},
+                headers=usuario["headers"],
+            ).status_code
+
+        assert sorted(_disparar(8, _enlazar)) == [200] + [409] * 7
+        real_session.expire_all()
+        fila = real_session.get(models.RecurringRule, regla["id"])
+        assert fila.next_date > dia_local(datetime.now(UTC), get_zoneinfo("America/Bogota"))

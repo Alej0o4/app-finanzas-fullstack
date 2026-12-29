@@ -10,14 +10,14 @@ la transacción SQL). Los saldos se mueven con `ledger.aplicar_deltas` (SQL ató
 id de cuenta, D7) y las cuentas involucradas se bloquean con `FOR UPDATE` en ese mismo orden.
 """
 
-from datetime import date, datetime
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AccountNotFoundError, BadRequestError, ConflictError, ValidationError
-from app.core.periods import instante_de_dia, resolver_rango
+from app.core.periods import instante_de_fecha, resolver_rango
 from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.services import ledger
@@ -82,17 +82,6 @@ def tasa_implicita(
     return None
 
 
-def instante_de_fecha(valor: date | datetime | None, ahora: datetime, tz) -> datetime:
-    """Instante con el que se guarda la transferencia (D13, mismas reglas que `Transaction`): solo-día
-    → hora real si es hoy en la zona del usuario, 12:00 locales si es otro día; datetime → tal cual
-    (un naive se lee como UTC); ausente → ahora."""
-    if valor is None:
-        return ahora
-    if isinstance(valor, datetime):
-        return valor
-    return instante_de_dia(valor, ahora, tz)
-
-
 # --------------------------------------------------------------------------------------
 # Presentación
 # --------------------------------------------------------------------------------------
@@ -149,6 +138,37 @@ def bloquear_cuentas(db: Session, user_id: int, ids: set[int | None]) -> dict[in
 
 def _obtener(db: Session, user_id: int, transfer_id: int, *, bloquear: bool = False) -> models.Transfer:
     return obtener_propio(db, models.Transfer, user_id, transfer_id, _MSG_NO_EXISTE, bloquear=bloquear)
+
+
+def crear_de_cdt(
+    db: Session, cdt: models.Cdt, cuenta_id: int, instante: datetime, *, redencion: bool
+) -> models.Transfer:
+    """Mueve el capital de un CDT entre él y una cuenta ya bloqueada: sale al constituirlo y vuelve al
+    redimirlo (Fase 39, D11/D12)."""
+    origen, destino = (None, cuenta_id) if redencion else (cuenta_id, None)
+    t = models.Transfer(
+        user_id=cdt.user_id,
+        from_account_id=origen,
+        to_account_id=destino,
+        cdt_id=cdt.id,
+        amount_out=cdt.principal,
+        currency_out=cdt.currency,
+        amount_in=cdt.principal,
+        currency_in=cdt.currency,
+        date=instante,
+        description=f"{'Redención' if redencion else 'Constitución'} CDT {cdt.name}",
+    )
+    db.add(t)
+    db.flush()
+    ledger.aplicar_deltas(db, ledger.deltas_transferencia(origen, destino, t.amount_out, t.amount_in))
+    return t
+
+
+def borrar_de_cdt(db: Session, t: models.Transfer) -> None:
+    """Revierte y borra una transferencia de CDT ya bloqueada, con sus cuentas ya bloqueadas."""
+    viejo = ledger.deltas_transferencia(t.from_account_id, t.to_account_id, t.amount_out, t.amount_in)
+    ledger.aplicar_deltas(db, ledger.invertir_deltas(viejo))
+    db.delete(t)
 
 
 def _rechazar_si_cdt(t: models.Transfer) -> None:
@@ -233,7 +253,7 @@ def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
         currency_out=origen.currency,
         amount_in=monto_entrada,
         currency_in=destino.currency,
-        date=instante_de_fecha(datos.date, ahora, get_zoneinfo(user.timezone)),
+        date=ahora if datos.date is None else instante_de_fecha(datos.date, ahora, get_zoneinfo(user.timezone)),
         description=datos.description,
     )
     db.add(t)

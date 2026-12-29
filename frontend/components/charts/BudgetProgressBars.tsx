@@ -73,6 +73,8 @@ export default function BudgetProgressBars({ budgets, month }: BudgetProgressBar
                   {remaining < 0
                     ? `${formatCurrency(Math.abs(remaining), budget.currency)} por encima`
                     : `quedan ${formatCurrency(remaining, budget.currency)}`}
+                  {Number(budget.fund_covered) > 0 &&
+                    ` (+ ${formatCurrency(Number(budget.fund_covered), budget.currency)} con sobres)`}
                 </p>
               </Link>
             </li>

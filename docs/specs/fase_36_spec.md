@@ -83,7 +83,7 @@ enlaza una transacción existente (`PUT` con `fund_id` a una sin enlace). Sin en
 **D7 (Q7) — Solo gastos.** Solo `expense` se enlaza. Ingreso con `fund_id` → `422`. (Ingresos contra
 sobre quedan fuera de alcance.)
 
-**D8 (Q8) — Presupuestos.** Los presupuestos y sus alertas cuentan **todo** el gasto, incluido lo
+**D8 (Q8) — Presupuestos.** *(Reemplazada por D53-1 de la Fase 53.)* Los presupuestos y sus alertas cuentan **todo** el gasto, incluido lo
 pagado con sobre, sin excepciones. Anotar en `docs/TODO.md` como deuda consciente: "no alertar por lo
 planeado". Anotar en `BUSINESS_RULES.md`.
 

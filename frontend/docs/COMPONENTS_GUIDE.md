@@ -343,21 +343,25 @@ Página `app/(dashboard)/recurring/page.tsx` y subcomponentes en `components/rec
 - `RecurringCalendarSection` — 12 meses, totales por moneda, insignia "Anual", "Vencida" y `monthly_commitment`.
 - `RecurringSuggestionsSection` — cargos anuales detectados; no se muestra si no hay.
 - `components/ReviewStrip` — franja "Por revisar" del dashboard (Fase 45; reemplaza `PendingRecurringCard` y `DueCdtCard`): recurrentes por confirmar y CDT por vencer o vencidos; no ocupa lugar si no hay nada.
-- `recurringPresentation.tsx` — etiquetas de frecuencia, `formatDay`/`formatMonthLabel` y `Chip`.
+- `LinkPaymentModal` — "Ya lo pagué" / "Ya lo recibí" (Fase 52): elegir el movimiento que pagó la próxima ocurrencia. Se abre desde "Por confirmar" y desde la tarjeta si `can_link`.
+- `RecurringMatchDialog` — montado en el layout: tras registrar un movimiento parecido, "¿Es el pago de «X»?". Al cerrarse sigue con `IncomeSplitDialog` si era un ingreso.
+- `recurringPresentation.ts` — etiquetas de frecuencia y `formatMonthLabel`. `Chip` vive en `components/ui/`, y `formatDay` y `money` en `lib/formatters.ts`.
 
 ### CDT (Fase 38)
 
 Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 
-- `CdtCard` — tarjeta de CDT vigente (valor hoy, barra `elapsed_days / term_days`, rendimiento a hoy, valor al vencimiento, insignia de alerta; Redimir / Editar / Eliminar con confirmación vía `useConfirmStore`) o redimido (rendimiento realizado, fecha; sin Eliminar si tiene transferencias vinculadas, porque el servidor responde `409`). `/cdts` oculta los redimidos salvo con el interruptor "Mostrar redimidos (N)".
+- `CdtCard` — tarjeta de CDT vigente (valor hoy, barra `elapsed_days / term_days`, rendimiento a hoy, valor al vencimiento, insignia de alerta; Redimir / Editar / Eliminar con confirmación vía `useConfirmStore`) o redimido (rendimiento realizado, fecha y "Deshacer redención"; sin Eliminar si tiene transferencias vinculadas, porque el servidor responde `409`). `/cdts` oculta los redimidos salvo con el interruptor "Mostrar redimidos (N)".
 - `CdtFormModal` — crear/editar sobre `ModalShell`; selector opcional de cuenta de origen (misma moneda; sin cuenta no mueve saldos). Fechas como `YYYY-MM-DD`.
 - `CdtRedeemModal` — fecha de redención, monto recibido opcional (vacío = lo calcula el backend) y cuenta de destino opcional (misma moneda).
+- `CdtUndoModal` — "Deshacer redención" (Fase 54): cuánto sale, de qué cuenta y el saldo resultante, antes de confirmar.
 - `NetWorthLine` — línea "Patrimonio total" de `/accounts` (`net_worth` del backend; en el dashboard hasta la Fase 45).
-- `cdtPresentation.tsx` — `formatRate`, `daysToMaturityLabel` y `CdtAlertBadge`. Reusa `Chip`, `formatDay` y `money` de `recurringPresentation.tsx`.
+- `cdtPresentation.tsx` — `formatRate`, `daysToMaturityLabel` y `CdtAlertBadge`. Usa `components/ui/Chip`.
 
 ### Transferencias (Fase 39)
 
 - `components/modals/TransferModal.tsx` — "Transferir" (crear) y editar transferencia cuenta↔cuenta. Monto de entrada o tasa según las monedas; toasts con tasa implícita y avisos. Se abre desde el FAB (`FabManager`) y desde el botón de `/transactions`; para editar se monta con `key` y la prop `transfer`.
+- `components/transactions/TransactionActions.tsx` — Editar y Eliminar de una fila, en las tres listas. Con `cdt_id`, Eliminar queda `aria-disabled` y explica por qué (Fase 54); `EditTransactionModal` bloquea monto, cuenta, tipo y fecha.
 - `TransactionList` renderiza filas `kind: 'transfer'` (icono de flechas, sin signo, `origen → destino`, ambos montos si cambia la moneda; las de CDT son solo lectura con nota). `TransactionFilters` (rediseño 2026-12-22) es una fila de pastillas `components/ui/FilterPill` (menú de opción única: Escape, clic afuera y Tab lo cierran; se ancla a la derecha si no cabe): período, cuenta y categoría, más el botón "Sin transferencias". Con "Personalizado" las dos fechas se editan dentro de la pastilla del período. "Limpiar" solo aparece con algún filtro activo. Fase 46: `FilterPill` acepta un arreglo en `value` (selección múltiple: el menú queda abierto y `onChange` recibe la opción tocada); la pastilla de categoría lo usa y hay una de tipo. Con tipo o categoría activos, "Sin transferencias" se oculta. `?category=` lleva ids separados por coma (`lib/categoryFilter.ts`).
 
 ### Cuentas y categorías

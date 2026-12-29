@@ -2,13 +2,13 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { keepPreviousData, useQuery, useQueries } from '@tanstack/react-query';
-import { ArrowLeft, Tag, ArrowDownRight, ArrowUpRight, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Tag, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatCurrency, formatDateLabel } from '@/lib/utils';
 import { useTimezone } from '@/lib/hooks/useTimezone';
 import { useAppConfig } from '@/providers/AppConfigProvider';
-import { useConfirmStore } from '@/store/useConfirmStore';
+import TransactionActions from '@/components/transactions/TransactionActions';
 import { queryKeys } from '@/lib/queryKeys';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useAccounts } from '@/lib/hooks/useAccounts';
@@ -304,6 +304,14 @@ export default function CategoryDetailPage() {
             {formatCurrency(Number(budget.spent), budget.currency)}
           </dd>
         </div>
+        {Number(budget.fund_covered) > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-text-muted">Con sobres (no cuenta)</dt>
+            <dd className="text-text tabular-nums">
+              {formatCurrency(Number(budget.fund_covered), budget.currency)}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3">
           <dt className="text-text-muted">Límite</dt>
           <dd className="text-text tabular-nums">
@@ -430,28 +438,11 @@ export default function CategoryDetailPage() {
                             {formatDateLabel(tx.date, config.locale, displayTimezone)}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-                          <button
-                            onClick={() => openEditModal(tx)}
-                            className="text-text-muted hover:text-text hover:bg-surface-elevated rounded-lg p-2 transition-colors active:scale-95"
-                            aria-label="Editar transacción"
-                          >
-                            <Pencil size={16} />
-                          </button>
-                          <button
-                            onClick={() =>
-                              useConfirmStore
-                                .getState()
-                                .confirm('¿Borrar esta transacción?', () =>
-                                  deleteMutation.mutate(tx.id)
-                                )
-                            }
-                            className="text-text-muted hover:text-danger hover:bg-surface-elevated rounded-lg p-2 transition-colors active:scale-95"
-                            aria-label="Eliminar transacción"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
+                        <TransactionActions
+                          tx={tx}
+                          onEdit={openEditModal}
+                          onDelete={deleteMutation.mutate}
+                        />
                       </div>
                     </div>
                   );

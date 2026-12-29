@@ -87,3 +87,23 @@ def test_redimir_y_editar_en_paralelo_no_dejan_estado_incoherente(real_client, r
     assert fila.status == "redeemed"
     assert fila.final_amount is not None
     assert fila.redeemed_on is not None
+
+
+def test_deshacer_dos_veces_a_la_vez_revierte_una(real_client, real_register_and_login, real_make_account):
+    usuario = real_register_and_login(email="cdt-deshacer@example.com")
+    cuenta = real_make_account(usuario["headers"], balance="500.00")
+    cdt = _crear(real_client, usuario["headers"])
+    r = real_client.post(
+        f"{URL}{cdt['id']}/redeem",
+        json={"account_id": cuenta["id"], "final_amount": "1100.00"},
+        headers=usuario["headers"],
+    )
+    assert r.status_code == 200, r.text
+
+    resultados = _disparar(
+        2, lambda _i: real_client.post(f"{URL}{cdt['id']}/undo-redeem", headers=usuario["headers"]).status_code
+    )
+
+    assert sorted(resultados) == [200, 409], resultados
+    saldo = real_client.get(f"/api/v1/accounts/{cuenta['id']}", headers=usuario["headers"]).json()["balance"]
+    assert float(saldo) == 500

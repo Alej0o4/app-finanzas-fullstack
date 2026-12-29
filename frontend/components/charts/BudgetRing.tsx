@@ -16,6 +16,8 @@ interface BudgetRingProps {
    * muestra este valor redondeado, sin tope (106%, no 100%).
    */
   percentage: number;
+  /** Lo que pagaron los sobres, fuera de `spentAmount` (Fase 53). */
+  fundCovered?: number;
   categoryIcon?: string | null;
   /** Moneda real del presupuesto (Fase 11 §11.1). Si se omite, cae a la preferida global. */
   currency?: string;
@@ -26,6 +28,7 @@ export default function BudgetRing({
   budgetAmount,
   spentAmount,
   percentage,
+  fundCovered = 0,
   categoryIcon,
   currency,
 }: BudgetRingProps) {
@@ -135,6 +138,11 @@ export default function BudgetRing({
             )}
           </span>
         </div>
+        {fundCovered > 0 && (
+          <p className="text-text-muted mt-1 text-xs tabular-nums">
+            + {formatCurrency(fundCovered, currency ?? config.currency)} con sobres
+          </p>
+        )}
       </div>
     </div>
   );

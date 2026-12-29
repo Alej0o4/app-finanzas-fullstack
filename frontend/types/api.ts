@@ -28,6 +28,8 @@ export interface Transaction {
   /** Fase 36: lo que salió del sobre, `min(gasto, saldo)`, calculado por el backend (decimal
    *  como string). null si no hay enlace ni se pidió sobre. */
   fund_applied_amount?: string | null;
+  /** Fase 54: CDT del que es el rendimiento. No se borra ni cambia de monto, cuenta, tipo o fecha. */
+  cdt_id?: number | null;
 }
 
 export interface Category {
@@ -59,7 +61,10 @@ export interface BudgetProgress {
   category_name: string;
   category_icon?: string;
   amount_limit: number;
+  /** Lo que consume el presupuesto: el gasto sin lo que pagaron los sobres (Fase 53). */
   spent: number;
+  /** Lo que pagaron los sobres; no entra en `spent`, `remaining` ni `percentage`. */
+  fund_covered: number;
   /** Fase 45: `amount_limit - spent`; negativo si el gasto pasó del límite. */
   remaining: number;
   percentage: number;
@@ -163,6 +168,19 @@ export interface Cdt {
   /** Fase 39: cuenta destino de la redención y su transferencia. */
   redeem_account_id?: number | null;
   redeem_transfer_id?: number | null;
+  /** Fase 54: su ingreso "Rendimientos". */
+  income_transaction_id?: number | null;
+}
+
+/** Qué pasa si se deshace la redención (Fase 54); sin cuenta de destino, `balance_after` es null. */
+export interface CdtUndoPreview {
+  account_id: number | null;
+  account_name: string | null;
+  currency: string;
+  amount: string;
+  balance_after: string | null;
+  /** Ingreso de rendimientos sin vincular: deshacer no lo toca. */
+  unlinked_interest: string | null;
 }
 
 /** Totales por moneda, solo de los CDT vigentes. */
@@ -371,6 +389,8 @@ export interface RecurringRule {
   is_annual: boolean;
   /** Activa y `next_date <= hoy`. */
   is_due: boolean;
+  /** La próxima ocurrencia se puede dar por pagada con un movimiento existente (Fase 52). */
+  can_link: boolean;
   account_missing: boolean;
   category_missing: boolean;
   created_at: string | null;
@@ -410,6 +430,42 @@ export interface PendingOccurrence {
   occurrence_date: string;
   /** Solo la primera ocurrencia de cada regla se puede confirmar o saltar. */
   is_next: boolean;
+}
+
+/** Ocurrencia que un movimiento ya registrado puede dar por pagada (Fase 52). */
+interface PaymentOccurrence {
+  rule_id: number;
+  name: string;
+  type: 'income' | 'expense';
+  amount: number | string;
+  currency: string;
+  occurrence_date: string;
+  /** Sobre activo de la regla: enlazar no lo descuenta. */
+  fund_name: string | null;
+}
+
+export interface PaymentMatch extends PaymentOccurrence {
+  transaction_id: number;
+  transaction_amount: number | string;
+  transaction_date: string;
+  transaction_description: string | null;
+  paid_with_fund: boolean;
+}
+
+export interface PaymentCandidate {
+  id: number;
+  amount: number | string;
+  date: string;
+  description: string | null;
+  account_name: string;
+  category_name: string;
+  /** Parecido en cuenta, categoría, monto y fecha; el backend los manda primero. */
+  is_match: boolean;
+  paid_with_fund: boolean;
+}
+
+export interface PaymentCandidates extends PaymentOccurrence {
+  items: PaymentCandidate[];
 }
 
 interface RecurringCalendarItem {

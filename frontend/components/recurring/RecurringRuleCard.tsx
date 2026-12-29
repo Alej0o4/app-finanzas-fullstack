@@ -1,15 +1,11 @@
 'use client';
 
 import { toast } from 'sonner';
-import { Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { Link2, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import {
-  Chip,
-  FREQUENCY_LABELS,
-  FREQUENCY_SUFFIX,
-  formatDay,
-  money,
-} from '@/components/recurring/recurringPresentation';
+import Chip from '@/components/ui/Chip';
+import { FREQUENCY_LABELS, FREQUENCY_SUFFIX } from '@/components/recurring/recurringPresentation';
+import { formatDay, money } from '@/lib/formatters';
 import { useDeleteRecurring, useUpdateRecurring } from '@/lib/hooks/useRecurring';
 import { getApiError } from '@/lib/utils';
 import { useConfirmStore } from '@/store/useConfirmStore';
@@ -18,11 +14,12 @@ import type { RecurringRule } from '@/types/api';
 interface RecurringRuleCardProps {
   rule: RecurringRule;
   onEdit: (rule: RecurringRule) => void;
+  onLink: (rule: RecurringRule) => void;
 }
 
 /** Tarjeta de una regla. Costo mensualizado, `is_due` y los avisos de cuenta/categoría faltante
  *  vienen del backend; aquí solo se presentan. */
-export default function RecurringRuleCard({ rule, onEdit }: RecurringRuleCardProps) {
+export default function RecurringRuleCard({ rule, onEdit, onLink }: RecurringRuleCardProps) {
   const updateMutation = useUpdateRecurring(rule.id);
   const deleteMutation = useDeleteRecurring(rule.id);
   const isPaused = rule.status === 'paused';
@@ -94,6 +91,13 @@ export default function RecurringRuleCard({ rule, onEdit }: RecurringRuleCardPro
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
+        {/* Vencida, el botón está en "Por confirmar". */}
+        {rule.can_link && !rule.is_due && (
+          <Button size="sm" variant="secondary" onClick={() => onLink(rule)}>
+            <Link2 size={14} aria-hidden="true" />
+            {isIncome ? 'Ya lo recibí' : 'Ya lo pagué'}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="secondary"

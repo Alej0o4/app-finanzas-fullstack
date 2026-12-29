@@ -230,6 +230,7 @@
   presupuestos de ese mes con su gasto real de ese mes. El `spent` suma transacciones de
   **todas** las cuentas del usuario en la moneda del presupuesto — no solo las destacadas — y
   sale del mismo cálculo que el motor de alertas, para que la vista y el aviso no diverjan.
+- Lo que cubrieron los sobres no entra en `spent`; viene aparte en `fund_covered` (Fase 53).
 - La generación perezosa de las filas recurrentes (plantilla `is_recurring`) depende del
   caller: `budgets-progress` genera **solo para el mes actual**, y el motor de alertas
   (disparado por crear/actualizar un gasto, con el mes de la fecha de esa transacción) genera
@@ -395,11 +396,12 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - Un **gasto** (`expense`) se paga con un sobre mandando `fund_id` en `POST`/`PUT /transactions`. Solo
   gastos (`422` con ingreso) y de la **misma cuenta** que respalda el sobre (`422`; no hay transferencias,
   QA-030 sigue abierto). Sobre ajeno/inexistente `404`; archivado `409`.
-- **Cuenta como gasto real** (D1): el gasto enlazado es gasto real en todas partes — flujo, KPI, presupuestos
-  y alertas, Analítica (la regla de la Fase 31 no cambia). `planned_expense` es solo un **desglose** (monto
-  total de la transacción enlazada) en `GET /dashboard/summary` y `/cashflow-series`. **Deuda consciente
-  (D8):** los presupuestos no distinguen lo planeado, así que un gasto pagado con sobre sigue empujando la
-  alerta del presupuesto de su categoría.
+- **Cuenta como gasto real** (D1): el gasto enlazado es gasto real en flujo, KPI, total de la categoría, Analítica y
+  resumen semanal (la regla de la Fase 31 no cambia). `planned_expense` es solo un **desglose** (monto
+  total de la transacción enlazada) en `GET /dashboard/summary` y `/cashflow-series`.
+- **Los presupuestos son la excepción (Fase 53, reemplaza D8):** ellos y sus avisos cuentan solo la parte que el sobre
+  no cubrió, en cualquier mes. Un gasto de 100 con 80 del sobre cuenta 20. Quitar el sobre, o borrarlo, hace que el gasto
+  vuelva a contar completo; borrarlo no evalúa avisos.
 - **Monto aplicado = `min(gasto, saldo del sobre)`** (D3): el excedente es gasto normal y con el sobre en `0`
   no se crea entrada ni enlace. El libro registra un `withdrawal` negativo con `transaction_id`; reajustes y
   devoluciones son `adjustment` con el mismo `transaction_id`. Monto aplicado a una transacción =
@@ -453,6 +455,13 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   resta `max(0, ocurrencias − saldo)`, sumando por sobre. Confirmar aplica `min(monto, saldo)`; con el sobre archivado o
   vacío registra el gasto sin enlace, nunca lo bloquea. Un sobre con reglas no cambia de cuenta (`409`); borrarlo las deja
   sin sobre; mover la regla de cuenta exige soltarlo (`422`).
+- **Pagado a mano (Fase 52):** un movimiento ya registrado puede resolver la próxima ocurrencia, vencida o que venza este
+  mes. La app sugiere (mismo tipo, cuenta y categoría, monto ±25 %, 10 días o 3 si es semanal) y el dueño confirma; a mano
+  se puede elegir otro del mismo tipo y moneda. Solo avanza `next_date`: no toca saldos, sobres ni el monto de la regla.
+- **Vínculo (Fase 52):** `transactions.recurring_rule_id` y `recurring_occurrence`, también al confirmar. Un movimiento
+  resuelve una sola ocurrencia (`409`). Borrarlo no la reabre; borrar la regla lo deja sin vínculo, y editarlo a otro
+  tipo u otra moneda también, sin reabrirla. Las confirmaciones
+  anteriores a la Fase 52 no lo tienen. Locks: regla → transacción.
 - **Locks (Fase 46):** regla → sobre → cuenta, también al crear o editar la regla y al borrar el sobre.
 
 ## CDT (Fase 38)
@@ -472,10 +481,15 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   que solo cuentan dinero líquido. Un CDT redimido deja de contar.
 - **Aviso de vencimiento solo en la UI:** `alert` = `due_soon` (1-15 días) o `matured` (vence hoy o ya venció
   sin redimir). Sin job, push ni fila en `notifications`.
-- **Estados y límites:** `active` → `redeemed` (sin vuelta atrás; si fue un error se borra). Solo un vigente se
+- **Deshacer redención (Fase 54):** el CDT vuelve a vigente, se borran la transferencia de redención y su ingreso, y la cuenta
+  pierde ese dinero aunque quede en negativo. Antes se muestra cuánto sale y en cuánto queda. Sin cuenta no mueve saldos.
+- **Ingreso "Rendimientos" enlazado (Fase 54):** `cdts.income_transaction_id`. Borrarlo o cambiarle monto, cuenta, tipo o fecha es
+  `409`; descripción y categoría se editan. Los redimidos antes de la Fase 54 se enlazaron solo si había un único ingreso
+  que coincidiera; si no, el ingreso es uno cualquiera y deshacer no lo toca.
+- **Estados y límites:** `active` ↔ `redeemed`. Solo un vigente se
   edita (`409` si no). `0 < rate_ea <= 100`, `principal > 0`, `maturity_on > opened_on`, plazo <= 10 años,
   `opened_on` entre hoy − 10 años y hoy + 1 año, hasta 50 CDT por usuario. Moneda propia, sin conversión.
-- **Concurrencia:** `PUT`/`redeem`/`DELETE` toman `FOR UPDATE`; dos `redeem` simultáneos dan un `200` y un `409`.
+- **Concurrencia:** `PUT`/`redeem`/`undo-redeem`/`DELETE` toman `FOR UPDATE` (CDT → transferencia → transacción → cuentas); dos `redeem` simultáneos dan un `200` y un `409`.
 - **Borrado de usuario:** `delete_user_cascade` borra sus CDT (y antes sus transferencias).
 
 ## Transferencias entre cuentas (Fase 39)

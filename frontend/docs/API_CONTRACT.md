@@ -248,7 +248,7 @@ en el frontend dice: "Se borra el de este mes. Si venía de meses anteriores, el
 ### Dashboard
 
 - `GET /api/v1/dashboard/summary` — incluye `monthly_flow_balance: number` desde Fase 11 §11.3, sin `null` desde Fase 31 (Decisión B9; ver "Contratos de datos" abajo). Desde Fase 29 acepta los query params `year`/`month` y devuelve tres campos nuevos: `monthly_flow_basis` (obsoleto desde Fase 31, siempre `"actual"`), `first_transaction_month` y `expense_currencies` (ver "Navegación por mes del dashboard" y "Contratos de datos > Dashboard"). El mes cerrado se acota hasta el primer instante del mes siguiente, exclusivo (Fase 31, Decisión B6).
-- `GET /api/v1/dashboard/budgets-progress` — cada fila incluye `currency` desde Fase 11 §11.1 y `category_id: number` desde Fase 40 (D9, aditivo; el detalle `/categories/[id]` busca su presupuesto por `category_id` y moneda, también en meses pasados).
+- `GET /api/v1/dashboard/budgets-progress` — cada fila incluye `currency` desde Fase 11 §11.1 y `category_id: number` desde Fase 40 (D9, aditivo; el detalle `/categories/[id]` busca su presupuesto por `category_id` y moneda, también en meses pasados). Desde Fase 53 `spent`, `remaining` y `percentage` no cuentan lo pagado con sobres, que viene en `fund_covered`.
   Desde Fase 17 §17.2.3 acepta además un query param opcional `currency: string` (Decisión
   17.2.3): si se pasa, el backend filtra las filas a esa moneda **sin recalcular `spent`**
   (el gasto de cada presupuesto es la suma cruzada de todas las cuentas del usuario en esa
@@ -336,7 +336,7 @@ Un sobre reserva dinero de una cuenta **sin moverlo**: aportar o retirar no crea
 - `POST /api/v1/funds/split` (Fase 47) — body `{ transaction_id, items: { fund_id, amount }[] }`, header `Idempotency-Key` (una por diálogo) → `204` sin body. Todos los aportes o ninguno; repetir la clave no aporta dos veces. `422` si la suma supera el ingreso o un sobre es de otra cuenta; `409` si uno está archivado.
 - `GET /api/v1/funds/{id}` — `FundDetail` (= `Fund` + `entries`, los 50 movimientos más recientes).
 - `PUT /api/v1/funds/{id}` — parcial: `name`, `account_id` (misma moneda), `target_amount`/`target_months`, `target_date` (`null` la quita; `422` en un `annual_expense`), `monthly_contribution` (`null` lo quita).
-- `POST /api/v1/funds/{id}/contributions` y `/withdrawals` — body `{ amount, note? }` (`amount` positivo; el signo lo pone el endpoint). `422` si el retiro excede el saldo; `409` si el sobre está archivado.
+- `POST /api/v1/funds/{id}/contributions` y `/withdrawals` — body `{ amount, note? }` (`amount` positivo; el signo lo pone el endpoint), header opcional `Idempotency-Key`: repetir la clave con los mismos datos devuelve el movimiento original y con otros da `409` (Fase 53). `422` si el retiro excede el saldo; `409` si el sobre está archivado.
 - `POST /api/v1/funds/{id}/archive` (`409` con saldo distinto de 0) y `/unarchive`.
 - `DELETE /api/v1/funds/{id}` → `204` sin body: borra el sobre y su historial en cualquier estado o saldo (el saldo vuelve al disponible; las cuentas no cambian). Al borrar, invalida `funds` y `dashboardSummary` (no toca el detalle, la página navega a `/funds`).
 - `GET /api/v1/dashboard/summary` suma `accounts_total`, `committed` y `free_to_spend` (ver "Contratos de datos > Dashboard").
@@ -350,11 +350,13 @@ Sin cuenta vinculada no mueve saldos (Fase 38); desde la Fase 39 puede vinculars
 - `PUT /api/v1/cdts/{id}` — parcial; solo vigentes (`409` si está redimido).
 - `POST /api/v1/cdts/{id}/redeem` — body opcional `{ redeemed_on?, final_amount?, account_id? }`; `409` si ya está redimido; `422` si la fecha (o hoy) es anterior a `maturity_on` (solo se redime desde el vencimiento; la UI deshabilita "Redimir" hasta entonces). Con `account_id` (misma moneda) el dinero entra por una transferencia y, si `final_amount > principal`, la diferencia es un ingreso "Rendimientos"; `final_amount < principal` con cuenta → `422`. Sin `account_id` no crea nada.
 - `PUT` también acepta `source_account_id` (no `null`).
+- `GET /api/v1/cdts/{id}/undo-redeem` (Fase 54) — `CdtUndoPreview`: `{ account_id, account_name, currency, amount, balance_after, unlinked_interest }`, sin cambiar nada. `409` si no está redimido.
+- `POST /api/v1/cdts/{id}/undo-redeem` (Fase 54) — `Cdt` vigente otra vez; revierte capital e ingreso. `409` si no está redimido.
 - `DELETE /api/v1/cdts/{id}` → `204`; `409` si es un CDT redimido con transferencias vinculadas (el backend envía el copy, el frontend lo muestra en un toast).
 - Invalidaciones: toda mutación invalida `cdts` y lo mismo que una transferencia (cuentas, movimientos, dashboard, sobres, presupuestos/analítica).
 - `GET /api/v1/dashboard/summary` suma `cdt_total` y `net_worth` (`BalanceByCurrency[]`, foto de hoy): patrimonio = cuentas + CDT vigentes; **no** cambian `free_to_spend`/`committed`.
 
-`Cdt`: `id`, `name`, `currency`, `principal`, `rate_ea`, `opened_on`, `maturity_on`, `status` (`'active' | 'redeemed'`), `redeemed_on`, `final_amount`, `realized_interest`, `term_days`, `elapsed_days`, `accrued_interest`, `current_value`, `maturity_interest`, `maturity_value`, `days_to_maturity` (`null` si redimido; negativo si venció), `alert` (`'ok' | 'due_soon' | 'matured'`), `created_at`, `source_account_id`, `source_transfer_id`, `redeem_account_id`, `redeem_transfer_id` (Fase 39, nullable).
+`Cdt`: `id`, `name`, `currency`, `principal`, `rate_ea`, `opened_on`, `maturity_on`, `status` (`'active' | 'redeemed'`), `redeemed_on`, `final_amount`, `realized_interest`, `term_days`, `elapsed_days`, `accrued_interest`, `current_value`, `maturity_interest`, `maturity_value`, `days_to_maturity` (`null` si redimido; negativo si venció), `alert` (`'ok' | 'due_soon' | 'matured'`), `created_at`, `source_account_id`, `source_transfer_id`, `redeem_account_id`, `redeem_transfer_id` (Fase 39, nullable). `income_transaction_id` (Fase 54): su ingreso "Rendimientos".
 
 ### Transferencias y movimientos (Fase 39)
 
@@ -376,10 +378,13 @@ Una regla propone una transacción cuando vence una ocurrencia; el dueño la con
 - `GET /api/v1/recurring/pending` — `PendingOccurrence[]`; solo la ocurrencia con `is_next` es accionable.
 - `POST /api/v1/recurring/{id}/confirm` — body `{ occurrence_date, amount? }` → `Transaction` (enlazada al sobre de la regla si está activo y tiene saldo). `409` si no es la próxima, no venció o la regla está pausada; `404` regla/cuenta/categoría.
 - `POST /api/v1/recurring/{id}/skip` — body `{ occurrence_date }` → `RecurringRule`. Mismos `409`.
+- `GET /api/v1/recurring/match/{transactionId}` — `PaymentMatch | null`: la regla que ese movimiento parece pagar (Fase 52).
+- `GET /api/v1/recurring/{id}/payment-candidates` — `PaymentCandidates`; `items` trae primero los `is_match`. `409` si la regla no vence este mes o está pausada.
+- `POST /api/v1/recurring/{id}/link` — body `{ occurrence_date, transaction_id }` → `RecurringRule`. No mueve dinero. `409` ocurrencia ya resuelta o movimiento ya enlazado; `422` tipo o moneda distintos.
 - `GET /api/v1/recurring/calendar` — `{ months: [{ month, items, totals }], monthly_commitment: [{ currency, amount }] }` (12 meses).
 - `GET /api/v1/recurring/suggestions` — `RecurringSuggestion[]`; no hay endpoint de "aceptar": el formulario prellena `POST /recurring/` con `frequency: 'yearly'`.
 
-`RecurringRule`: `id`, `name`, `type`, `amount`, `currency` (`null` si la cuenta se borró), `account_id`, `category_id`, `frequency` (`'weekly' | 'monthly' | 'yearly'`), `start_date`, `next_date`, `status`, `monthly_equivalent`, `is_annual`, `is_due`, `account_missing`, `category_missing`, `created_at`. Tipos en `types/api.ts` (y generados en `types/generated/api.ts`).
+`RecurringRule`: `id`, `name`, `type`, `amount`, `currency` (`null` si la cuenta se borró), `account_id`, `category_id`, `frequency` (`'weekly' | 'monthly' | 'yearly'`), `start_date`, `next_date`, `status`, `monthly_equivalent`, `is_annual`, `is_due`, `can_link`, `account_missing`, `category_missing`, `created_at`. Tipos en `types/api.ts` (y generados en `types/generated/api.ts`).
 
 ### Notificaciones (Fase 13 §13.5)
 
@@ -564,6 +569,7 @@ El frontend asume:
 - `payment_method` (opcional: `"cash" | "card" | "transfer" | null`)
 - `fund_id` (`number | null`, Fase 36) — sobre con el que se pagó el gasto; `null` si no está enlazado
 - `fund_applied_amount` (`string | null`, Fase 36) — lo que salió del sobre (≤ `amount`); `null` si no está enlazado
+- `cdt_id` (`number | null`, Fase 54) — CDT del que es el rendimiento; borrarla o cambiar monto, cuenta, tipo o fecha es `409`
 
 Reglas:
 
