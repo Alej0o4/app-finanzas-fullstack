@@ -1,7 +1,7 @@
 # Visión — de "anotar gastos" a "finanzas responsables"
 
 > Documento de dirección de producto (2026-10-17). Explica **qué se va a construir y por qué**.
-> El orden y el estado de las fases viven en `docs/ROADMAP.md`; el detalle de implementación de
+> Lo que sigue vive en `docs/ROADMAP.md` y lo completado, en `docs/CHANGELOG.md`; el detalle de implementación de
 > cada una irá en `docs/specs/fase_NN_spec.md` cuando le toque su `/grilling`.
 >
 > **Estado: dirección acordada. La Fase 35 (§2.1 y §2.2: sobres + disponible real) está implementada

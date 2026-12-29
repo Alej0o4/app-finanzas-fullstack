@@ -117,7 +117,8 @@ cambiados sin decisión que los explique, tests y docs faltantes.
 
 - Entrada en `docs/CHANGELOG.md` (resumen de 3–5 líneas que apunta a la spec, la más reciente
   arriba).
-- `docs/ROADMAP.md`: mover la fase a completada y ajustar el backlog.
+- `docs/ROADMAP.md`: quitar del backlog lo que la fase completó y agregar las ideas que dejó. Las fases
+  terminadas no se listan ahí.
 - `docs/TODO.md`: borrar lo que la fase resolvió (queda contado en el changelog). **Solo entra como `[ ]` lo que de
   verdad se piensa arreglar.** Las ideas van al backlog de `docs/ROADMAP.md`; los límites aceptados
   se quedan en la spec, y si explican cómo se comporta la app, también en `BUSINESS_RULES.md`.
