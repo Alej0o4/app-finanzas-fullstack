@@ -272,6 +272,7 @@ def _seed_recurrentes(db, user, cuenta, ahorros, hoy: date, today: datetime):
                 account_id=cuenta_.id,
                 category_id=_categoria(db, user, categoria, tipo).id,
                 name=nombre,
+                source_name=nombre,
                 type=tipo,
                 amount=Decimal(str(monto)),
                 frequency=frecuencia,

@@ -219,6 +219,7 @@ class TestCrear:
                     account_id=cuenta["id"],
                     category_id=cat_gasto["id"],
                     name=f"R{i}",
+                    source_name=f"R{i}",
                     type="expense",
                     amount=D("1.00"),
                     frequency="monthly",

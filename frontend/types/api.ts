@@ -393,6 +393,8 @@ export interface RecurringRule {
   is_due: boolean;
   /** La próxima ocurrencia se puede dar por pagada con un movimiento existente (Fase 52). */
   can_link: boolean;
+  /** Ocurrencias vencidas que se descartan al reanudarla; 0 si está activa (Fase 59). */
+  resume_discards: number;
   account_missing: boolean;
   category_missing: boolean;
   created_at: string | null;
@@ -407,6 +409,8 @@ export interface CreateRecurringPayload {
   frequency: RecurringFrequency;
   start_date: string;
   fund_id: number | null;
+  /** Nombre de la sugerencia aceptada (Fase 59). */
+  source_name?: string;
 }
 
 /** `frequency`, `start_date` y `type` NO se editan: enviarlos es 422. */

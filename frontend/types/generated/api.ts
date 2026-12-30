@@ -183,7 +183,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Obtener Transaccion */
+    get: operations['obtener_transaccion_api_v1_transactions__transaction_id__get'];
     /** Actualizar Transaccion */
     put: operations['actualizar_transaccion_api_v1_transactions__transaction_id__put'];
     post?: never;
@@ -2393,6 +2394,8 @@ export interface components {
       start_date: string;
       /** Fund Id */
       fund_id?: number | null;
+      /** Source Name */
+      source_name?: string | null;
     };
     /**
      * RecurringFrequency
@@ -2446,6 +2449,8 @@ export interface components {
       is_due: boolean;
       /** Can Link */
       can_link: boolean;
+      /** Resume Discards */
+      resume_discards: number;
       /** Account Missing */
       account_missing: boolean;
       /** Category Missing */
@@ -3282,6 +3287,37 @@ export interface operations {
         'application/json': components['schemas']['TransactionCreate'];
       };
     };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TransactionResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  obtener_transaccion_api_v1_transactions__transaction_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        transaction_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description Successful Response */
       200: {
@@ -5266,7 +5302,9 @@ export interface operations {
   crear_transferencia_api_v1_transfers__post: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        'Idempotency-Key'?: string | null;
+      };
       path?: never;
       cookie?: never;
     };

@@ -1053,6 +1053,7 @@ calendario), `next_date` (próxima ocurrencia **no resuelta**), `status` (`activ
 `monthly_equivalent` (semanal `amount x 52 / 12`, mensual `amount`, anual `amount / 12`; 2 decimales
 `ROUND_HALF_UP`), `is_annual` (`frequency = yearly`), `is_due` (activa, con cuenta y categoría vivas y `next_date <= hoy`),
 `can_link` (Fase 52: vigente y `next_date` a más tardar el último día del mes en curso; se puede dar por pagada con un movimiento existente),
+`resume_discards` (Fase 59: ocurrencias vencidas antes de hoy que se descartan al reanudarla; `0` si está activa),
 `account_missing`, `category_missing` (defensa: la cuenta/categoría se borró por otra vía; la regla no propone ni proyecta, y
 `confirm` responde `404`; `DELETE /accounts/{id}` y `DELETE /categories/{id}` dan `409` mientras haya reglas que las usen), `created_at`.
 
@@ -1063,7 +1064,8 @@ Todas las reglas del usuario (activas y pausadas), ordenadas por `next_date`.
 ### `POST /api/v1/recurring/` → `RecurringResponse`
 
 Body: `name` (1-100, recortado), `type`, `amount` (> 0, 2 decimales, 14 dígitos), `account_id`, `category_id`,
-`frequency`, `start_date`, `fund_id?` (Fase 46: sobre con el que se paga). `next_date` arranca igual a `start_date`. La moneda es la de la cuenta. La
+`frequency`, `start_date`, `fund_id?` (Fase 46: sobre con el que se paga), `source_name?` (1-100, Fase 59: nombre de la sugerencia aceptada;
+sin él se guarda `name`. No se devuelve ni se edita: en el `PUT` es `422`). `next_date` arranca igual a `start_date`. La moneda es la de la cuenta. La
 categoría puede ser de cualquier tipo (reembolsos cruzados, Fase 31). Errores: `404` cuenta ajena/borrada o
 categoría ajena/borrada; `422` monto inválido, `start_date` anterior a un año atrás (o a más de 10 años en el
 futuro), esquema inválido, o tope de **100 reglas por usuario**. Con `fund_id`: `404` sobre ajeno, `409` archivado,
@@ -1075,7 +1077,7 @@ Parcial: `name`, `amount`, `account_id`, `category_id`, `status`, `fund_id` (aus
 mismos errores que al crear). Mover a otra cuenta una regla con sobre exige cambiar o quitar el sobre (`422`). **`frequency`, `start_date` y `type` no se
 editan: enviarlos es `422`** (borrar y recrear). `account_id` solo puede cambiar a una cuenta de la **misma moneda** (`422` si no).
 Reanudar (`paused` → `active`) mueve `next_date` a la primera ocurrencia `>= hoy` (no se acumulan las de la
-pausa); pausar no toca `next_date`.
+pausa; cuántas se descartan viene antes en `resume_discards`); pausar no toca `next_date`.
 
 ### `DELETE /api/v1/recurring/{rule_id}` → `204`
 
@@ -1142,8 +1144,8 @@ el flujo).
 Cargos anuales detectados en los gastos de los últimos 26 meses (agrupa por cuenta + descripción normalizada
 + moneda; ignora transacciones sin descripción; candidato = pareja consecutiva separada 350-380 días y monto
 de la última dentro de +-20 % del anterior; se descarta si ya hay una regla de cualquier estado en la misma
-cuenta con el mismo nombre normalizado, si la última tiene más de 13 meses o si su próxima fecha cae a más
-de 12 meses). Cada ítem: `name`, `account_id`, `category_id`, `currency`, `amount` (el último),
+cuenta con el mismo nombre normalizado, o que salió de ese cargo aunque se haya renombrado (`source_name`, Fase 59), si la última tiene más de 13 meses o si su próxima fecha cae a más
+de 12 meses). La descripción se compara recortada a 100 caracteres, como el nombre de la regla. Cada ítem: `name`, `account_id`, `category_id`, `currency`, `amount` (el último),
 `last_date`, `suggested_start_date` (última + 1 año), `occurrences`. No hay endpoint de "aceptar": el
 frontend prellena `POST /recurring/` con `frequency = yearly`. Sin descartes persistidos.
 

@@ -41,6 +41,7 @@ from app.services.ownership import obtener_propio
 
 CENTAVO = Decimal("0.01")
 MAX_REGLAS_POR_USUARIO = 100  # D17
+MAX_NOMBRE = 100  # `recurring_rules.name`
 MAX_PENDIENTES_POR_REGLA = 12  # D10
 TOLERANCIA_MONTO = Decimal("0.25")  # Fase 52, D52-2
 DIAS_TOLERANCIA = {"weekly": 3, "monthly": 10, "yearly": 10}  # D52-2
@@ -130,6 +131,11 @@ def normalizar_nombre(texto: str) -> str:
     return " ".join(texto.lower().split())
 
 
+def nombre_del_cargo(descripcion: str) -> str:
+    """Nombre que toma una regla creada desde un gasto con esa descripción (D59-3)."""
+    return descripcion.strip()[:MAX_NOMBRE].strip()
+
+
 def indice_ultima_pareja_anual(fechas: list[date], montos: list[Decimal]) -> int | None:
     """Índice (en la lista original) de la transacción que cierra la **última pareja anual** del
     grupo, o `None` si no hay (D15). Una pareja de transacciones consecutivas (por fecha) es anual
@@ -207,6 +213,14 @@ def _referencias(
     return {c.id: c for c in cuentas}, {c.id for c in categorias}
 
 
+def _descartadas_al_reanudar(regla: models.RecurringRule, hoy: date) -> int:
+    """Vencidas antes de hoy: la de hoy se conserva (`primera_desde` en `actualizar`)."""
+    if regla.status != "paused":
+        return 0
+    ayer = hoy - timedelta(days=1)
+    return len(ocurrencias_en(regla.start_date, regla.frequency, regla.next_date, ayer, TOPE_PROYECCION))
+
+
 def _respuesta(regla: models.RecurringRule, cuenta: models.Account | None, categoria_ok: bool, hoy: date) -> dict:
     return {
         "id": regla.id,
@@ -228,6 +242,7 @@ def _respuesta(regla: models.RecurringRule, cuenta: models.Account | None, categ
         and cuenta is not None
         and categoria_ok
         and regla.next_date <= fin_de_mes(hoy),
+        "resume_discards": _descartadas_al_reanudar(regla, hoy),
         "account_missing": cuenta is None,
         "category_missing": not categoria_ok,
         "created_at": regla.created_at,
@@ -283,6 +298,7 @@ def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
         account_id=cuenta.id,
         category_id=datos.category_id,
         name=datos.name,
+        source_name=datos.source_name or datos.name,
         type=datos.type.value,
         amount=datos.amount,
         frequency=datos.frequency.value,
@@ -669,7 +685,7 @@ def _grupos_con_salto_anual(
         cruda = (cuenta_id, descripcion, moneda)
         clave = claves.get(cruda)
         if clave is None:
-            clave = claves[cruda] = (cuenta_id, normalizar_nombre(descripcion), moneda)
+            clave = claves[cruda] = (cuenta_id, normalizar_nombre(nombre_del_cargo(descripcion)), moneda)
         previa = anterior.get(clave)
         if previa is not None and fecha - previa > SALTO_MINIMO_ANUAL:
             con_salto.add(clave)
@@ -698,8 +714,9 @@ def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
     hoy = dia_local(ahora, tz)
     inicio, fin = rango_dias(sumar_meses(hoy, -MESES_HISTORIAL_SUGERENCIAS), hoy, tz)
     ya_recurrentes = {
-        (r.account_id, normalizar_nombre(r.name))
+        (r.account_id, normalizar_nombre(nombre))
         for r in db.query(models.RecurringRule).filter(models.RecurringRule.user_id == user.id).all()
+        for nombre in (r.name, r.source_name)
     }
     grupos = _grupos_con_salto_anual(db, user.id, inicio, fin, ya_recurrentes)
     limite_ultima = sumar_meses(hoy, -MESES_MAX_ULTIMA_OCURRENCIA)
@@ -730,7 +747,7 @@ def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
             continue
         salida.append(
             {
-                "name": ultima.description.strip()[:100],
+                "name": nombre_del_cargo(ultima.description),
                 "account_id": ultima.account_id,
                 "category_id": ultima.category_id,
                 "currency": moneda,

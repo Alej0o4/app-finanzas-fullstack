@@ -36,11 +36,13 @@ class RecurringCreate(BaseModel):
     start_date: date
     # Sobre con el que se paga (Fase 46, D46-6): solo gastos y de la misma cuenta.
     fund_id: int | None = None
+    # Nombre de la sugerencia aceptada (Fase 59, D59-6). Ausente = `name`.
+    source_name: str | None = Field(None, min_length=1, max_length=100)
 
-    @field_validator("name", mode="after")
+    @field_validator("name", "source_name", mode="after")
     @classmethod
-    def _nombre_sin_espacios(cls, v: str) -> str:
-        return nombre_sin_espacios(v)
+    def _nombre_sin_espacios(cls, v: str | None) -> str | None:
+        return None if v is None else nombre_sin_espacios(v)
 
 
 class RecurringUpdate(BaseModel):
@@ -99,6 +101,8 @@ class RecurringResponse(BaseModel):
     # La próxima ocurrencia se puede dar por pagada con un movimiento existente: regla vigente que
     # vence, a más tardar, el último día del mes en curso (Fase 52, D52-3).
     can_link: bool
+    # Ocurrencias vencidas que se descartan al reanudarla; 0 si está activa (Fase 59, D59-4).
+    resume_discards: int
     account_missing: bool
     category_missing: bool
     created_at: datetime | None = None

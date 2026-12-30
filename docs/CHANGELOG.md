@@ -9,6 +9,15 @@
 
 ---
 
+## Fase 59: recurrentes, reanudar y sugerencias (2026-12-30)
+
+Backend, con migración `b6d1f8a3c294` (**`pg_dump` previo**), y frontend. Spec `docs/specs/fase_59_spec.md`. QA-065 y decisiones 3 y 12 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Reanudar una regla** con ocurrencias vencidas dice cuántas se descartan y pide confirmación. Sin vencidas, se reanuda directo.
+- **Una sugerencia aceptada** ya no vuelve al renombrar la regla, ni cuando la descripción del cargo pasa de 100 caracteres.
+
+---
+
 ## Fix: pantallas y caché (2026-12-30)
 
 Solo frontend. QA-058, QA-061, QA-062, QA-063, QA-064, QA-069 y QA-070 de la [evaluación de QA](QA_2026-12-29.md).

@@ -1,6 +1,6 @@
 # 08 — Recurrentes (Fase 59)
 
-Status: open
+Status: resolved
 Blocked by: 02
 Flujo: completo (`docs/specs/fase_59_spec.md`), con migración (skill `alembic-migration`).
 Hallazgos: QA-065 y decisiones 3 y 12.
