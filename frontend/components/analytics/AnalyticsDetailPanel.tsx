@@ -59,6 +59,8 @@ interface AnalyticsDetailPanelProps {
   /** Tipo y modo de la dona, para que el promedio y la lista midan lo mismo que la rebanada. */
   categoryType: 'income' | 'expense';
   netMode: boolean;
+  /** Fase 61: categorías ocultas en la dona; los totales de una barra ya vienen sin ellas. */
+  excludedCategoryIds?: number[];
 }
 
 function Stat({
@@ -265,13 +267,21 @@ function BucketDetail({
   accountFilter,
   rangeStart,
   rangeEnd,
+  excludedCategoryIds = [],
 }: AnalyticsDetailPanelProps & { bucket: DetailBucket }) {
+  const hasExcluded = excludedCategoryIds.length > 0;
   // Un mes a medias en un rango personalizado se recorta al rango visto para que la lista cuadre
   // con el total de la barra (misma regla que el enlace del pie).
   const { start, end } = clipBucketRange(bucket.date_label, rangeStart, rangeEnd);
   const accountId = accountFilter !== 'all' ? Number(accountFilter) : undefined;
   const list = useDetailTransactions(
-    { start_date: start, end_date: end, currency, account_id: accountId },
+    {
+      start_date: start,
+      end_date: end,
+      currency,
+      account_id: accountId,
+      exclude_category_id: hasExcluded ? excludedCategoryIds : undefined,
+    },
     true
   );
   const fmt = (amount: number | string) => formatCurrency(Number(amount), currency);
@@ -291,12 +301,19 @@ function BucketDetail({
         </div>
       }
       footer={
-        <Link
-          href={transactionsHref({ start, end, accountFilter })}
-          className="text-primary text-sm font-semibold hover:underline"
-        >
-          Ver en Transacciones →
-        </Link>
+        <>
+          <Link
+            href={transactionsHref({ start, end, accountFilter })}
+            className="text-primary text-sm font-semibold hover:underline"
+          >
+            Ver en Transacciones →
+          </Link>
+          {hasExcluded && (
+            <p className="text-text-muted mt-1 text-xs">
+              Allí también salen las categorías ocultas.
+            </p>
+          )}
+        </>
       }
     >
       <DetailTransactionList

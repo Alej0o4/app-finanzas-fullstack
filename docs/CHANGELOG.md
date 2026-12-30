@@ -9,6 +9,16 @@
 
 ---
 
+## Fase 61: Analítica responde a las categorías ocultas (2026-12-30)
+
+Backend, sin migración, y frontend. Spec `docs/specs/fase_61_spec.md`.
+
+- **Ocultar una categoría en la dona** la quita de ingresos, gastos, balance, tasa de ahorro y flujo de caja, con sus reembolsos.
+- **Un aviso** dice qué categorías no se están contando y permite mostrarlas todas. Al recargar vuelven a contar.
+- **Elegir "Bruto"** ya no restaura lo oculto.
+
+---
+
 ## Fase 60: sobres y comprometido por cuenta (2026-12-30)
 
 Backend, sin migración, y frontend. Spec `docs/specs/fase_60_spec.md`.

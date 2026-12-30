@@ -87,7 +87,9 @@ Las claves deben mantenerse consistentes entre páginas y componentes.
   filtrado a la moneda de una cuenta. El prefijo matchea la invalidación por prefix desde
   el módulo de presupuestos.
 - `analytics-cashflow` — la key incluye, tras el período, dos segmentos opcionales por
-  cuenta/moneda (Fase 17): `['analytics-cashflow', start, end, period, accountId?, currency?]`.
+  cuenta/moneda (Fase 17): `['analytics-cashflow', start, end, period, accountId?, currency?, excluded]`.
+  `excluded` (Fase 61) son los ids de las categorías ocultas en la dona. Si solo cambia ese segmento, los datos
+  anteriores quedan a la vista (`placeholderData`); si cambia otro, no (QA-058).
 - `analytics-categories` — idem, con `type`/`neto` y `accountId?`/`currency?`:
   `['analytics-categories', start, end, type, neto?, accountId?, currency?]`. Cuando el
   selector de cuenta de `/analytics` está en una moneda distinta a la preferida, `currency`

@@ -301,6 +301,9 @@ def obtener_serie_flujo_caja(
     period: str = Query("day", pattern="^(day|month)$", description="Agrupar por 'day' o 'month'"),
     currency: str | None = Query(None, description="Moneda a filtrar; por defecto la preferida del usuario"),
     account_id: int | None = Query(None, description="Filtra a las transacciones de una sola cuenta"),
+    exclude_category_id: list[int] | None = Query(
+        None, description="Categorías que no cuentan, ni en ingresos ni en gastos (repetible)"
+    ),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -340,6 +343,8 @@ def obtener_serie_flujo_caja(
         ]
         if account_id is not None:
             filtros.append(models.Transaction.account_id == account_id)
+        if exclude_category_id:  # Fase 61: las categorías ocultas en la dona de Analítica
+            filtros.append(models.Transaction.category_id.not_in(exclude_category_id))
 
         rows = (
             db.query(
