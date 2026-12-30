@@ -15,7 +15,7 @@ Sin migración. Cambia la imagen de Postgres a 16.16 (**conviene un `pg_dump` pr
 
 - **Un gasto de hoy anotado ayer** cuenta desde las 00:00 en el total del mes, los presupuestos y el resumen de cuenta. Antes esperaban al mediodía.
 - **Fondo de emergencia:** su cuenta ya no se puede pasar a tarjeta de crédito, ni desarchivarlo si ya lo es.
-- **Tocar una notificación** abre su destino, también con la app abierta. El resumen semanal ya no abre Presupuestos.
+- **Tocar una notificación** abre su destino, también con la app abierta. El resumen semanal ya no abre Presupuestos. Si hay un formulario abierto, no se mueve, para no perder lo escrito.
 - **Zonas con datos horarios recientes** (La Habana): el flujo de caja ya no pone un gasto en el día anterior. Bogotá no estaba afectada.
 
 ---

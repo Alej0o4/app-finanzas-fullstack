@@ -33,7 +33,11 @@ _MSG_NO_EXISTE = "El sobre no existe o no tienes permisos."
 _MSG_INGRESO_NO_EXISTE = "El ingreso no existe o no tienes permisos."
 _MSG_CUENTA_A_CREDITO = (
     "Esta cuenta respalda un fondo de emergencia, que solo cuenta dinero disponible. "
-    "Mueve el fondo a otra cuenta o archívalo antes de pasarla a tarjeta de crédito."
+    "Mueve el fondo a otra cuenta antes de pasarla a tarjeta de crédito."
+)
+_MSG_DESARCHIVAR_CREDITO = (
+    "La cuenta de este fondo de emergencia ahora es una tarjeta de crédito, que no cuenta como dinero disponible. "
+    "Crea un fondo nuevo en otra cuenta."
 )
 _MSG_EMERGENCIA_CREDITO = (
     "El fondo de emergencia solo cuenta dinero líquido: no se puede respaldar con una tarjeta de crédito."
@@ -834,7 +838,8 @@ def desarchivar(db: Session, user: models.User, fund_id: int, ahora: datetime) -
             raise ConflictError("La cuenta del sobre ya no existe.") from None
         if cuenta.currency != fund.currency:
             raise ConflictError("La moneda de la cuenta cambió; el sobre ya no coincide con ella.")
-        _validar_cuenta_para_tipo(fund.kind, cuenta)
+        if fund.kind == "emergency" and cuenta.type == "credit":
+            raise ValidationError(_MSG_DESARCHIVAR_CREDITO)
         fund.status = "active"
         db.commit()
         db.refresh(fund)

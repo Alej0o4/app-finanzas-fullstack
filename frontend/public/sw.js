@@ -85,28 +85,16 @@ self.addEventListener('push', (event) => {
   );
 });
 
-/** Abre el destino del aviso; con la app ya abierta, la reutiliza (QA-067). */
+/** Abre el destino del aviso (QA-067). Con la app ya abierta, le pasa el destino y ella navega
+ *  (`ServiceWorkerRegistration.tsx`): recargarla desde aquí borraría un formulario a medio llenar. */
 async function openTarget(path) {
-  const home = `${self.location.origin}/`;
-  let target = new URL(path || '/', home);
-  if (target.origin !== self.location.origin) target = new URL(home);
-
-  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const current = windows.find((client) => client.url === target.href);
-  if (current) return current.focus();
-
-  if (windows.length > 0) {
-    try {
-      await windows[0].focus();
-      return await windows[0].navigate(target.href);
-    } catch {
-      // `navigate` falla en una ventana que este service worker aún no controla.
-    }
-  }
-  return self.clients.openWindow(target.href);
+  const [current] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (!current) return self.clients.openWindow(path);
+  current.postMessage({ type: 'open-notification', path });
+  return current.focus();
 }
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(openTarget(event.notification.data?.url));
+  event.waitUntil(openTarget(event.notification.data?.url || '/'));
 });

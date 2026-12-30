@@ -6,19 +6,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 type Evento = Record<string, unknown>;
 
-const origen = 'https://oikos.test';
 let manejadores: Record<string, (evento: Evento) => void>;
-let ventanas: ReturnType<typeof ventana>[];
+let ventanas: { postMessage: () => void; focus: () => Promise<void> }[];
 let mostrada: { data?: { url: string } } | undefined;
 const openWindow = vi.fn();
-
-const ventana = (ruta: string, navigate = vi.fn(async () => {})) => ({
-  url: origen + ruta,
-  focus: vi.fn(async function (this: unknown) {
-    return this;
-  }),
-  navigate,
-});
 
 beforeEach(() => {
   manejadores = {};
@@ -27,7 +18,7 @@ beforeEach(() => {
   openWindow.mockReset();
   const self = {
     addEventListener: (nombre: string, fn: (evento: Evento) => void) => (manejadores[nombre] = fn),
-    location: { origin: origen },
+    location: { origin: 'https://oikos.test' },
     registration: {
       showNotification: async (_titulo: string, opciones: typeof mostrada) => {
         mostrada = opciones;
@@ -50,43 +41,23 @@ async function recibirYTocar(url: string | undefined) {
   await lanzar('notificationclick', { notification: { close: vi.fn(), data: mostrada?.data } });
 }
 
-it('con la app cerrada abre el destino del aviso', async () => {
+it('con la app cerrada abre el destino del aviso, o el inicio si no trae', async () => {
+  await recibirYTocar('/budgets');
   await recibirYTocar('/');
-  expect(openWindow).toHaveBeenCalledWith(`${origen}/`);
-});
-
-it('con la app abierta en otra página la enfoca y la lleva al destino', async () => {
-  const abierta = ventana('/settings');
-  ventanas = [abierta];
-  await recibirYTocar('/budgets');
-  expect(abierta.focus).toHaveBeenCalled();
-  expect(abierta.navigate).toHaveBeenCalledWith(`${origen}/budgets`);
-  expect(openWindow).not.toHaveBeenCalled();
-});
-
-it('si una ventana ya está en el destino solo la enfoca, sin recargarla', async () => {
-  const otra = ventana('/settings');
-  const enDestino = ventana('/budgets');
-  ventanas = [otra, enDestino];
-  await recibirYTocar('/budgets');
-  expect(enDestino.focus).toHaveBeenCalled();
-  expect(enDestino.navigate).not.toHaveBeenCalled();
-  expect(otra.focus).not.toHaveBeenCalled();
-});
-
-it('si la ventana no se puede navegar abre una nueva', async () => {
-  ventanas = [
-    ventana(
-      '/settings',
-      vi.fn(async () => Promise.reject(new TypeError()))
-    ),
-  ];
-  await recibirYTocar('/budgets');
-  expect(openWindow).toHaveBeenCalledWith(`${origen}/budgets`);
-});
-
-it('sin destino, o con uno de otro sitio, abre el inicio', async () => {
   await recibirYTocar(undefined);
-  await recibirYTocar('https://otro.test/x');
-  expect(openWindow.mock.calls).toEqual([[`${origen}/`], [`${origen}/`]]);
+  expect(openWindow.mock.calls).toEqual([['/budgets'], ['/'], ['/']]);
+});
+
+it('con la app abierta enfoca la ventana y le pasa el destino, sin recargarla', async () => {
+  const reciente = { postMessage: vi.fn(), focus: vi.fn(async () => {}) };
+  const otra = { postMessage: vi.fn(), focus: vi.fn(async () => {}) };
+  ventanas = [reciente, otra];
+  await recibirYTocar('/budgets');
+  expect(reciente.focus).toHaveBeenCalled();
+  expect(reciente.postMessage).toHaveBeenCalledWith({
+    type: 'open-notification',
+    path: '/budgets',
+  });
+  expect(otra.focus).not.toHaveBeenCalled();
+  expect(openWindow).not.toHaveBeenCalled();
 });
