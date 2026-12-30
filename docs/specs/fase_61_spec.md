@@ -24,7 +24,8 @@ y flujo de caja siguen contándola. No se puede responder "¿cómo sería mi mes
 - **D61-8 — Aviso sobre las tarjetas:** "Sin contar: Arriendo, Mercado · Mostrar todas". Nombra también las ocultas que no salen en la dona
   actual (otro tipo o período), que si no serían imposibles de restaurar.
 - **D61-9 — "Bruto" ya no borra lo oculto.** Antes lo hacía al tocarlo; ahora cambiaría todas las cifras sin decirlo.
-- **D61-10 — Sin parpadeo:** al ocultar o mostrar, las cifras anteriores siguen a la vista hasta que llegan las nuevas. Al cambiar de período,
+- **D61-10 — Sin parpadeo:** al ocultar o mostrar, las cifras anteriores siguen a la vista hasta que llegan las nuevas, atenuadas y
+  con el aviso en "Actualizando las cifras…" *(sale de la revisión)*. Al cambiar de período,
   cuenta o moneda no: ahí va el hueco de carga (QA-058).
 - **D61-11 — La lista del panel de una barra también excluye las ocultas,** para que cuadre con su total. Si la barra se queda sin
   movimientos, el panel se cierra (D42-8).

@@ -306,6 +306,7 @@ function AnalyticsPageContent() {
   const {
     data: trendData,
     isLoading: loadingTrends,
+    isPlaceholderData: trendIsStale,
     isLoadingError: trendError,
     refetch: refetchTrend,
   } = useQuery({
@@ -631,22 +632,33 @@ function AnalyticsPageContent() {
 
       <HiddenCategoriesNotice
         names={hiddenNames}
+        updating={trendIsStale}
         onShowAll={() => setHiddenCategories(new Set())}
       />
 
-      <AnalyticsSummary
-        totalIncome={totals.totalIncome}
-        totalExpense={totals.totalExpense}
-        net={totals.net}
-        plannedExpense={totals.plannedExpense}
-        savingsRate={totals.savingsRate}
-        currency={effectiveCurrency}
-        isError={trendError}
-        onRetry={() => refetchTrend()}
-      />
+      <div
+        aria-busy={trendIsStale}
+        className={`transition-opacity ${trendIsStale ? 'opacity-50' : ''}`}
+      >
+        <AnalyticsSummary
+          totalIncome={totals.totalIncome}
+          totalExpense={totals.totalExpense}
+          net={totals.net}
+          plannedExpense={totals.plannedExpense}
+          savingsRate={totals.savingsRate}
+          currency={effectiveCurrency}
+          isError={trendError}
+          onRetry={() => refetchTrend()}
+        />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div ref={cashflowBoxRef} tabIndex={-1} className="min-w-0 outline-none">
+        <div
+          ref={cashflowBoxRef}
+          tabIndex={-1}
+          aria-busy={trendIsStale}
+          className={`min-w-0 transition-opacity outline-none ${trendIsStale ? 'opacity-50' : ''}`}
+        >
           <CashflowChart
             data={visibleTrendData}
             isLoading={loadingTrends}

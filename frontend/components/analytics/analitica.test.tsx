@@ -93,12 +93,14 @@ it('ocultar una categoría recalcula las cifras en el backend y lo avisa', async
   expect(screen.queryByRole('status')).toBeNull();
 
   await userEvent.click(enLeyenda('Arriendo'));
-  screen.getByText('Sin contar: Arriendo');
   await waitFor(() => expect(pedidas()).toEqual([[], [1]]));
+  // Las cifras aún cuentan Arriendo: el aviso no puede decir lo contrario.
+  screen.getByText('Actualizando las cifras…');
   expect(gastos()).toContain('500'); // sin parpadeo mientras llega
 
   llegar({ data: serie('1000.00', '100.00', '900.00', 90) });
   await waitFor(() => expect(gastos()).toContain('100'));
+  screen.getByText('Sin contar: Arriendo');
   expect(screen.getByText('Balance Neto').parentElement!.textContent).toContain('900');
   // La leyenda la conserva, para poder restaurarla.
   screen.getByRole('button', { name: 'Ver detalle de Arriendo' });
@@ -132,7 +134,7 @@ it('elegir «Bruto» no restaura lo oculto', async () => {
     (await screen.findAllByRole('button', { name: 'Configurar visualización' })).at(-1)!
   );
   await userEvent.click(await screen.findByRole('button', { name: 'Bruto' }));
-  screen.getByText('Sin contar: Arriendo');
+  await screen.findByText('Sin contar: Arriendo');
 });
 
 const panel = (excluidas: number[], destino: 'bucket' | 'category' = 'bucket') => (
