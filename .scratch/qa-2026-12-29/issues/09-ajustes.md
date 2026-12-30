@@ -1,6 +1,6 @@
 # 09 — Ajustes menores
 
-Status: open
+Status: resolved
 Flujo: corto. Son cuatro bugs independientes, un commit por cada uno. Si alguno pide una decisión de diseño, sale a su propio
 PR con el flujo completo.
 Hallazgos: QA-057, QA-066, QA-067, QA-068.

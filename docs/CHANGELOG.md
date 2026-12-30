@@ -9,6 +9,17 @@
 
 ---
 
+## Fix: ajustes menores de la evaluación de QA (2026-12-30)
+
+Sin migración. Cambia la imagen de Postgres a 16.16 (**conviene un `pg_dump` previo**). QA-057, QA-066, QA-067 y QA-068 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Un gasto de hoy anotado ayer** cuenta desde las 00:00 en el total del mes, los presupuestos y el resumen de cuenta. Antes esperaban al mediodía.
+- **Fondo de emergencia:** su cuenta ya no se puede pasar a tarjeta de crédito, ni desarchivarlo si ya lo es.
+- **Tocar una notificación** abre su destino, también con la app abierta. El resumen semanal ya no abre Presupuestos.
+- **Zonas con datos horarios recientes** (La Habana): el flujo de caja ya no pone un gasto en el día anterior. Bogotá no estaba afectada.
+
+---
+
 ## Fase 59: recurrentes, reanudar y sugerencias (2026-12-30)
 
 Backend, con migración `b6d1f8a3c294` (**`pg_dump` previo**), y frontend. Spec `docs/specs/fase_59_spec.md`. QA-065 y decisiones 3 y 12 de la [evaluación de QA](QA_2026-12-29.md).

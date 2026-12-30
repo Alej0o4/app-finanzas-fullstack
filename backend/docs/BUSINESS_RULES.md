@@ -316,6 +316,8 @@ Spec: `docs/specs/fase_34_spec.md`. Contratos de API en `API_REFERENCE.md`.
   la zona del usuario** se guarda con la hora real (`now()`); de **otro día**, a las **12:00 locales**
   de ese día (robusto a un cambio de zona de ±12 h). Un datetime con zona se guarda tal cual y uno
   naive se lee como UTC. Sin `date` se usa `now()`.
+- **La serie de flujo agrupa con las zonas de Postgres**, y el resto con las de Python. Si sus datos horarios difieren, un gasto
+  cerca de medianoche cae en otro día (QA-068, La Habana). Por eso `docker-compose.yml` y la suite fijan la versión de la imagen.
 - **Rangos `start_date`/`end_date`** de `/transactions`, `cashflow-series` y `category-distribution`
   aceptan solo-día (en la zona del usuario) o datetime completo (instante tal cual; un `end_date`
   datetime es inclusivo, para no romper clientes curl/API key). El `400` de "inicio mayor que fin"
