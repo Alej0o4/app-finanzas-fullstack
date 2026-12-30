@@ -82,7 +82,7 @@ export default function NotificationBell() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   const { data: unreadData } = useUnreadCount();
-  const { data: notificationsData, isLoading, isError } = useNotifications();
+  const { data: notificationsData, isLoading, isLoadingError: isError } = useNotifications();
   const markAsRead = useMarkAsRead();
   const markAllAsRead = useMarkAllAsRead();
   const deleteNotification = useDeleteNotification();

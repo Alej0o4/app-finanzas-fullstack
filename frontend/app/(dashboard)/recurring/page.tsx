@@ -34,7 +34,7 @@ export default function RecurringPage() {
   // Fase 50 (D50-16): las cuatro peticiones salen a la vez desde aquí. Las secciones reciben el
   // resultado por props: con `staleTime: 0`, llamar al hook al montarlas volvería a pedirlo.
   const pending = usePendingRecurring();
-  const { data: rules, isLoading, isError, refetch } = useRecurringRules();
+  const { data: rules, isLoading, isLoadingError: isError, refetch } = useRecurringRules();
   const calendar = useRecurringCalendar();
   const suggestions = useRecurringSuggestions();
   const { data: accounts } = useAccounts();

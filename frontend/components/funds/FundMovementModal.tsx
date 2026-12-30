@@ -1,12 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
 import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
 import { useFundMovement } from '@/lib/hooks/useFunds';
+import { useIdempotencyKey } from '@/lib/hooks/useIdempotencyKey';
 import { formatCurrency, getApiError } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import type { Fund } from '@/types/api';
@@ -35,9 +36,7 @@ export default function FundMovementModal({ fund, mode, onClose }: FundMovementM
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState<string>();
   const [formError, setFormError] = useState<string>();
-  // Reintentar lo mismo reusa la clave, por si el servidor sí lo guardó y se perdió la respuesta;
-  // con otro monto o nota es otro movimiento y lleva otra clave (Fase 53, D53-8).
-  const attemptRef = useRef<{ signature: string; key: string } | null>(null);
+  const { keyFor } = useIdempotencyKey(); // D53-8
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,13 +51,9 @@ export default function FundMovementModal({ fund, mode, onClose }: FundMovementM
     if (error) return;
 
     const payload = { amount: Number(amount), note: note.trim() || undefined };
-    const signature = JSON.stringify(payload);
-    if (attemptRef.current?.signature !== signature) {
-      attemptRef.current = { signature, key: crypto.randomUUID() };
-    }
 
     mutation.mutate(
-      { ...payload, idempotencyKey: attemptRef.current.key },
+      { ...payload, idempotencyKey: keyFor(payload) },
       {
         onSuccess: () => {
           toast.success(isContribution ? 'Aporte registrado' : 'Retiro registrado');

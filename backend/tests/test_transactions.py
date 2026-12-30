@@ -793,7 +793,6 @@ def test_update_moving_to_different_currency_account_updates_currency(
 
     update_payload = {
         "amount": "100.00",
-        "currency": "COP",
         "type": "expense",
         "description": "movida a cuenta en otra moneda",
         "account_id": cuenta_usd["id"],

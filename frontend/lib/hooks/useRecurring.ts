@@ -108,13 +108,14 @@ export function useDeleteRecurring(id: number) {
   });
 }
 
-/** Movimientos que pueden pagar la próxima ocurrencia de la regla (Fase 52). */
+/** Movimientos que pueden pagar la próxima ocurrencia de la regla (Fase 52). Se pide al abrir el diálogo: con
+ *  él abierto no se refresca, porque la elección quedaría aplicada a otra ocurrencia. */
 export function usePaymentCandidates(ruleId: number) {
   return useQuery({
     queryKey: queryKeys.recurring.paymentCandidates(ruleId),
     queryFn: async () =>
       (await api.get(`recurring/${ruleId}/payment-candidates`)).data as PaymentCandidates,
-    staleTime: 0,
+    staleTime: Infinity,
     gcTime: 0,
   });
 }

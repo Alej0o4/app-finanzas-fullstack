@@ -5,12 +5,13 @@ El router es dueño del `commit`. Una transferencia no es flujo: no toca transac
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy.exc import DataError
+from fastapi import APIRouter, Depends, Header, Query, Response, status
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.exceptions import ValidationError
+from app.core.idempotency import huella
 from app.core.periods import RANGO_DESC
 from app.core.security import get_current_user
 from app.models import models
@@ -47,10 +48,22 @@ def crear_transferencia(
     datos: schemas.TransferCreate,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=255),
 ):
+    clave, request_hash = (idempotency_key, huella(datos)) if idempotency_key else (None, None)
+    # Antes de validar nada: la cuenta pudo cambiar desde que se guardó la original.
+    if clave and (previa := servicio.buscar_repetida(db, current_user.id, clave, request_hash)):
+        return previa
     try:
-        respuesta = servicio.crear(db, current_user, datos, _ahora())
+        respuesta = servicio.crear(db, current_user, datos, _ahora(), clave, request_hash)
         db.commit()
+    except IntegrityError:
+        # Dos envíos a la vez con la misma clave: el índice único dejó pasar uno.
+        db.rollback()
+        previa = servicio.buscar_repetida(db, current_user.id, clave, request_hash) if clave else None
+        if previa is None:
+            raise
+        return previa
     except DataError:
         db.rollback()
         raise ValidationError(_MSG_DESBORDE) from None

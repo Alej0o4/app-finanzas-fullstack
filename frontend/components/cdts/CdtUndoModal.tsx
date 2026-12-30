@@ -18,7 +18,7 @@ interface CdtUndoModalProps {
 
 /** "Deshacer redención" (Fase 54, D54-4): muestra qué sale de la cuenta antes de confirmar. */
 export default function CdtUndoModal({ cdt, onClose, onUndone }: CdtUndoModalProps) {
-  const { data, isLoading, isError, error, refetch } = useCdtUndoPreview(cdt.id);
+  const { data, isLoading, isLoadingError: isError, error, refetch } = useCdtUndoPreview(cdt.id);
   const mutation = useUndoRedeemCdt(cdt.id);
   const requestClose = () => {
     if (!mutation.isPending) onClose();

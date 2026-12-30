@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { useIdempotencyKey } from '@/lib/hooks/useIdempotencyKey';
 import { queryKeys } from '@/lib/queryKeys';
 import type { Transfer, TransferPayload } from '@/types/api';
 
@@ -24,10 +25,18 @@ export function useInvalidateAfterTransfer() {
 
 export function useCreateTransfer() {
   const invalidate = useInvalidateAfterTransfer();
+  const { keyFor, renew } = useIdempotencyKey();
   return useMutation({
     mutationFn: async (payload: TransferPayload) =>
-      (await api.post('transfers/', payload)).data as Transfer,
-    onSuccess: () => invalidate(),
+      (
+        await api.post('transfers/', payload, {
+          headers: { 'Idempotency-Key': keyFor(payload) },
+        })
+      ).data as Transfer,
+    onSuccess: () => {
+      renew();
+      return invalidate();
+    },
   });
 }
 

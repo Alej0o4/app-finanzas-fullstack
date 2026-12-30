@@ -19,7 +19,15 @@ La separación es estricta:
 Configuración base actual:
 
 - `staleTime`: 1 minuto.
-- `refetchOnWindowFocus`: `false`.
+- `refetchOnWindowFocus`: `true` (Fase 58): al volver a la pestaña se refresca lo vencido.
+
+Como puede haber un refresco con un formulario abierto:
+
+- Una vista decide su estado de error con `isLoadingError`, no con `isError`: un refresco fallido conserva los datos, y no debe
+  desmontar la página ni el formulario abierto en ella.
+- Un formulario copia sus valores al montarse y no los vuelve a leer de la query. Si se compara con ellos al guardar, la query lleva
+  `staleTime: Infinity` (`useTransaction`, `useSplitProposal`, `usePaymentCandidates`) o el formulario guarda una copia al abrir (`FundFormModal`).
+- Una query que gasta algo al ejecutarse (verificar el correo) lleva `refetchOnWindowFocus: false`.
 
 Reglas de uso:
 
@@ -174,7 +182,8 @@ dashboard, presupuestos, Analítica y sobres. Son prefijos: cubren todos los mes
 query nueva que dependa de transacciones se agrega ahí, no en cada pantalla.
 
 Editar y borrar usan `useUpdateTransaction` y `useDeleteTransaction` (`lib/hooks/useTransactions.ts`), con el mismo
-`EditTransactionModal` en `/transactions`, `/accounts/[id]` y `/categories/[id]`.
+`EditTransactionModal` en `/transactions`, `/accounts/[id]` y `/categories/[id]`. Al abrirse relee la transacción
+(`useTransaction`, key `['transaction', id]`): la fila de la lista solo dice cuál abrir (Fase 58).
 
 Los dos formularios de registro (`TransactionCaptureForm`, `TransactionModal`) confirman y cierran sin
 esperar la recarga (Fase 50, D50-12): leen el aviso del sobre del caché, invalidan sin `await` y muestran el
@@ -202,7 +211,8 @@ el detalle ya no existe y, con la página aún montada, refetchearlo (o quitarlo
 visible. La página de detalle navega a `/funds` tras borrar. También invalida `budgets-progress` y `account-budgets-progress`: sus
 gastos vuelven a contar en los presupuestos (Fase 53).
 
-`useFundMovement` exige `idempotencyKey`: `FundMovementModal` reusa la misma al reintentar los mismos datos.
+`useFundMovement` exige `idempotencyKey`. La clave de un formulario sale de `useIdempotencyKey` (Fase 58): la misma al reintentar los
+mismos datos, otra si cambian.
 
 **Repartir un ingreso (Fase 47).** Confirmar un ingreso recurrente llama a `useIncomeSplitStore.getState().offer(id)`; al
 registrarlo lo hace `useRecurringMatchStore` cuando termina su pregunta (Fase 52, abajo);

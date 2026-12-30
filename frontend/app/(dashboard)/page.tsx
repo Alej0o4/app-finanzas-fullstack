@@ -102,7 +102,7 @@ function DashboardScreen() {
     data: summary,
     isLoading: loadingSummary,
     isPlaceholderData: summaryIsStale,
-    isError: summaryError,
+    isLoadingError: summaryError,
     refetch: refetchSummary,
   } = useQuery<DashboardSummary>({
     queryKey: queryKeys.dashboard.summary(apiMonth),
@@ -116,7 +116,7 @@ function DashboardScreen() {
   const {
     data: budgetsProgress,
     isLoading: loadingBudgets,
-    isError: budgetsError,
+    isLoadingError: budgetsError,
     refetch: refetchBudgets,
   } = useQuery<BudgetProgress[]>({
     queryKey: queryKeys.budgets.progress(apiMonth),

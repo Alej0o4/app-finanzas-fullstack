@@ -14,7 +14,7 @@ export default function RecurringCalendarSection({
 }: {
   query: ReturnType<typeof useRecurringCalendar>;
 }) {
-  const { data: calendar, isLoading, isError, refetch } = query;
+  const { data: calendar, isLoading, isLoadingError: isError, refetch } = query;
   const hasItems = calendar?.months.some((m) => m.items.length > 0) ?? false;
 
   return (

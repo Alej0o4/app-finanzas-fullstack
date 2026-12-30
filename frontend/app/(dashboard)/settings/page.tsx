@@ -89,7 +89,7 @@ export default function SettingsPage() {
   // cuentas reales, así que sin `isError` un fallo de `/accounts/` lo dejaba sin opciones —
   // una pérdida silenciosa de opción, peor que un error visible: el dueño no sabe que le
   // falta una moneda.
-  const { data: accounts, isError: accountsError, refetch: refetchAccounts } = useAccounts();
+  const { data: accounts, isLoadingError: accountsError, refetch: refetchAccounts } = useAccounts();
   const availableCurrencies = Array.from(new Set(accounts?.map((a) => a.currency) ?? []));
 
   // --- Ingreso mensual (Fase 22 §22.3, Decisión 22.3.1) -----------------------------

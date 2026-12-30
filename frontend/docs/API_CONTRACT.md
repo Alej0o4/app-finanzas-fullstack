@@ -139,6 +139,7 @@ mantener el `type` no se bloquea.
 ### Transacciones
 
 - `GET /api/v1/transactions/`
+- `GET /api/v1/transactions/{transaction_id}` — una transacción; `404` si no existe o es ajena (Fase 58). Se relee al abrir la edición.
 - `POST /api/v1/transactions/`
 - `PUT /api/v1/transactions/{transaction_id}`
 - `DELETE /api/v1/transactions/{transaction_id}`
@@ -218,12 +219,11 @@ Header opcional en `POST`:
     B7): las mismas dos reglas aplican también si la petición pierde una carrera contra otra
     con la misma clave.
 
-Cómo lo usa el frontend (`TransactionCaptureForm.tsx`): genera una clave con `crypto.randomUUID()`
-una vez por montaje del formulario y la regenera tras cada envío exitoso — así, los reintentos de
-un mismo envío fallido reusan la clave y una captura nueva usa una clave distinta. El header viaja
-en el tercer argumento de `api.post(...)` y sobrevive el reintento interno del interceptor de
-refresh de token sin cambios en `lib/api.ts`. Solo aplica a este endpoint; `GET`/`PUT`/`DELETE` lo
-ignoran.
+Cómo lo usa el frontend (Fase 58): `useIdempotencyKey` liga la clave al contenido. Reintentar lo mismo la reusa, cambiar algo usa
+otra, y tras guardar se renueva. Lo usan `TransactionModal`, `TransactionCaptureForm`, `useCreateTransfer` y `FundMovementModal`.
+`GET`/`PUT`/`DELETE` ignoran el header.
+
+**Moneda (Fase 58)** — `POST` y `PUT` responden `422` si `currency` no es la de la cuenta. Los formularios no la mandan.
 
 ### Presupuestos
 
@@ -362,7 +362,7 @@ Sin cuenta vinculada no mueve saldos (Fase 38); desde la Fase 39 puede vinculars
 
 Una transferencia mueve dinero entre dos cuentas propias y **no es flujo** (ni gasto ni ingreso). El backend calcula `amount_in`/tasa implícita y los avisos; el frontend no recalcula nada. Detalle en `backend/docs/API_REFERENCE.md`.
 
-- `POST /api/v1/transfers/` / `PUT /api/v1/transfers/{id}` — body `{ from_account_id, to_account_id, amount_out, amount_in? | exchange_rate?, date?, description? }`. Monedas distintas: exactamente uno de `amount_in` | `exchange_rate` (COP por 1 unidad extranjera, solo pares con COP; sin COP exige `amount_in`). Misma moneda: sin `exchange_rate`.
+- `POST /api/v1/transfers/` / `PUT /api/v1/transfers/{id}` — body `{ from_account_id, to_account_id, amount_out, amount_in? | exchange_rate?, date?, description? }`. Monedas distintas: exactamente uno de `amount_in` | `exchange_rate` (COP por 1 unidad extranjera, solo pares con COP; sin COP exige `amount_in`). Misma moneda: sin `exchange_rate`. `POST` admite `Idempotency-Key`: repetirla con el mismo body devuelve la original, con otro da `409` (Fase 58).
 - Respuesta `Transfer`: `id`, `from_account_id`, `to_account_id`, `cdt_id`, `cdt_name`, `amount_out`, `currency_out`, `amount_in`, `currency_in`, `exchange_rate` (tasa implícita o `null`), `date`, `description`, `warnings[]` (solo POST/PUT: `{ code: 'BELOW_COMMITTED', account_id, currency, committed, balance_after }`).
 - `DELETE /api/v1/transfers/{id}` → `204`. Las transferencias con `cdt_id` no se editan ni borran (`409`): se administran desde el CDT. `/transfers` no acepta `cdt_id`.
 - `GET /api/v1/movements/` — feed mixto paginado `{ items, total, page, page_size }`; cada item trae `kind: 'transaction' | 'transfer'` (los ids se repiten entre tipos: key `kind-id`). Query: `skip`, `limit`, `start_date`, `end_date`, `account_id`, `include_transfers` (default `true`), `category_id` (repetible, sin corchetes: `useMovements` fija `paramsSerializer`), `type`, `search` (los tres últimos excluyen transferencias). `/transactions` lista desde aquí; los KPI siguen en los endpoints de siempre.

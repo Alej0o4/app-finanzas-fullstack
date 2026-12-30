@@ -53,8 +53,14 @@ def obtener_cuentas(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    cuentas = db.query(models.Account).filter(models.Account.user_id == current_user.id).offset(skip).limit(limit).all()
-    return cuentas
+    return (
+        db.query(models.Account)
+        .filter(models.Account.user_id == current_user.id)
+        .order_by(models.Account.id)  # sin orden, Postgres la devuelve distinta después de cada movimiento
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 
 # ⚠️ Declarada ANTES de GET /{account_id}: FastAPI resuelve rutas en orden de declaración

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { invalidateAfterTransactionChange } from '@/lib/invalidateAfterTransactionChange';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
+import { useIdempotencyKey } from '@/lib/hooks/useIdempotencyKey';
 import { getApiError } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import Button from '@/components/ui/Button';
@@ -52,7 +53,6 @@ export default function TransactionCaptureForm({
   // Fase 36 (D14): sobre con el que se paga el gasto ('' = Ninguno).
   const [fundId, setFundId] = useState('');
   const [description, setDescription] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const amountRef = useRef<HTMLInputElement>(null);
   const categoryFieldsetRef = useRef<HTMLFieldSetElement>(null);
@@ -64,7 +64,7 @@ export default function TransactionCaptureForm({
   const {
     data: categories,
     isLoading: loadingCategories,
-    isError: categoriesError,
+    isLoadingError: categoriesError,
   } = useCategories();
 
   const filteredCategories = useMemo(
@@ -72,12 +72,16 @@ export default function TransactionCaptureForm({
     [categories, type]
   );
 
-  const effectiveAccountId = accountId || (accounts?.length ? String(accounts[0].id) : '');
+  // La primera cuenta se fija al llegar la lista: un refresco con el formulario abierto podría traer otra.
+  const [defaultAccountId, setDefaultAccountId] = useState('');
+  if (defaultAccountId === '' && accounts?.length) setDefaultAccountId(String(accounts[0].id));
+  const effectiveAccountId = accountId || defaultAccountId;
 
+  const { keyFor, renew } = useIdempotencyKey();
   const createMutation = useMutation({
     mutationFn: async (newTx: CreateTransactionPayload) => {
       const response = await api.post('transactions/', newTx, {
-        headers: { 'Idempotency-Key': idempotencyKey },
+        headers: { 'Idempotency-Key': keyFor(newTx) },
       });
       return response.data as Transaction;
     },
@@ -85,6 +89,7 @@ export default function TransactionCaptureForm({
     // invalidaciones van primero para que salgan aunque falle algo de lo que sigue, y estos
     // callbacks son los de `useMutation`, que corren aunque el formulario ya se haya desmontado.
     onSuccess: (created, variables) => {
+      renew();
       // Antes de invalidar: el nombre del sobre sale del caché de la lista de sobres.
       const fundNotice = fundSpendNotice(queryClient, created, variables.fund_id);
       void invalidateAfterTransactionChange(queryClient);
@@ -97,7 +102,6 @@ export default function TransactionCaptureForm({
       setCategoryId('');
       setFundId('');
       setDescription('');
-      setIdempotencyKey(crypto.randomUUID());
       onSuccess();
       useRecurringMatchStore.getState().offer(created);
     },

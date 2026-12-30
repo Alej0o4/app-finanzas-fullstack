@@ -507,7 +507,7 @@ Devuelve una cuenta del usuario autenticado.
 
 ### `GET /api/v1/accounts/`
 
-Lista las cuentas del usuario autenticado.
+Lista las cuentas del usuario autenticado, ordenadas por id.
 
 ### `PUT /api/v1/accounts/{account_id}`
 
@@ -740,10 +740,13 @@ Header opcional:
   antes, esa rama devolvía la transacción ganadora sin comparar el payload, y si esa
   transacción ya estaba borrada, un `500` de validación de respuesta en vez de un `409`.
   El cliente debe generar una clave nueva por captura lógica (p. ej. `crypto.randomUUID()`)
-  y reusarla solo en reintentos del mismo envío. Este header **solo aplica a este endpoint**;
-  `GET`/`PUT`/`DELETE` lo ignoran.
+  y reusarla solo en reintentos del mismo envío. `GET`/`PUT`/`DELETE` lo
+  ignoran.
 
-Nota: `currency` se hereda automáticamente de la cuenta asociada.
+`currency` (opcional): la moneda es siempre la de la cuenta. Si llega una distinta, `422` y no se guarda nada (Fase 58); si no
+llega, se usa la de la cuenta. Se valida después del replay de `Idempotency-Key`.
+
+Concurrencia (Fase 58): la cuenta se bloquea (`FOR UPDATE`) después del sobre, y su existencia y moneda se validan ya bloqueada.
 
 Errores esperados (Fase 31, Decisión B4, QA-015): si el impacto contable dejaría el saldo de
 la cuenta fuera del rango de `Numeric(14,2)` (desborde real, solo posible en Postgres —
@@ -787,6 +790,11 @@ Salida paginada:
 - `page`: `int` — página actual (calculada como `skip/limit + 1`)
 - `page_size`: `int` — número de items por página (`limit`)
 
+### `GET /api/v1/transactions/{transaction_id}`
+
+Una transacción (Fase 58), con los mismos campos que en la lista. `404` si no existe, está borrada o es de otro usuario. El frontend la
+relee al abrir la edición.
+
 ### `PUT /api/v1/transactions/{transaction_id}`
 
 Actualiza una transacción y recalcula saldos de forma inversa y luego aplicada.
@@ -811,6 +819,8 @@ para distinguir "ausente" de "null explícito":
   también. Descripción y categoría se editan; mandar el mismo día no mueve la hora. `cdt_id` sale en toda respuesta de
   transacción y en `/movements`.
 
+`currency` sigue la regla de `POST`, contra la cuenta destino: otra moneda es `422` (Fase 58).
+
 `amount` respeta el mismo rango de `POST` (arriba), y el mismo `422` de dominio si el
 recálculo desborda el saldo de alguna cuenta involucrada (la única, o la vieja/nueva si la
 transacción se mueve de cuenta).
@@ -819,7 +829,7 @@ Concurrencia (Fase 31, Decisión B1, QA-003): la fila se bloquea (`SELECT ... FO
 efectivo en Postgres) antes de leer sus valores — dos `PUT` concurrentes sobre la misma
 transacción se aplican uno después del otro, cada uno sobre el monto que dejó el anterior.
 `PUT` sobre una transacción ya borrada (por esta misma petición perdiendo una carrera, o por
-un `DELETE` previo) responde `404`.
+un `DELETE` previo) responde `404`. Las cuentas vieja y nueva se bloquean por id, después del sobre (Fase 58).
 
 **Nota:** la query redundante de la cuenta anterior (QA-031) se eliminó — se pasa
 `transaccion_db.account_id` directamente; `ledger` ya no-opera sobre cuentas soft-deleted
@@ -1232,6 +1242,9 @@ distintas: exactamente uno de `amount_in` / `exchange_rate` (`422`); la tasa es 
 extranjera, solo aplica a pares con COP (sin COP se exige `amount_in`), redondeo `ROUND_HALF_UP` a centavo
 (`422` si el monto de entrada da 0 o excede el máximo). Cuentas ajenas, borradas o inexistentes -> `404`;
 desborde de saldo `Numeric(14,2)` -> `422`. Las cuentas `credit` se permiten sin reglas especiales.
+
+Header opcional `Idempotency-Key` (Fase 58, máx. 255), única por usuario: repetirla con el mismo body devuelve la transferencia
+original como esté hoy, sin mover saldos; con otro body, `409`. Borrar la transferencia libera la clave.
 
 `warnings` (D6): lista, vacía si no aplica. Si tras la operación el saldo de la cuenta **de origen** queda
 por debajo de lo comprometido en sus sobres activos, trae `{ code: "BELOW_COMMITTED", account_id, currency,

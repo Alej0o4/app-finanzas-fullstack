@@ -21,7 +21,13 @@ interface LinkPaymentModalProps {
 
 /** "Ya lo pagué" (Fase 52): elegir qué movimiento ya registrado pagó la próxima ocurrencia. */
 export default function LinkPaymentModal({ rule, onClose }: LinkPaymentModalProps) {
-  const { data, isLoading, isError, error, refetch } = usePaymentCandidates(rule.id);
+  const {
+    data,
+    isLoading,
+    isLoadingError: isError,
+    error,
+    refetch,
+  } = usePaymentCandidates(rule.id);
   const inFlightRef = useRef(false);
   const requestClose = () => {
     if (!inFlightRef.current) onClose();

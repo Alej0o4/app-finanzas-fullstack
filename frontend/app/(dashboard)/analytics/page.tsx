@@ -111,7 +111,7 @@ const validateAccountParam = (raw: string) => (raw === 'all' || /^\d+$/.test(raw
 function AnalyticsPageContent() {
   // Decisión 11.1.1 (Fase 11): se pasa `currency` explícito a los endpoints de dashboard
   // aunque el backend ya defaultea a la moneda preferida — deja la intención explícita.
-  const { data: user, isError: userError, refetch: refetchUser } = useCurrentUser();
+  const { data: user, isLoadingError: userError, refetch: refetchUser } = useCurrentUser();
   // Fase 12 §12.1, Decisión 12.1.2: la vista vive en la URL, no en localStorage — se
   // abandona usePersistedState (un link limpio vuelve a defaults; esa es la semántica
   // esperada de un link compartible). hiddenCategories sigue en useState (Decisión 12.1.3).
@@ -171,7 +171,7 @@ function AnalyticsPageContent() {
   const {
     data: accounts,
     isPending: accountsPending,
-    isError: accountsError,
+    isLoadingError: accountsError,
     refetch: refetchAccounts,
   } = useAccounts();
 
@@ -289,7 +289,7 @@ function AnalyticsPageContent() {
   const {
     data: trendData,
     isLoading: loadingTrends,
-    isError: trendError,
+    isLoadingError: trendError,
     refetch: refetchTrend,
   } = useQuery({
     queryKey: queryKeys.analytics.cashflow(
@@ -318,7 +318,7 @@ function AnalyticsPageContent() {
     data: categoryData,
     isLoading: loadingCategories,
     isFetching: fetchingCategories,
-    isError: categoryError,
+    isLoadingError: categoryError,
     refetch: refetchCategories,
   } = useQuery({
     queryKey: queryKeys.analytics.categories(

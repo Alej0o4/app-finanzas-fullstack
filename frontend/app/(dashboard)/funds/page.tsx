@@ -17,7 +17,12 @@ export default function FundsPage() {
   const router = useRouter();
   const [includeArchived, setIncludeArchived] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const { data: funds, isLoading, isError, refetch } = useFunds({ includeArchived });
+  const {
+    data: funds,
+    isLoading,
+    isLoadingError: isError,
+    refetch,
+  } = useFunds({ includeArchived });
   const { data: accounts } = useAccounts();
 
   const openCreate = () => setIsCreating(true);

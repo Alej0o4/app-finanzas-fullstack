@@ -27,7 +27,7 @@ export default function FundDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { displayTimezone } = useTimezone();
-  const { data: fund, isLoading, isError, refetch } = useFund(id);
+  const { data: fund, isLoading, isLoadingError: isError, refetch } = useFund(id);
   const { data: accounts } = useAccounts();
   const archiveMutation = useArchiveFund(id);
   const [modal, setModal] = useState<OpenModal>(null);

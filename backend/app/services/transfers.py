@@ -27,6 +27,7 @@ CENTAVO = Decimal("0.01")
 CERO = Decimal("0.00")
 MONEDA_BASE = "COP"
 _TOPE_MONTO = Decimal(10) ** 12  # Numeric(14,2): 12 dígitos enteros
+CLAVE_USADA = "Esta transferencia ya se registró con otros datos. Revisa tus movimientos."
 _MSG_NO_EXISTE = "La transferencia no existe o no tienes permisos."
 
 
@@ -238,7 +239,24 @@ def _exigir_cuentas_distintas(datos) -> None:
         raise ValidationError("La cuenta de origen y la de destino deben ser distintas.")
 
 
-def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
+def buscar_repetida(db: Session, user_id: int, clave: str, request_hash: str) -> dict | None:
+    """Transferencia ya creada con esa `Idempotency-Key`, como esté hoy (D58-8). `409` si el envío era otro."""
+    t = (
+        db.query(models.Transfer)
+        .filter(models.Transfer.user_id == user_id, models.Transfer.idempotency_key == clave)
+        .first()
+    )
+    if t is None:
+        return None
+    if t.request_hash != request_hash:
+        raise ConflictError(CLAVE_USADA)
+    origen = db.query(models.Account).filter(models.Account.id == t.from_account_id).first()
+    return a_respuesta(t, warnings=avisos(db, origen) if origen else None)
+
+
+def crear(
+    db: Session, user: models.User, datos, ahora: datetime, clave: str | None = None, request_hash: str | None = None
+) -> dict:
     _exigir_cuentas_distintas(datos)
     cuentas = bloquear_cuentas(db, user.id, {datos.from_account_id, datos.to_account_id})
     origen, destino = cuentas[datos.from_account_id], cuentas[datos.to_account_id]
@@ -255,6 +273,8 @@ def crear(db: Session, user: models.User, datos, ahora: datetime) -> dict:
         currency_in=destino.currency,
         date=ahora if datos.date is None else instante_de_fecha(datos.date, ahora, get_zoneinfo(user.timezone)),
         description=datos.description,
+        idempotency_key=clave,
+        request_hash=request_hash,
     )
     db.add(t)
     db.flush()

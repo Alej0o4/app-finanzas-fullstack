@@ -194,6 +194,10 @@
   misma clave — antes esa rama devolvía la transacción ganadora sin comparar el hash,
   y si la original ya estaba borrada devolvía un `500` de validación de respuesta en
   vez de un `409` de dominio.
+- **Moneda del movimiento (Fase 58, D58-5):** es la de la cuenta. Mandar otra es `422` al crear y al editar, sin guardar nada
+  ni convertir. No mandarla usa la de la cuenta. Un reintento de algo ya guardado devuelve el original sin validarla.
+- **Cuenta bloqueada (Fase 58, D58-6):** crear y editar bloquean la cuenta después del sobre (al editar, la vieja y la nueva por id) y
+  validan existencia y moneda ya bloqueada. Así no queda un movimiento en una cuenta borrada ni en otra moneda.
 
 - **Actualización parcial en `PUT /transactions` (QA-026):** se usa `model_fields_set`
   para distinguir "ausente" de `null` explícito — ausente conserva, `null` limpia.
@@ -521,6 +525,8 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   solo juego de `UPDATE` ordenado por `account_id`; las cuentas se bloquean con `FOR UPDATE` en ese orden, así
   que A→B y B→A simultáneas no hacen deadlock. Borrado real. Las transferencias de un CDT solo se editan o borran
   desde el CDT (`409` en `/transfers`).
+- **Reintentos (Fase 58).** `POST /transfers/` admite `Idempotency-Key`; la clave y la huella del envío viven en la fila. Repetirlo
+  devuelve la original como esté hoy, y con otro contenido es `409`. Borrarla libera la clave.
 - **Fechas (D13).** Mismas reglas que `Transaction` (solo-día en la zona del usuario o datetime).
 - **Cuentas (D17).** `DELETE /accounts/{id}` -> `409` con transferencias; `delete_user_cascade` las borra antes
   de cuentas y CDT.

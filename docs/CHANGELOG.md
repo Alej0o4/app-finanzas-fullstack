@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 58: reintentos y ediciones simultáneas (2026-12-30)
+
+Backend, con migración `a9c4e2f7b513` (**`pg_dump` previo**), y frontend. Spec `docs/specs/fase_58_spec.md`. QA-051, QA-052, QA-060 y decisiones 2, 9 y 10 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Reintentar un guardado** ya no duplica el movimiento ni la transferencia. En "Gasto rápido", cambiar el monto y reintentar ya no da error.
+- **Editar una transacción** la relee al abrirla: ya no se pisa un cambio hecho en otro dispositivo.
+- **Al volver a la pestaña** se refrescan los datos vencidos. Si ese refresco falla, la pantalla y el formulario abierto se conservan.
+- **Moneda:** la API rechaza un movimiento en una moneda que no es la de la cuenta. Antes la ignoraba.
+- **Cuentas:** registrar un gasto mientras se borra la cuenta o se cambia su moneda ya no deja datos incoherentes.
+
+---
+
 ## Fase 57: presupuestos y avisos (2026-12-30)
 
 Backend, con migración `f3b8d5a1c627` (**`pg_dump` previo**), y un texto del formulario. Spec `docs/specs/fase_57_spec.md`. QA-047, QA-053, QA-054, QA-055, QA-056 y decisiones 6 y 11 de la [evaluación de QA](QA_2026-12-29.md).

@@ -54,7 +54,12 @@ export default function RecentTransactionsSection({
     [range.start_date, range.end_date]
   );
 
-  const { data, isLoading, isError, refetch } = useTransactions(params, {
+  const {
+    data,
+    isLoading,
+    isLoadingError: isError,
+    refetch,
+  } = useTransactions(params, {
     // Fase 29 §F5.1 (User Story 9): la lista no vuelve al skeleton al navegar de mes.
     placeholderData: keepPreviousData,
     enabled,

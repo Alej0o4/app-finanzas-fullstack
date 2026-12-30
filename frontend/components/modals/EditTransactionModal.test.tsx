@@ -36,8 +36,9 @@ const transaction = {
   fund_applied_amount: '80000',
 } as unknown as Transaction;
 
-function setup(overrides: Partial<Transaction> = {}, fundStatus = 'active') {
+async function setup(overrides: Partial<Transaction> = {}, fundStatus = 'active') {
   vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url === 'transactions/99') return { data: { ...transaction, ...overrides } };
     if (url === 'funds/') return { data: [sobre(fundStatus)] };
     if (url === 'users/me') return { data: { timezone: 'America/Bogota' } };
     throw new Error(`GET sin simular: ${url}`);
@@ -56,10 +57,11 @@ function setup(overrides: Partial<Transaction> = {}, fundStatus = 'active') {
         categories={categories}
         isSaving={false}
         onClose={onClose}
-        onSave={onSave}
+        onSave={(payload) => onSave(payload)}
       />
     </QueryClientProvider>
   );
+  await screen.findByRole('button', { name: 'Guardar' });
   return { onSave, onClose, user: userEvent.setup() };
 }
 
@@ -71,7 +73,7 @@ afterEach(cleanup);
 
 describe('EditTransactionModal', () => {
   it('sin tocar la fecha no la manda, y conserva el sobre', async () => {
-    const { onSave, user } = setup();
+    const { onSave, user } = await setup();
     await user.click(guardar());
     expect(onSave).toHaveBeenCalledExactlyOnceWith({
       id: 99,
@@ -86,7 +88,7 @@ describe('EditTransactionModal', () => {
   });
 
   it('muestra los errores por campo y no guarda', async () => {
-    const { onSave, user } = setup();
+    const { onSave, user } = await setup();
     await user.clear(screen.getByLabelText(/^Valor/));
     await user.click(screen.getByRole('button', { name: 'Ingreso' }));
     await user.click(guardar());
@@ -96,7 +98,7 @@ describe('EditTransactionModal', () => {
   });
 
   it('cambiar de cuenta avisa, pide confirmación y desvincula el sobre', async () => {
-    const { onSave, onClose, user } = setup();
+    const { onSave, onClose, user } = await setup();
     await screen.findByLabelText('Pagar con sobre');
     await user.selectOptions(screen.getByLabelText(/^Cuenta/), '2');
     expect(aviso()).toContain('«Vestir»');
@@ -121,7 +123,7 @@ describe('EditTransactionModal', () => {
   });
 
   it('volver a la cuenta original restaura el sobre y quita el aviso', async () => {
-    const { user } = setup();
+    const { user } = await setup();
     await screen.findByLabelText('Pagar con sobre');
     await user.selectOptions(screen.getByLabelText(/^Cuenta/), '2');
     await user.selectOptions(screen.getByLabelText(/^Cuenta/), '1');
@@ -130,7 +132,7 @@ describe('EditTransactionModal', () => {
   });
 
   it('elegir "Ninguno" a mano no avisa y se respeta al ir y volver de tipo', async () => {
-    const { onSave, user } = setup();
+    const { onSave, user } = await setup();
     await user.selectOptions(await screen.findByLabelText('Pagar con sobre'), '');
     expect(aviso()).toBe('');
     await user.click(screen.getByRole('button', { name: 'Ingreso' }));
@@ -142,7 +144,7 @@ describe('EditTransactionModal', () => {
   });
 
   it('con el sobre archivado explica qué hacer y deja que el servidor lo rechace', async () => {
-    const { onSave, user } = setup({}, 'archived');
+    const { onSave, user } = await setup({}, 'archived');
     await screen.findByLabelText('Pagar con sobre');
     await user.selectOptions(screen.getByLabelText(/^Cuenta/), '2');
     await waitFor(() => expect(aviso()).toContain('desarchiva el sobre'));
@@ -152,7 +154,7 @@ describe('EditTransactionModal', () => {
   });
 
   it('un gasto sin sobre cambia de cuenta sin avisos y sin mandar `fund_id`', async () => {
-    const { onSave, user } = setup({ fund_id: null, fund_applied_amount: null });
+    const { onSave, user } = await setup({ fund_id: null, fund_applied_amount: null });
     await user.selectOptions(screen.getByLabelText(/^Cuenta/), '2');
     await user.click(guardar());
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('fund_id');
@@ -161,7 +163,7 @@ describe('EditTransactionModal', () => {
 
 describe('rendimiento de un CDT (Fase 54)', () => {
   it('bloquea lo que descuadraría el CDT y deja editar la descripción', async () => {
-    const { onSave, user } = setup({
+    const { onSave, user } = await setup({
       type: 'income',
       category_id: 20,
       fund_id: null,

@@ -27,7 +27,15 @@ type GoalMode = 'amount' | 'months';
 
 /** Se monta solo mientras está abierto (`{open && <FundFormModal/>}`), así el estado del
  *  formulario siempre arranca desde el sobre actual. */
-export default function FundFormModal({ fund, accounts, onClose, onCreated }: FundFormModalProps) {
+export default function FundFormModal({
+  fund: liveFund,
+  accounts,
+  onClose,
+  onCreated,
+}: FundFormModalProps) {
+  // Lo que se cambió se mide contra el sobre como estaba al abrir: la página lo refresca al volver a la
+  // pestaña, y compararse con el nuevo reenviaría valores viejos que nadie tocó.
+  const [fund] = useState(liveFund);
   const isEdit = fund !== undefined;
   const { displayTimezone } = useTimezone();
   const today = todayInZone(displayTimezone);

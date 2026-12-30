@@ -54,14 +54,19 @@ export default function AccountsPage() {
   const createBalanceRef = useRef<HTMLInputElement>(null);
   const editNameRef = useRef<HTMLInputElement>(null);
 
-  const { data: accounts, isPending, isError, refetch: refetchAccounts } = useAccounts();
+  const {
+    data: accounts,
+    isPending,
+    isLoadingError: isError,
+    refetch: refetchAccounts,
+  } = useAccounts();
 
   // Saldo total por moneda de TODAS las cuentas (Fase 11 §11.5): coincide con
   // la suma de las tarjetas listadas debajo.
   const {
     data: balancesSummary,
     isLoading: loadingBalances,
-    isError: balancesError,
+    isLoadingError: balancesError,
     refetch: refetchBalances,
   } = useQuery<BalanceByCurrency[]>({
     queryKey: queryKeys.accounts.summary(),
@@ -71,7 +76,7 @@ export default function AccountsPage() {
   // Fase 45 (D45-2): patrimonio total, antes en el dashboard. Misma key que el mes en curso de allá.
   const {
     data: monthSummary,
-    isError: monthSummaryError,
+    isLoadingError: monthSummaryError,
     refetch: refetchMonthSummary,
   } = useQuery<DashboardSummary>({
     queryKey: queryKeys.dashboard.summary(),
