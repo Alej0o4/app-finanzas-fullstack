@@ -587,7 +587,7 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   `budget_threshold_100`) y **resumen semanal** (`weekly_summary`).
 - Un aviso se persiste primero en la bandeja in-app (`notifications`); el push es
   best-effort sobre la misma fila (el aviso nunca "existe" en push sin existir en la
-  bandeja, ni al revés).
+  bandeja, ni al revés). Tocarla abre su destino (`url` del payload: `/budgets` o `/`), también con la app ya abierta (QA-067).
 - Idempotencia — "un aviso por evento/periodo" — es una garantía de base de datos, no
   solo de aplicación:
   - alertas de presupuesto: `budgets.alerted_threshold` guarda el mayor umbral avisado (0, 80 o 100) y se marca con

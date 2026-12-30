@@ -65,11 +65,13 @@ self.addEventListener('push', (event) => {
 
   let title = 'Oikos';
   let body = '';
+  let url = '/';
 
   try {
     const data = event.data.json();
     title = data.title || title;
     body = data.body || '';
+    url = data.url || url;
   } catch {
     body = event.data.text() || '';
   }
@@ -78,19 +80,33 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body,
       icon: '/icons/icon-512.png',
+      data: { url },
     })
   );
 });
 
+/** Abre el destino del aviso; con la app ya abierta, la reutiliza (QA-067). */
+async function openTarget(path) {
+  const home = `${self.location.origin}/`;
+  let target = new URL(path || '/', home);
+  if (target.origin !== self.location.origin) target = new URL(home);
+
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const current = windows.find((client) => client.url === target.href);
+  if (current) return current.focus();
+
+  if (windows.length > 0) {
+    try {
+      await windows[0].focus();
+      return await windows[0].navigate(target.href);
+    } catch {
+      // `navigate` falla en una ventana que este service worker aún no controla.
+    }
+  }
+  return self.clients.openWindow(target.href);
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if ('focus' in client) return client.focus();
-      }
-      return self.clients.openWindow('/budgets');
-    })
-  );
+  event.waitUntil(openTarget(event.notification.data?.url));
 });
