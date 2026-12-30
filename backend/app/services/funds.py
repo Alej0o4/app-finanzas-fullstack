@@ -31,6 +31,10 @@ KINDS_META_FIJA = {"annual_expense", "goal"}
 _NOTA_LIBERADO = "Queda libre en la cuenta: el sobre estaba archivado"
 _MSG_NO_EXISTE = "El sobre no existe o no tienes permisos."
 _MSG_INGRESO_NO_EXISTE = "El ingreso no existe o no tienes permisos."
+_MSG_CUENTA_A_CREDITO = (
+    "Esta cuenta respalda un fondo de emergencia, que solo cuenta dinero disponible. "
+    "Mueve el fondo a otra cuenta o archívalo antes de pasarla a tarjeta de crédito."
+)
 _MSG_EMERGENCIA_CREDITO = (
     "El fondo de emergencia solo cuenta dinero líquido: no se puede respaldar con una tarjeta de crédito."
 )
@@ -537,6 +541,18 @@ def _validar_cuenta_para_tipo(kind: str, cuenta: models.Account) -> None:
         raise ValidationError(_MSG_EMERGENCIA_CREDITO)
 
 
+def validar_paso_a_credito(db: Session, account_id: int) -> None:
+    """Una cuenta con un fondo de emergencia activo no puede pasar a `credit` (QA-066). El archivado no lo
+    impide: se valida al desarchivarlo. El caller ya tiene el lock de la cuenta."""
+    activo = (
+        db.query(models.Fund.id)
+        .filter(models.Fund.account_id == account_id, models.Fund.kind == "emergency", models.Fund.status == "active")
+        .first()
+    )
+    if activo is not None:
+        raise ValidationError(_MSG_CUENTA_A_CREDITO)
+
+
 def _validar_fecha_objetivo(objetivo: date, hoy: date) -> None:
     if objetivo < hoy:
         raise ValidationError("La fecha objetivo no puede ser anterior a hoy.")
@@ -818,6 +834,7 @@ def desarchivar(db: Session, user: models.User, fund_id: int, ahora: datetime) -
             raise ConflictError("La cuenta del sobre ya no existe.") from None
         if cuenta.currency != fund.currency:
             raise ConflictError("La moneda de la cuenta cambió; el sobre ya no coincide con ella.")
+        _validar_cuenta_para_tipo(fund.kind, cuenta)
         fund.status = "active"
         db.commit()
         db.refresh(fund)

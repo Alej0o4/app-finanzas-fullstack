@@ -95,7 +95,7 @@ El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api
   schema los que se omitan (antes, omitir `highlighted` lo dejaba en `false`). `currency` solo
   se aplica si la cuenta **no** tiene transacciones activas; en caso contrario responde `400`
   con `detail` como string plano ("No se puede cambiar la moneda de una cuenta con
-  transacciones asociadas."). Reenviar la misma moneda nunca dispara el guard. El frontend web
+  transacciones asociadas."). Reenviar la misma moneda nunca dispara el guard. `422` al pasar a `credit` una cuenta con un fondo de emergencia activo (QA-066). El frontend web
   **no envía `currency` en este PUT** (el modal de edición no tiene selector de moneda) — el
   cambio queda efectivo solo para callers directos de la API.
 - `PATCH /api/v1/accounts/{account_id}/highlighted`
@@ -337,7 +337,7 @@ Un sobre reserva dinero de una cuenta **sin moverlo**: aportar o retirar no crea
 - `GET /api/v1/funds/{id}` — `FundDetail` (= `Fund` + `entries`, los 50 movimientos más recientes).
 - `PUT /api/v1/funds/{id}` — parcial: `name`, `account_id` (misma moneda), `target_amount`/`target_months`, `target_date` (`null` la quita; `422` en un `annual_expense`), `monthly_contribution` (`null` lo quita).
 - `POST /api/v1/funds/{id}/contributions` y `/withdrawals` — body `{ amount, note? }` (`amount` positivo; el signo lo pone el endpoint), header opcional `Idempotency-Key`: repetir la clave con los mismos datos devuelve el movimiento original y con otros da `409` (Fase 53). `422` si el retiro excede el saldo; `409` si el sobre está archivado.
-- `POST /api/v1/funds/{id}/archive` (`409` con saldo distinto de 0) y `/unarchive`.
+- `POST /api/v1/funds/{id}/archive` (`409` con saldo distinto de 0) y `/unarchive` (`422` si es de emergencia y la cuenta ya es `credit`).
 - `DELETE /api/v1/funds/{id}` → `204` sin body: borra el sobre y su historial en cualquier estado o saldo (el saldo vuelve al disponible; las cuentas no cambian). Al borrar, invalida `funds`, `dashboardSummary`, los movimientos y el flujo de caja (no toca el detalle, la página navega a `/funds`).
 - `GET /api/v1/dashboard/summary` suma `accounts_total`, `committed` y `free_to_spend` (ver "Contratos de datos > Dashboard").
 

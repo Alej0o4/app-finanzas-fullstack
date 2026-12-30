@@ -522,6 +522,7 @@ lo mueven las transacciones).
 - `name`: obligatorio, 1–100 caracteres. `strip` + no vacío — `"   "` → `422`.
 - `currency`: código de moneda ISO 4217 de 3 letras mayúsculas (`^[A-Z]{3}$`) —
   `"zzzzzz"`, `""`, `"cop"`, `"XX"` → `422`.
+- `type`: pasar a `credit` una cuenta con un fondo de emergencia activo → `422` (QA-066).
 
 `currency` solo se aplica si además el valor enviado es distinto del actual. Si la cuenta
 tiene al menos una transacción activa, el cambio se bloquea con `400` y detail plano
@@ -1023,7 +1024,8 @@ mismos datos devuelve el movimiento original sin crear otro; con otro sobre, tip
 
 ### `POST /api/v1/funds/{fund_id}/archive` y `/unarchive`
 
-Archivar exige saldo `0` (`409` "Retira el saldo del sobre antes de archivarlo."). Idempotente. Se
+Archivar exige saldo `0` (`409` "Retira el saldo del sobre antes de archivarlo."). Desarchivar un `emergency` cuya
+cuenta ya es `credit` da `422` (QA-066). Idempotente. Se
 conserva para guardar el historial de sobres cumplidos.
 
 ### `DELETE /api/v1/funds/{fund_id}` → `204` (Ajuste A1)
