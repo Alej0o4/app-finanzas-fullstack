@@ -1,6 +1,6 @@
 # 07 — Pantallas y caché
 
-Status: open
+Status: resolved
 Blocked by: 01
 Flujo: corto. Solo frontend.
 Hallazgos: QA-058, QA-061, QA-062, QA-063, QA-064, QA-069, QA-070.

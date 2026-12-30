@@ -66,15 +66,16 @@ Las claves deben mantenerse consistentes entre páginas y componentes.
 
 - `account`
 - `category`
-- `transactions`, `account`, `id`
 - `transactions`, `category`, `id`
 - `account-monthly-summary` (Fase 17 §17.1) — balance del mes de una cuenta puntual
   (`GET /accounts/{id}/monthly-summary`). Clave por cuenta, no reutiliza `dashboardSummary`.
   - Nota (Fase 31 F10, Q11): el detalle de cuenta y de categoría (`accounts/[id]/page.tsx`,
     `categories/[id]/page.tsx`) piden `GET /transactions/` con `limit: 20` — antes sin
     límite, mostrando el histórico completo sin paginar. Las keys
-    (`transactions.byAccount(id)`, `transactions.byCategory(id)`) NO cambian (no llevan el
-    `limit` como segmento) y las invalidaciones existentes siguen valiendo. Debajo de la
+    (`transactions.byCategory(id)`) NO cambian (no llevan el
+    `limit` como segmento) y las invalidaciones existentes siguen valiendo. El de cuenta usa desde
+    QA-062 `useMovementPages` (`GET /movements/`, `transactions.movements(...)`): incluye las
+    transferencias y su total es el de `/transactions?account=<id>`. Debajo de la
     lista, un link "Ver todos los movimientos (N)" (`N = total` de la respuesta, sin aplicar
     el límite) a `/transactions?account=<id>` o `?category=<id>`, que sí filtra y pagina.
 - `account-category-breakdown` (Fase 17 §17.1) — desglose de gastos del mes por categoría,
@@ -158,12 +159,10 @@ array cuando no se pasa, nunca queda como `undefined`**:
 ### Navegación de mes sin skeletons (`keepPreviousData`)
 
 Las queries que dependen del mes visible del dashboard usan
-`placeholderData: keepPreviousData` (Fase 29 §F5.1): al tocar `◀ ▶` se sigue mostrando el mes
-anterior hasta que llega el nuevo, en vez de volver a los skeletons. Aplica a:
-
-- `dashboardSummary` y `budgets-progress` (`app/(dashboard)/page.tsx`);
-- `dashboard-category-breakdown` (`components/charts/CategoryBreakdownSection.tsx`);
-- "Últimos movimientos" vía `useTransactions` (`components/transactions/RecentTransactionsSection.tsx`).
+`placeholderData: keepPreviousData` (Fase 29 §F5.1) solo en `dashboardSummary` y `budgets-progress`
+(`app/(dashboard)/page.tsx` y `categories/[id]`), y siempre tratando `isPlaceholderData` como "cargando":
+una cifra de otro mes o de otra moneda nunca se pinta bajo el rótulo nuevo (QA-058). Por eso el desglose por
+categoría y "Últimos movimientos" no lo usan: al cambiar de mes o de moneda vuelven a su skeleton.
 
 Con `keepPreviousData`, `isLoading` solo es `true` en la carga inicial; si un componente
 necesita distinguir "dato del mes anterior en pantalla", leer `isPlaceholderData` (el dashboard
@@ -209,7 +208,12 @@ Los hooks de mutación de `lib/hooks/useFunds.ts` invalidan siempre:
 `useDeleteFund(id)` (Ajuste A1) invalida `funds.all()` y `dashboard.summary()` pero **no** `funds.byId(id)`:
 el detalle ya no existe y, con la página aún montada, refetchearlo (o quitarlo del caché) daría un 404
 visible. La página de detalle navega a `/funds` tras borrar. También invalida `budgets-progress` y `account-budgets-progress`: sus
-gastos vuelven a contar en los presupuestos (Fase 53).
+gastos vuelven a contar en los presupuestos (Fase 53), más `transactions.all()` y `analytics-cashflow`: pierden la marca de
+"Planeado" (QA-063).
+
+**Renombrar una categoría o una cuenta** usa `invalidateAfterCategoryChange` / `invalidateAfterAccountChange`
+(`lib/invalidateAfterRename.ts`): además de su lista invalidan el detalle y todo lo que trae el nombre dentro de otra respuesta
+(QA-064).
 
 `useFundMovement` exige `idempotencyKey`. La clave de un formulario sale de `useIdempotencyKey` (Fase 58): la misma al reintentar los
 mismos datos, otra si cambian.
@@ -478,8 +482,8 @@ los call sites — no cambia ningún comportamiento de cacheo):
   `queryKeys.transactions.filtered(params)`. Como `params` entra en la key, el caller lo
   memoiza (`useMemo`) para que no cambie de identidad en cada render.
   - Fase 29 §F2: segundo argumento opcional con opciones de `useQuery` (todo salvo
-    `queryKey`/`queryFn`, que fija el hook) — lo usa el dashboard para
-    `placeholderData: keepPreviousData`. Los callers sin opciones quedan idénticos.
+    `queryKey`/`queryFn`, que fija el hook) — p. ej.
+    `enabled`. Los callers sin opciones quedan idénticos.
   - Consumidores: `transactions/page.tsx` y `RecentTransactionsSection` del dashboard
     (`{ limit: 5, start_date, end_date }` del mes visible).
 
@@ -569,8 +573,7 @@ Uso actual:
 
 ### Dashboard
 
-Todas las queries siguen al mes visible (`?month=`) y usan `keepPreviousData` (ver "Keys con
-mes" arriba).
+Todas las queries siguen al mes visible (`?month=`); ver "Navegación de mes sin skeletons" arriba.
 
 - Resumen (incluye `monthly_flow_balance`, Fase 11 §11.3): `dashboardSummary` / `dashboardSummary, mes`
 - Progreso de presupuestos: `budgets-progress` / `budgets-progress, mes`

@@ -228,7 +228,7 @@ function EditForm({
           demás, deshaz la redención en{' '}
           <Link
             href="/cdts?redimidos=1"
-            onClick={onClose}
+            replace // ver `useDialogBack`
             className="text-primary font-medium underline underline-offset-2"
           >
             tus CDT

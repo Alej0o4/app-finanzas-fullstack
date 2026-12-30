@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo } from 'react';
-import { keepPreviousData } from '@tanstack/react-query';
 import { PieChart } from 'lucide-react';
 import Link from 'next/link';
 import { formatCurrency, formatDateLabel } from '@/lib/utils';
@@ -59,11 +58,7 @@ export default function RecentTransactionsSection({
     isLoading,
     isLoadingError: isError,
     refetch,
-  } = useTransactions(params, {
-    // Fase 29 §F5.1 (User Story 9): la lista no vuelve al skeleton al navegar de mes.
-    placeholderData: keepPreviousData,
-    enabled,
-  });
+  } = useTransactions(params, { enabled }); // sin los del mes anterior mientras carga (QA-058)
 
   const transactions = data?.items ?? [];
   const { data: categories } = useCategories();

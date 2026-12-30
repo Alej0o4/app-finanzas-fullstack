@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import { useId, useRef, type ReactNode } from 'react';
+import { useDialogBack } from '@/lib/hooks/useDialogBack';
 import { useDialogCounter } from '@/lib/hooks/useDialogCounter';
 import { useDialogFocus } from '@/lib/hooks/useDialogFocus';
 
@@ -21,6 +22,7 @@ export default function ModalShell({ isOpen, onClose, title, children }: ModalSh
 
   // QA-014: foco inicial, trampa de foco, restauración al cerrar y Escape.
   useDialogFocus({ isOpen, dialogRef, onClose });
+  useDialogBack(isOpen, onClose);
 
   if (!isOpen) return null;
 

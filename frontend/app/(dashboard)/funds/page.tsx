@@ -88,7 +88,7 @@ export default function FundsPage() {
         <FundFormModal
           accounts={accounts}
           onClose={() => setIsCreating(false)}
-          onCreated={(fund) => router.push(`/funds/${fund.id}`)}
+          onCreated={(fund) => router.replace(`/funds/${fund.id}`)}
         />
       )}
     </div>

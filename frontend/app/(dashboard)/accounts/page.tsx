@@ -10,6 +10,7 @@ import { validateAmountText } from '@/lib/validateAmount';
 import { useConfirmStore } from '@/store/useConfirmStore';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useAccounts } from '@/lib/hooks/useAccounts';
+import { invalidateAfterAccountChange } from '@/lib/invalidateAfterRename';
 import { queryKeys } from '@/lib/queryKeys';
 import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
@@ -110,7 +111,7 @@ export default function AccountsPage() {
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
+      void invalidateAfterAccountChange(queryClient);
       toast.success('Cuenta actualizada');
       setEditingAccount(null);
     },
@@ -302,13 +303,14 @@ export default function AccountsPage() {
               href={`/accounts/${account.id}`}
               className="block cursor-pointer transition-transform duration-200 active:scale-[0.99]"
             >
-              <div className="mb-4 flex items-start justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="bg-background text-primary rounded-lg p-2">
+              {/* `pr-24`: el hueco de los tres botones de la esquina. */}
+              <div className="mb-4 flex items-start justify-between pr-24">
+                <div className="flex min-w-0 items-center space-x-3">
+                  <div className="bg-background text-primary shrink-0 rounded-lg p-2">
                     <Wallet size={20} />
                   </div>
-                  <div>
-                    <h3 className="text-text font-medium">{account.name}</h3>
+                  <div className="min-w-0">
+                    <h3 className="text-text font-medium break-words">{account.name}</h3>
                     <p className="text-text-muted text-xs">
                       {accountTypeTranslations[account.type] || account.type}
                     </p>

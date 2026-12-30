@@ -10,7 +10,6 @@
 Los hallazgos de la [evaluación de QA del 2026-12-29](QA_2026-12-29.md), un ticket por PR. Orden, dependencias y cómo
 empezar cada uno: [plan](../.scratch/qa-2026-12-29/plan.md).
 
-- [ ] [07](../.scratch/qa-2026-12-29/issues/07-pantallas.md) Pantallas y caché: QA-058, QA-061, QA-062, QA-063, QA-064, QA-069, QA-070.
 - [ ] [08](../.scratch/qa-2026-12-29/issues/08-recurrentes.md) Recurrentes (Fase 59): QA-065 y decisiones 3 y 12.
 - [ ] [09](../.scratch/qa-2026-12-29/issues/09-ajustes.md) Ajustes menores: QA-057, QA-066, QA-067, QA-068.
 

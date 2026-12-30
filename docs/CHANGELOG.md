@@ -9,6 +9,19 @@
 
 ---
 
+## Fix: pantallas y caché (2026-12-30)
+
+Solo frontend. QA-058, QA-061, QA-062, QA-063, QA-064, QA-069 y QA-070 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Botón atrás:** con un formulario o una confirmación abiertos, los cierra en vez de cambiar la página de fondo.
+- **Cambiar de mes o de moneda** en el dashboard ya no muestra por un momento las cifras anteriores: se ve el hueco de carga.
+- **Detalle de cuenta:** la lista incluye las transferencias y "Ver todos los movimientos (N)" coincide con la página que abre.
+- **Transferencias de un CDT:** el extremo sin cuenta es el CDT, no "Cuenta eliminada".
+- **Renombrar** una cuenta o categoría, o **borrar un sobre**, se ve de inmediato en las demás pantallas.
+- **Nombres muy largos** ya no se salen de las tarjetas de cuentas y presupuestos, de los movimientos ni de los detalles.
+
+---
+
 ## Fase 58: reintentos y ediciones simultáneas (2026-12-30)
 
 Backend, con migración `a9c4e2f7b513` (**`pg_dump` previo**), y frontend. Spec `docs/specs/fase_58_spec.md`. QA-051, QA-052, QA-060 y decisiones 2, 9 y 10 de la [evaluación de QA](QA_2026-12-29.md).

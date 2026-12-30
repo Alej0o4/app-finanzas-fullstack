@@ -2,42 +2,38 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  Wallet,
-  ArrowDownRight,
-  ArrowUpRight,
-  Circle,
-  PieChart,
-  Tags,
-} from 'lucide-react';
+import { ArrowLeft, Wallet, PieChart, Tags } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { monthOfDay, monthRange } from '@/lib/dateRanges';
 import { todayInZone } from '@/lib/dates';
 import { useTimezone } from '@/lib/hooks/useTimezone';
-import { formatCurrency, formatDateLabel, getApiError } from '@/lib/utils';
-import { useAppConfig } from '@/providers/AppConfigProvider';
+import { formatCurrency, getApiError } from '@/lib/utils';
 import { queryKeys } from '@/lib/queryKeys';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useCategories } from '@/lib/hooks/useCategories';
-import { useDeleteTransaction, useUpdateTransaction } from '@/lib/hooks/useTransactions';
+import {
+  useDeleteTransaction,
+  useMovementPages,
+  useUpdateTransaction,
+} from '@/lib/hooks/useTransactions';
+import { useDeleteTransferWithToast } from '@/lib/hooks/useTransfers';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
 import Skeleton from '@/components/ui/Skeleton';
 import Button from '@/components/ui/Button';
-import TransactionActions from '@/components/transactions/TransactionActions';
+import TransferModal from '@/components/modals/TransferModal';
+import TransactionList from '@/components/transactions/TransactionList';
 import EmptyState from '@/components/ui/EmptyState';
-import CategoryIcon from '@/components/ui/CategoryIcon';
 import BudgetRing from '@/components/charts/BudgetRing';
 import CategoryBreakdownBars from '@/components/charts/CategoryBreakdownBars';
 import AccountMonthlyBalanceCard from '@/components/charts/AccountMonthlyBalanceCard';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type {
   Account,
   Transaction,
-  PaginatedResponse,
+  Transfer,
   BudgetProgress,
   CategoryDistributionItem,
   AccountMonthlySummary,
@@ -47,7 +43,6 @@ import type { components } from '@/types/generated/api';
 type AccountReconcileResponse = components['schemas']['AccountReconcileResponse'];
 
 export default function AccountDetailPage() {
-  const { config } = useAppConfig();
   const { id } = useParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -74,23 +69,17 @@ export default function AccountDetailPage() {
     queryFn: async () => (await api.get(`accounts/${id}`)).data,
   });
 
-  // Fase 31 F10 (Q11, QA-011): últimos 20 movimientos, no todo el histórico sin límite — el
-  // endpoint ya ordena por fecha descendente. `transactionsData.total` (sin el `limit`
-  // aplicado por el backend) alimenta el link "Ver todos los movimientos (N)" de abajo.
+  // Los últimos 20 (Fase 31 F10), con las transferencias: también cambian el saldo (QA-062). Mismo feed que
+  // `/transactions?account=`, así que el total del enlace de abajo coincide con esa lista.
+  const movementsParams = useMemo(() => ({ account_id: Number(id) }), [id]);
   const {
-    data: transactionsData,
-    isLoading: loadingTx,
-    isLoadingError: isTransactionsError,
-    refetch: refetchTransactionsData,
-  } = useQuery<PaginatedResponse<Transaction>>({
-    queryKey: queryKeys.transactions.byAccount(id as string),
-    queryFn: async () =>
-      (await api.get(`transactions/`, { params: { account_id: Number(id), limit: 20 } })).data,
-  });
-
-  const transactions = transactionsData?.items;
-  const transactionsError = isTransactionsError;
-  const refetchTransactions = refetchTransactionsData;
+    items: movements,
+    total: movementsTotal,
+    isLoading: loadingMovements,
+    error: movementsError,
+    retry: retryMovements,
+  } = useMovementPages(movementsParams, { pageCount: 1, pageSize: 20, enabled: true });
+  const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null);
 
   const { data: categories } = useCategories();
   const { data: allAccounts } = useAccounts();
@@ -147,6 +136,7 @@ export default function AccountDetailPage() {
 
   const updateMutation = useUpdateTransaction();
   const deleteMutation = useDeleteTransaction();
+  const deleteTransfer = useDeleteTransferWithToast();
 
   // Fase 16 §16.4: recalcula `balance` desde opening_balance + historial de transacciones
   // (POST accounts/{id}/reconcile). El backend aplica la corrección de inmediato y devuelve
@@ -188,9 +178,7 @@ export default function AccountDetailPage() {
     setEditSessionKey((prev) => prev + 1);
   };
 
-  const isLoading = loadingAccount || loadingTx;
-
-  if (isLoading)
+  if (loadingAccount || loadingMovements)
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-64 rounded-xl" />
@@ -220,12 +208,14 @@ export default function AccountDetailPage() {
         >
           <ArrowLeft size={18} />
         </button>
-        <div>
+        <div className="min-w-0">
           <div className="text-text-muted flex items-center space-x-2 text-xs tracking-wider uppercase">
             <Wallet size={12} />
             <span>Detalle de cuenta</span>
           </div>
-          <h1 className="text-text mt-0.5 font-sans text-2xl font-bold">{account.name}</h1>
+          <h1 className="text-text mt-0.5 font-sans text-2xl font-bold break-words">
+            {account.name}
+          </h1>
         </div>
       </div>
 
@@ -339,82 +329,39 @@ export default function AccountDetailPage() {
       <div className="space-y-4">
         <h2 className="text-text font-sans text-lg font-bold">Historial de movimientos</h2>
 
-        <div className="bg-surface border-border/70 shadow-background/20 overflow-hidden rounded-3xl border shadow-sm">
-          {transactionsError ? (
-            <QueryErrorState
-              message="No se pudieron cargar los movimientos."
-              onRetry={() => refetchTransactions()}
-            />
-          ) : !transactions || transactions.length === 0 ? (
-            <div className="text-text-muted p-12 text-center text-sm">
-              No hay transacciones registradas con esta cuenta.
-            </div>
-          ) : (
-            <div className="divide-border/40 divide-y">
-              {transactions.map((tx) => {
-                const isExpense = tx.type === 'expense';
-                const category = categories?.find((c) => c.id === tx.category_id);
-
-                return (
-                  <div
-                    key={tx.id}
-                    className="group hover:bg-surface-elevated flex items-center justify-between gap-4 p-4 transition-colors sm:px-6"
-                  >
-                    <div className="flex items-center space-x-4">
-                      <div
-                        className={`bg-background border-border/60 rounded-full border p-2.5 ${isExpense ? 'text-text-muted' : 'text-primary'}`}
-                      >
-                        {isExpense ? <ArrowDownRight size={18} /> : <ArrowUpRight size={18} />}
-                      </div>
-                      <div>
-                        <p className="text-text text-sm font-medium">
-                          {tx.description || category?.name || 'Sin categoría'}
-                        </p>
-                        <p className="text-text-muted mt-0.5 inline-flex items-center gap-1 text-xs">
-                          <CategoryIcon
-                            icon={category?.icon}
-                            size={12}
-                            fallback={<Circle size={12} className="opacity-30" />}
-                          />
-                          {category?.name || 'Sin categoría'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p
-                          className={`font-sans font-semibold tabular-nums ${isExpense ? 'text-text' : 'text-primary'}`}
-                        >
-                          {isExpense ? '-' : '+'}
-                          {formatCurrency(tx.amount, tx.currency)}
-                        </p>
-                        <p className="text-text-muted text-[11px]">
-                          {formatDateLabel(tx.date, config.locale, displayTimezone)}
-                        </p>
-                      </div>
-                      <TransactionActions
-                        tx={tx}
-                        onEdit={openEditModal}
-                        onDelete={deleteMutation.mutate}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-        {/* Fase 31 F10 (Q11, QA-011): la lista de arriba corta en 20 — este link lleva a
-            /transactions ya filtrado y paginado, sin nada cortado en silencio. */}
-        {transactions && transactions.length > 0 && (
-          <Link
-            href={`/transactions?account=${id}`}
-            className="text-primary hover:text-primary-dark block text-center text-sm font-medium transition-colors"
-          >
-            Ver todos los movimientos ({transactionsData?.total ?? transactions.length})
-          </Link>
-        )}
+        <TransactionList
+          items={movements}
+          accounts={accountOptions}
+          categories={categories}
+          total={movementsTotal}
+          hasMore={false}
+          loadingMore={false}
+          onEdit={openEditModal}
+          onDelete={deleteMutation.mutate}
+          onEditTransfer={setEditingTransfer}
+          onDeleteTransfer={deleteTransfer}
+          onLoadMore={() => {}}
+          isError={!!movementsError && movements.length === 0}
+          onRetry={retryMovements}
+          footer={
+            <Link
+              href={`/transactions?account=${id}`}
+              className="text-primary hover:text-primary-dark border-border/40 block border-t py-4 text-center text-sm font-medium transition-colors"
+            >
+              Ver todos los movimientos ({movementsTotal})
+            </Link>
+          }
+        />
       </div>
+
+      {editingTransfer && (
+        <TransferModal
+          key={editingTransfer.id}
+          isOpen
+          transfer={editingTransfer}
+          onClose={() => setEditingTransfer(null)}
+        />
+      )}
 
       {selectedTransaction && (
         <EditTransactionModal

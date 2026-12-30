@@ -116,6 +116,7 @@ function DashboardScreen() {
   const {
     data: budgetsProgress,
     isLoading: loadingBudgets,
+    isPlaceholderData: budgetsAreStale,
     isLoadingError: budgetsError,
     refetch: refetchBudgets,
   } = useQuery<BudgetProgress[]>({
@@ -454,7 +455,7 @@ function DashboardScreen() {
             )
           }
         >
-          {isLoading ? (
+          {isLoading || budgetsAreStale ? ( // QA-058: los del mes anterior no se muestran
             // Mismas medidas que las filas de `BudgetProgressBars`.
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (

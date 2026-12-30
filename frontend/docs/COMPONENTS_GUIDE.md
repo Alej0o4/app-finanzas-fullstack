@@ -308,6 +308,9 @@ Analítica depende de las cuentas) tiene que mostrar el error de la que falla.
   (`role="alertdialog"`, foco inicial en "Cancelar").
 - `useDialogCounter` suma/resta un diálogo abierto en `useUiStore`; `InstallPrompt` no se renderiza
   mientras el contador sea mayor que cero. Todo diálogo nuevo debe usarlo.
+- `useDialogBack` (QA-069) hace que el botón atrás cierre el diálogo de arriba. Lo usan `ModalShell` y
+  `ConfirmDialog`. Mientras haya un diálogo abierto hay una entrada extra en el historial: si el diálogo lleva a otra
+  página, navega con `replace` y **sin cerrarlo antes**.
 
 ## Componentes por dominio
 
