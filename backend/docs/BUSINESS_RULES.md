@@ -306,7 +306,7 @@ Spec: `docs/specs/fase_34_spec.md`. Contratos de API en `API_REFERENCE.md`.
   con `ahora` inyectado que devuelven datetimes **aware en UTC**. Prohibido construir `datetime(...)`
   naive o resolver "mes/semana actual" desde UTC fuera de ese módulo (verificado con `grep`).
 - **El límite superior es siempre exclusivo** (`< fin`, nunca `<=`; Fase 31 B6). Un `end_date`
-  solo-día cubre todo ese día hasta las 00:00 local del día siguiente.
+  solo-día cubre todo ese día hasta las 00:00 local del día siguiente. El mes en curso termina igual, al final de hoy.
 - **Dashboard, `monthly-summary` de cuenta, presupuestos, alertas y presupuestos recurrentes** usan el
   mes de la zona del usuario: el "mes actual", el "mes futuro" rechazado y el guard de generación
   recurrente se evalúan en esa zona. Los presupuestos anticipados (mes futuro) se siguen evaluando
@@ -548,8 +548,7 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - El dashboard expone además serie temporal de flujo de caja y distribución por categoría.
 - El período consultado (`?year=&month=`, ambos o ninguno) es un mes calendario **en la zona del
   usuario** (`User.timezone`, Fase 34; antes UTC): sin parámetros es el mes actual de su zona. El rango es semiabierto `[día 1 00:00, fin)` — el mes en curso
-  tiene techo "ahora" (una transacción con fecha futura del mismo mes no cuenta como gasto del
-  mes) y un mes ya cerrado tiene como techo el primer instante del mes siguiente, **exclusivo**
+  termina al final de **hoy** (QA-057: un gasto de hoy anotado ayer cuenta desde las 00:00; uno de mañana todavía no) y un mes ya cerrado tiene como techo el primer instante del mes siguiente, **exclusivo**
   (Fase 31, Decisión B6 — antes era "hasta el último día a las 23:59:59", y un `<=` contra ese
   valor perdía cualquier instante con fracción de segundo después de esa marca, QA-019).
 - `balances` es siempre el saldo **actual** (stock) de las cuentas, con independencia del mes

@@ -121,10 +121,10 @@ class TestRangoMes:
     """Fase 31 (B6, QA-019): límite superior EXCLUSIVO; Fase 34 (B6): en la zona del usuario,
     límites aware UTC."""
 
-    def test_mes_actual_se_acota_a_ahora(self):
+    def test_mes_actual_termina_al_final_de_hoy(self):
         inicio, limite = rango_mes(2026, 3, AHORA, UTC_TZ)
         assert inicio == datetime(2026, 3, 1, tzinfo=UTC)
-        assert limite == AHORA
+        assert limite == datetime(2026, 3, 16, tzinfo=UTC)
 
     def test_limites_son_aware_utc(self):
         inicio, limite = rango_mes(2026, 3, AHORA, BOGOTA)
@@ -133,7 +133,7 @@ class TestRangoMes:
 
     def test_mes_actual_con_ahora_naive_se_lee_como_utc(self):
         inicio, limite = rango_mes(2026, 3, datetime(2026, 3, 15, 10, 30), UTC_TZ)
-        assert limite == AHORA
+        assert limite == datetime(2026, 3, 16, tzinfo=UTC)
 
     def test_mes_pasado_no_se_acota_a_ahora(self):
         inicio, limite = rango_mes(2026, 2, AHORA, UTC_TZ)
@@ -194,11 +194,11 @@ class TestMesActualSegunZona:
         with pytest.raises(DomainValidationError):
             resolver_mes(2026, 4, ahora, BOGOTA)
 
-    def test_techo_del_mes_en_curso_es_ahora(self):
+    def test_techo_del_mes_en_curso_es_el_final_de_hoy(self):
         ahora = datetime(2026, 4, 1, 3, 0, tzinfo=UTC)
         inicio, limite = rango_mes(2026, 3, ahora, BOGOTA)
         assert inicio == datetime(2026, 3, 1, 5, tzinfo=UTC)
-        assert limite == ahora
+        assert limite == datetime(2026, 4, 1, 5, tzinfo=UTC)
 
 
 class TestLimitesSemana:

@@ -134,9 +134,11 @@ def rango_mes(year: int, month: int, ahora: datetime, tz: ZoneInfo) -> tuple[dat
     """Acota un mes calendario de la zona `tz` a `[inicio, fin)` **semiabierto**, en
     datetimes aware UTC — `fin` es EXCLUSIVO (Fase 31 B6, QA-019; Fase 34 B6).
 
-    El techo es `ahora` cuando el período es el mes en curso de la zona (igual que siempre) y
-    las 00:00 locales del primer día del mes siguiente cuando no lo es (diciembre → 1 de
-    enero del año siguiente). Una comparación `<=` contra ese valor perdería instantes con
+    El techo son las 00:00 locales de **mañana** cuando el período es el mes en curso de la zona, así
+    coincide con un rango que termina hoy (`rango_dias`, `resolver_rango`): un gasto de hoy anotado
+    ayer se guarda a las 12:00 y con techo "ahora" no contaba hasta el mediodía (QA-057). Un gasto de
+    mañana sigue sin contar. En los demás meses, son las 00:00 locales del primer día del mes siguiente
+    (diciembre → 1 de enero del año siguiente). Una comparación `<=` contra ese valor perdería instantes con
     fracción de segundo y, peor, contaría la medianoche del mes siguiente.
 
     Todos los consumidores deben comparar con `< fin`, NUNCA `<= fin`. Por eso esta función
@@ -161,7 +163,7 @@ def rango_mes(year: int, month: int, ahora: datetime, tz: ZoneInfo) -> tuple[dat
     siguiente = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     hoy = dia_local(ahora, tz)
     if (year, month) == (hoy.year, hoy.month):
-        return inicio, _a_utc(ahora)
+        return inicio, _medianoche_local(hoy + timedelta(days=1), tz)
     return inicio, _medianoche_local(siguiente, tz)
 
 

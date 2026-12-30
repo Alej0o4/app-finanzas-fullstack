@@ -70,7 +70,7 @@ def spent_por_categoria_y_moneda(
     `evaluate_budget_thresholds_for_category` (escritura de avisos). El motor de
     alertas NO recalcula el gasto de otra forma para no divergir del dashboard.
     """
-    # El rango lo acota `core/periods.rango_mes` (Fase 31, B6): techo "ahora" en el
+    # El rango lo acota `core/periods.rango_mes` (Fase 31, B6): techo al final de hoy en el
     # mes en curso (para que una transacción con fecha futura del mismo mes no cuente
     # como "ya gastado" acá, mientras category-distribution/cashflow-series sí la
     # acotan a `hoy` — Fase 11 §11.4/Fase 17 §17.1.3) y mes completo (límite superior

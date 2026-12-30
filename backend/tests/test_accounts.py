@@ -5,9 +5,9 @@ creación y el endpoint POST /api/v1/accounts/{id}/reconcile (Decisión 16.4.2).
 validación de la moneda y de la paginación del listado; QA-028: nombre en blanco.
 """
 
-from calendar import monthrange
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
@@ -266,7 +266,7 @@ class TestMonthlySummary:
 
 
 class TestMonthlySummaryCurrentMonthCeiling:
-    """T2 — Fase 30 B2: `monthly-summary` usa `limites_mes_utc` (techo = "ahora" en mes en curso).
+    """T2 — Fase 30 B2: `monthly-summary` usa `limites_mes_utc` (techo = final de hoy en mes en curso).
 
     Mismo helper y mismo `skip` que `TestFutureDatedTransactionExcludedFromCurrentMonth
     ._fecha_futura_mismo_mes`: el último día del mes no hay "futuro dentro del mes".
@@ -281,18 +281,15 @@ class TestMonthlySummaryCurrentMonthCeiling:
 
     @staticmethod
     def _fecha_futura_mismo_mes() -> str | None:
-        hoy = datetime.now(UTC)
-        ultimo_dia_mes = monthrange(hoy.year, hoy.month)[1]
-        if hoy.day >= ultimo_dia_mes:
-            return None  # hoy es el último día del mes: no hay "futuro" dentro del mismo mes
-        manana = hoy + timedelta(days=1)
-        return datetime(manana.year, manana.month, manana.day, tzinfo=UTC).isoformat()
+        """Mañana en la zona del usuario (Bogotá): las 00:00 UTC de mañana todavía son su hoy (QA-057)."""
+        manana = datetime.now(ZoneInfo("America/Bogota")).date() + timedelta(days=1)
+        return None if manana.day == 1 else manana.isoformat()  # el último día no hay "futuro" en el mes
 
     def test_excludes_future_dated_transaction_in_current_month(
         self, client, auth_headers, make_account, make_category
     ):
         """Una transacción con fecha futura DENTRO del mes en curso NO cuenta en
-        monthly_income ni monthly_expense (techo = ahora)."""
+        monthly_income ni monthly_expense (techo = final de hoy)."""
         fecha_futura = self._fecha_futura_mismo_mes()
         if fecha_futura is None:
             pytest.skip("hoy es el último día del mes")
