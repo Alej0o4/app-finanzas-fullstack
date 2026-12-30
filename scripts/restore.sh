@@ -64,17 +64,40 @@ echo "  Archivo: ${BACKUP_FILE} ($(du -h "$BACKUP_FILE" | cut -f1))"
 read -r -p "Escribe \"restaurar\" para continuar: " respuesta || true
 [ "${respuesta:-}" = "restaurar" ] || fallar "Cancelado. No se tocó la base."
 
+# Cambia solo si la restauración se confirmó, porque recrea el esquema. Contar antes los movimientos hace
+# esperar a que Postgres termine de cerrar la sesión de psql.
+id_del_esquema() {
+    resumen >/dev/null
+    consultar "SELECT oid FROM pg_namespace WHERE nspname = 'public'"
+}
+
 backend_detenido=0
+en_curso=""
+esquema_previo=""
 al_salir() {
     # Quitar el contenedor corta la conexión de psql, y Postgres deshace lo que no se confirmó.
     docker rm -f "$CONTENEDOR" >/dev/null 2>&1 || true
+    if [ -n "$en_curso" ]; then
+        # Si se canceló antes de que Docker lo creara, hay que parar también a quien lo está creando.
+        kill -TERM -- "-$en_curso" 2>/dev/null || true
+        wait "$en_curso" 2>/dev/null || true
+        docker rm -f "$CONTENEDOR" >/dev/null 2>&1 || true
+    fi
+    if [ -n "$esquema_previo" ]; then
+        if [ "$(id_del_esquema)" = "$esquema_previo" ]; then
+            echo "La restauración se deshizo entera: la base sigue como estaba." >&2
+        else
+            echo "La restauración alcanzó a terminar: la base YA es la del backup." >&2
+            [ -z "$previo" ] || echo "Para volver atrás, restaura ${BACKUP_DIR}/${previo}" >&2
+        fi
+    fi
     if [ "$backend_detenido" = 1 ]; then
         echo "Arrancando el backend otra vez..."
         docker compose start backend </dev/null || echo "No arrancó. Hazlo a mano: docker compose up -d" >&2
     fi
 }
 trap al_salir EXIT
-trap 'echo "Cancelado." >&2; exit 130' INT TERM
+trap 'echo "Cancelando..." >&2; exit 130' INT TERM
 
 # `restarting`: un backend que no arranca (una migración rota) sigue reintentando cada pocos segundos.
 if [ -n "$(docker compose ps --status running --status restarting -q backend)" ]; then
@@ -83,10 +106,17 @@ if [ -n "$(docker compose ps --status running --status restarting -q backend)" ]
     docker compose stop backend </dev/null
 fi
 
-# En segundo plano y con `wait`, para que Ctrl-C se atienda en el momento y no al terminar.
+# En segundo plano y con `wait`, para que Ctrl-C se atienda en el momento y no al terminar. `set -m` le da
+# su propio grupo de procesos, que `al_salir` puede parar entero.
 esperar() {
+    local estado=0
+    set -m
     "$@" &
-    wait $!
+    en_curso=$!
+    set +m
+    wait "$en_curso" || estado=$?
+    en_curso=""
+    return "$estado"
 }
 
 # Fuera del patrón `oikos_*`: ni se rota, ni se sube, ni cuenta como backup reciente.
@@ -104,6 +134,7 @@ if ! esperar en_backup '
     [ "${respuesta:-}" = "sin copia" ] || fallar "Cancelado. No se tocó la base."
 fi
 
+esquema_previo="$(id_del_esquema)"
 echo "Restaurando ${BACKUP_FILE}..."
 # Se descomprime entero antes de abrir la transacción: leyéndolo por una tubería, un corte a mitad le
 # parecería a psql el final del archivo y confirmaría media restauración. El esquema se recrea con el
@@ -117,7 +148,8 @@ esperar en_backup '
         -c "CREATE SCHEMA public AUTHORIZATION pg_database_owner" \
         -c "GRANT USAGE ON SCHEMA public TO PUBLIC" \
         -f /tmp/restaurar.sql' -v "$(realpath "$BACKUP_FILE"):/restaurar.sql.gz:ro" ||
-    fallar "La restauración falló y se deshizo entera: la base sigue como estaba."
+    fallar "La restauración falló."
+esquema_previo=""
 
 echo "Datos restaurados: $(resumen)"
 
