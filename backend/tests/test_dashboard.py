@@ -10,9 +10,9 @@ nuevos viven al final del archivo y las clases de Fase 11 quedan intactas como
 regresión de "sin parámetros se comporta igual que hoy" (User Story 47).
 """
 
-from calendar import monthrange
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
@@ -1138,12 +1138,9 @@ class TestFutureDatedTransactionExcludedFromCurrentMonth:
 
     @staticmethod
     def _fecha_futura_mismo_mes() -> str | None:
-        hoy = datetime.now(UTC)
-        ultimo_dia_mes = monthrange(hoy.year, hoy.month)[1]
-        if hoy.day >= ultimo_dia_mes:
-            return None  # hoy es el último día del mes: no hay "futuro" dentro del mismo mes
-        manana = hoy + timedelta(days=1)
-        return datetime(manana.year, manana.month, manana.day, tzinfo=UTC).isoformat()
+        """Mañana en la zona del usuario (Bogotá): las 00:00 UTC de mañana todavía son su hoy (QA-057)."""
+        manana = datetime.now(ZoneInfo("America/Bogota")).date() + timedelta(days=1)
+        return None if manana.day == 1 else manana.isoformat()  # el último día no hay "futuro" en el mes
 
     def test_summary_excludes_future_dated_expense_in_current_month(
         self, client, auth_headers, make_account, make_category

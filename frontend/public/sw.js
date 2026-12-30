@@ -65,11 +65,13 @@ self.addEventListener('push', (event) => {
 
   let title = 'Oikos';
   let body = '';
+  let url = '/';
 
   try {
     const data = event.data.json();
     title = data.title || title;
     body = data.body || '';
+    url = data.url || url;
   } catch {
     body = event.data.text() || '';
   }
@@ -78,19 +80,21 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body,
       icon: '/icons/icon-512.png',
+      data: { url },
     })
   );
 });
 
+/** Abre el destino del aviso (QA-067). Con la app ya abierta, le pasa el destino y ella navega
+ *  (`ServiceWorkerRegistration.tsx`): recargarla desde aquí borraría un formulario a medio llenar. */
+async function openTarget(path) {
+  const [current] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (!current) return self.clients.openWindow(path);
+  current.postMessage({ type: 'open-notification', path });
+  return current.focus();
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if ('focus' in client) return client.focus();
-      }
-      return self.clients.openWindow('/budgets');
-    })
-  );
+  event.waitUntil(openTarget(event.notification.data?.url || '/'));
 });

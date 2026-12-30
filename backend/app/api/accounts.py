@@ -12,6 +12,7 @@ from app.core.security import get_current_user
 from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.schemas import schemas
+from app.services import funds as funds_service
 
 router = APIRouter()
 
@@ -230,6 +231,9 @@ def actualizar_cuenta(
     # campos presentes en el body, no los defaults del schema (antes, un PUT que
     # omitía `highlighted` lo reseteaba a False en cada edición, Hallazgo 4).
     campos_enviados = cuenta_actualizada.model_fields_set
+
+    if "type" in campos_enviados and cuenta_actualizada.type == "credit" and cuenta.type != "credit":
+        funds_service.validar_paso_a_credito(db, cuenta.id)
 
     if "name" in campos_enviados:
         cuenta.name = cuenta_actualizada.name

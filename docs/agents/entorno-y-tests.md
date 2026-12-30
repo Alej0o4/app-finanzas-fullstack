@@ -81,7 +81,7 @@ cd backend && pytest --cov    # con cobertura (pytest-cov)
 ```
 
 Motor de la suite (Fase 32, I1): **Postgres 16 es el default** — `pytest` levanta y destruye un
-`postgres:16-alpine` desechable por sesión con `testcontainers` (la misma imagen que
+`postgres:16.16-alpine` desechable por sesión con `testcontainers` (la misma imagen que
 `docker-compose.yml`), y el header de la corrida dice con qué motor se corrió. Arranca con
 `fsync=off` y la suite usa bcrypt de 4 rondas (Fase 50): tarda unos 2 min. Sin Docker la
 suite **aborta con exit code 2** y un mensaje con las tres salidas: nunca cae a SQLite en

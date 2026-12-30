@@ -306,7 +306,7 @@ Spec: `docs/specs/fase_34_spec.md`. Contratos de API en `API_REFERENCE.md`.
   con `ahora` inyectado que devuelven datetimes **aware en UTC**. Prohibido construir `datetime(...)`
   naive o resolver "mes/semana actual" desde UTC fuera de ese módulo (verificado con `grep`).
 - **El límite superior es siempre exclusivo** (`< fin`, nunca `<=`; Fase 31 B6). Un `end_date`
-  solo-día cubre todo ese día hasta las 00:00 local del día siguiente.
+  solo-día cubre todo ese día hasta las 00:00 local del día siguiente. El mes en curso termina igual, al final de hoy.
 - **Dashboard, `monthly-summary` de cuenta, presupuestos, alertas y presupuestos recurrentes** usan el
   mes de la zona del usuario: el "mes actual", el "mes futuro" rechazado y el guard de generación
   recurrente se evalúan en esa zona. Los presupuestos anticipados (mes futuro) se siguen evaluando
@@ -316,6 +316,8 @@ Spec: `docs/specs/fase_34_spec.md`. Contratos de API en `API_REFERENCE.md`.
   la zona del usuario** se guarda con la hora real (`now()`); de **otro día**, a las **12:00 locales**
   de ese día (robusto a un cambio de zona de ±12 h). Un datetime con zona se guarda tal cual y uno
   naive se lee como UTC. Sin `date` se usa `now()`.
+- **La serie de flujo agrupa con las zonas de Postgres**, y el resto con las de Python. Si sus datos horarios difieren, un gasto
+  cerca de medianoche cae en otro día (QA-068, La Habana). Por eso `docker-compose.yml` y la suite fijan la versión de la imagen.
 - **Rangos `start_date`/`end_date`** de `/transactions`, `cashflow-series` y `category-distribution`
   aceptan solo-día (en la zona del usuario) o datetime completo (instante tal cual; un `end_date`
   datetime es inclusivo, para no romper clientes curl/API key). El `400` de "inicio mayor que fin"
@@ -347,7 +349,7 @@ Spec: `docs/specs/fase_35_spec.md`; dirección en `docs/VISION_FINANZAS_RESPONSA
   fondo de emergencia: meta = N × **gasto promedio mensual** de los hasta 3 meses completos anteriores
   (todas las cuentas, moneda del sobre, desde el mes de la primera transacción); sin historial no hay
   meta efectiva. "Gasto esencial" no existe todavía (backlog de `docs/ROADMAP.md`).
-- El **fondo de emergencia solo cuenta dinero líquido**: se respalda con una cuenta normal: crear o mover un `emergency` a una cuenta `credit` es `422` (QA 2026-10-18). Mover un sobre a otra cuenta con gastos pagados con él vivos es `409`: el gasto debe salir de la cuenta que respalda el sobre. El CDT, cuando
+- El **fondo de emergencia solo cuenta dinero líquido**: se respalda con una cuenta normal: crear, mover o desarchivar un `emergency` sobre una cuenta `credit` es `422`, igual que pasar a `credit` una cuenta con uno activo (QA-066). Mover un sobre a otra cuenta con gastos pagados con él vivos es `409`: el gasto debe salir de la cuenta que respalda el sobre. El CDT, cuando
   llegue, será un módulo aparte.
 - **Gasto anual con fecha** (Ajuste A4): `annual_expense` exige `target_date` al crear y no admite
   `target_date: null` en `PUT` (`422`); `goal` y `emergency` la dejan opcional. Sin CHECK ni migración: los
@@ -548,8 +550,7 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - El dashboard expone además serie temporal de flujo de caja y distribución por categoría.
 - El período consultado (`?year=&month=`, ambos o ninguno) es un mes calendario **en la zona del
   usuario** (`User.timezone`, Fase 34; antes UTC): sin parámetros es el mes actual de su zona. El rango es semiabierto `[día 1 00:00, fin)` — el mes en curso
-  tiene techo "ahora" (una transacción con fecha futura del mismo mes no cuenta como gasto del
-  mes) y un mes ya cerrado tiene como techo el primer instante del mes siguiente, **exclusivo**
+  termina al final de **hoy** (QA-057: un gasto de hoy anotado ayer cuenta desde las 00:00; uno de mañana todavía no) y un mes ya cerrado tiene como techo el primer instante del mes siguiente, **exclusivo**
   (Fase 31, Decisión B6 — antes era "hasta el último día a las 23:59:59", y un `<=` contra ese
   valor perdía cualquier instante con fracción de segundo después de esa marca, QA-019).
 - `balances` es siempre el saldo **actual** (stock) de las cuentas, con independencia del mes
@@ -588,7 +589,8 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   `budget_threshold_100`) y **resumen semanal** (`weekly_summary`).
 - Un aviso se persiste primero en la bandeja in-app (`notifications`); el push es
   best-effort sobre la misma fila (el aviso nunca "existe" en push sin existir en la
-  bandeja, ni al revés).
+  bandeja, ni al revés). Tocarla abre su destino (`url` del payload: `/budgets` o `/`), también con la app ya abierta (QA-067), salvo con un diálogo abierto o
+  un campo enfocado: ahí no navega, para no perder lo escrito.
 - Idempotencia — "un aviso por evento/periodo" — es una garantía de base de datos, no
   solo de aplicación:
   - alertas de presupuesto: `budgets.alerted_threshold` guarda el mayor umbral avisado (0, 80 o 100) y se marca con

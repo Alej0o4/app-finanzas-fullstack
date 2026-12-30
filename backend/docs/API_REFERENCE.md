@@ -522,6 +522,7 @@ lo mueven las transacciones).
 - `name`: obligatorio, 1–100 caracteres. `strip` + no vacío — `"   "` → `422`.
 - `currency`: código de moneda ISO 4217 de 3 letras mayúsculas (`^[A-Z]{3}$`) —
   `"zzzzzz"`, `""`, `"cop"`, `"XX"` → `422`.
+- `type`: pasar a `credit` una cuenta con un fondo de emergencia activo → `422` (QA-066).
 
 `currency` solo se aplica si además el valor enviado es distinto del actual. Si la cuenta
 tiene al menos una transacción activa, el cambio se bloquea con `400` y detail plano
@@ -575,7 +576,7 @@ Balance del mes en curso de una sola cuenta (Decisión 17.1.4): `ingreso_del_mes
 gasto_del_mes` calculado con las transacciones reales de **esa cuenta** en el mes actual
 (no eliminadas). **Actualizado Fase 30 B2**: usa `core.periods.rango_mes` (zona del usuario desde la Fase 34; Fase 31: el
 límite superior de un mes cerrado es exclusivo, aunque este endpoint solo consulta el mes en
-curso y no le afecta) para que el techo del mes en curso sea "ahora" (igual que
+curso y no le afecta) para que el techo del mes en curso sea el final de hoy (igual que
 `dashboard/summary`), en vez del fin de mes calendario. Vive en `accounts.py` porque usa la
 misma verificación de pertenencia que `reconciliar_cuenta`. Igual que `GET
 /api/v1/dashboard/summary` desde Fase 31 (Decisión B9): NO usa `User.monthly_income` (un
@@ -1023,7 +1024,8 @@ mismos datos devuelve el movimiento original sin crear otro; con otro sobre, tip
 
 ### `POST /api/v1/funds/{fund_id}/archive` y `/unarchive`
 
-Archivar exige saldo `0` (`409` "Retira el saldo del sobre antes de archivarlo."). Idempotente. Se
+Archivar exige saldo `0` (`409` "Retira el saldo del sobre antes de archivarlo."). Desarchivar un `emergency` cuya
+cuenta ya es `credit` da `422` (QA-066). Idempotente. Se
 conserva para guardar el historial de sobres cumplidos.
 
 ### `DELETE /api/v1/funds/{fund_id}` → `204` (Ajuste A1)
@@ -1297,10 +1299,10 @@ abajo). La resolución del período y el acotado del rango viven en `app/core/pe
 (`resolver_mes` y `rango_mes`) y desde la Fase 34 son en la **zona horaria del usuario**
 (`User.timezone`), no UTC: el "mes actual", el "mes futuro" que se rechaza y los límites del mes
 son los de esa zona. El rango es
-semiabierto `[inicio, fin)` — el límite superior es "ahora" en el mes en curso y el primer
+semiabierto `[inicio, fin)` — el límite superior es el final de hoy en el mes en curso (QA-057) y el primer
 instante del mes siguiente, **exclusivo**, en uno ya cerrado (Fase 31, Decisión B6 — antes era
 "hasta el último día a las 23:59:59", y un movimiento del último segundo del mes, con fracción,
-quedaba afuera). El techo en "ahora" evita que una transacción con fecha futura del mismo mes
+quedaba afuera). Ese techo evita que una transacción con fecha de mañana o posterior
 cuente como gasto del mes en este endpoint pero no en `category-distribution` /
 `cashflow-series`, que sí acotan a `hoy` (Fase 11 §11.4, Fase 17 §17.1.3).
 

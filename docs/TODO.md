@@ -7,10 +7,8 @@
 
 ## Problemas reales
 
-Los hallazgos de la [evaluación de QA del 2026-12-29](QA_2026-12-29.md), un ticket por PR. Orden, dependencias y cómo
-empezar cada uno: [plan](../.scratch/qa-2026-12-29/plan.md).
-
-- [ ] [09](../.scratch/qa-2026-12-29/issues/09-ajustes.md) Ajustes menores: QA-057, QA-066, QA-067, QA-068.
+Nada pendiente. Los hallazgos de la [evaluación de QA del 2026-12-29](QA_2026-12-29.md) están corregidos
+([plan](../.scratch/qa-2026-12-29/plan.md)).
 
 ## Limpieza de código y detalles menores
 

@@ -13,7 +13,7 @@ Dos modos, una sola variable —`TEST_DATABASE_URL`, que la Fase 31 ya había ab
 
     TEST_DATABASE_URL definida → se usa tal cual (Postgres del operador para depurar, o el
                                  `sqlite://` del opt-in offline)
-    sin la variable            → `testcontainers` levanta un `postgres:16-alpine`
+    sin la variable            → `testcontainers` levanta un `postgres:16.16-alpine`
                                  desechable por sesión (I1)
 
 Sin Docker no hay tercera opción: la suite **aborta** con código 2 y un mensaje con las tres
@@ -72,7 +72,7 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 
 # La misma imagen que `docker-compose.yml` (Q1): que el suite mida el motor que corre
 # producción, no una variante.
-IMAGEN_TEST = "postgres:16-alpine"
+IMAGEN_TEST = "postgres:16.16-alpine"
 
 # B1 (Q1 + Q2): sin contenedor no hay suite. El mensaje dice las TRES salidas porque "no levanté
 # la DB" es un paso extra que hace que el gate se deje de correr, y la respuesta fácil a eso es
