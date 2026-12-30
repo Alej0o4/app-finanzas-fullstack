@@ -96,7 +96,7 @@ categoría ni presupuestos. **Sin columna nueva** en `Transaction`.
 **D10 (Q10) — Sobre gastado.** Tras gastarse, el sobre no cambia de fecha solo: queda `active` con
 saldo 0 y la UI muestra "pagado" (no "atrasado"); la renovación anual automática es de la Fase 37.
 
-**D11 (Q11) — Fondo de emergencia.** Lo pagado con sobre se **excluye** del `promedio_gasto_mensual`
+**D11 (Q11) — Fondo de emergencia.** *(Reemplazada por D56-3: se excluye solo la parte cubierta.)* Lo pagado con sobre se **excluye** del `promedio_gasto_mensual`
 (meta y runway): se excluye la transacción completa, consistente con D9.
 
 **D12 (Q12) — Borrar un sobre con gastos enlazados: se PERMITE.** Se borran sus entradas; las
@@ -128,7 +128,7 @@ y listar; el listado los calcula en **una sola consulta**. Las API keys `oikos_p
 ingreso `422`. Se actualizan `backend/docs/API_REFERENCE.md` y `frontend/docs/API_CONTRACT.md` en el
 mismo cambio.
 
-**D16 (Q16) — Sobre archivado.** Un sobre archivado **no** recibe devoluciones ni ajustes. Borrar o
+**D16 (Q16) — Sobre archivado.** *(Corregida por D56-5: al borrar o rebajar el gasto, lo aplicado sí baja.)* Un sobre archivado **no** recibe devoluciones ni ajustes. Borrar o
 editar una transacción enlazada a uno archivado procede normalmente (el dinero vuelve al disponible
 libre vía la cuenta), pero con una limitación documentada: el `planned_expense` histórico de ese mes
 puede cambiar (al editar/borrar la transacción cambia su monto total, o desaparece del desglose).

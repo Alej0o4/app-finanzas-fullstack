@@ -1937,6 +1937,11 @@ export interface components {
        * @default 0.00
        */
       linked_expenses_total: string;
+      /**
+       * Is Paid
+       * @default false
+       */
+      is_paid: boolean;
       /** Created At */
       created_at?: string | null;
       /** Entries */
@@ -2037,6 +2042,11 @@ export interface components {
        * @default 0.00
        */
       linked_expenses_total: string;
+      /**
+       * Is Paid
+       * @default false
+       */
+      is_paid: boolean;
       /** Created At */
       created_at?: string | null;
     };

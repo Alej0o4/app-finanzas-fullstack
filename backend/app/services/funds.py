@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,9 @@ from app.services.ownership import obtener_propio
 
 CENTAVO = Decimal("0.01")
 MESES_PROMEDIO = 3  # D3: meses completos que promedian el gasto del fondo de emergencia
+PAGADO_DESDE = Decimal("0.80")  # D56-4: parte de la meta que hay que gastar para darlo por pagado
 KINDS_META_FIJA = {"annual_expense", "goal"}
+_NOTA_LIBERADO = "Queda libre en la cuenta: el sobre estaba archivado"
 _MSG_NO_EXISTE = "El sobre no existe o no tienes permisos."
 _MSG_INGRESO_NO_EXISTE = "El ingreso no existe o no tienes permisos."
 _MSG_EMERGENCIA_CREDITO = (
@@ -71,6 +73,33 @@ def cuota_fija(aporte: Decimal, aportado: Decimal, restante: Decimal | None) -> 
     if restante is not None:
         falta = min(falta, restante)
     return falta if falta > 0 else None
+
+
+def aportado_en_el_mes(movimientos: list[Decimal]) -> Decimal:
+    """Lo aportado este mes que sigue en el sobre (D56-6), con los movimientos manuales del mes en
+    orden. Un retiro descuenta primero lo aportado antes en el mes; lo demás sale de ahorro de meses
+    anteriores y no cuenta."""
+    aportado = Decimal("0.00")
+    for monto in movimientos:
+        aportado = max(aportado + monto, Decimal("0.00"))
+    return aportado
+
+
+def ciclo_pagado(movimientos: list[tuple[Decimal, Decimal | None]], meta: Decimal | None) -> bool:
+    """Si el sobre está "pagado": en 0 y con gastos por al menos el 80 % de la meta en el ciclo actual
+    (D56-4, D56-9). `movimientos` en orden: `(cambio en el saldo, monto del gasto)`, con `None` en los
+    manuales. El primer aporte después de quedar pagado empieza un ciclo nuevo. Sin meta calculable
+    basta con que esté en 0 y tenga gastos."""
+    saldo = gastado = Decimal("0.00")
+    pagado = False
+    for cambio, gasto in movimientos:
+        if pagado and gasto is None and cambio > 0:
+            pagado, gastado = False, Decimal("0.00")
+        saldo += cambio
+        gastado += gasto or 0
+        # Un ciclo pagado lo sigue estando aunque lleguen más gastos; solo lo cierra un aporte.
+        pagado = pagado or (saldo <= 0 and gastado > 0 and (meta is None or gastado >= meta * PAGADO_DESDE))
+    return pagado and saldo == 0
 
 
 def prioridad_reparto(sobre: dict) -> tuple:
@@ -161,19 +190,26 @@ def _saldos(db: Session, fund_ids: list[int]) -> dict[int, Decimal]:
     return {fund_id: total for fund_id, total in filas}
 
 
-def _netos_del_periodo(
-    db: Session, fund_ids: list[int], periodo: str, *, solo_manuales: bool = False
-) -> dict[int, Decimal]:
-    """Neto (aportes - retiros) de cada sobre en el período `YYYY-MM` dado. `solo_manuales` deja
-    fuera las entradas de gastos pagados con el sobre (Fase 47 D47-3)."""
+def _aportados_del_periodo(db: Session, fund_ids: list[int], periodo: str) -> dict[int, Decimal]:
+    """`aportado_en_el_mes` de cada sobre en el período `YYYY-MM` dado. Solo cuentan los aportes y retiros
+    manuales (D56-1): ni los gastos pagados con el sobre ni los ajustes."""
     if not fund_ids:
         return {}
-    consulta = db.query(models.FundEntry.fund_id, func.sum(models.FundEntry.amount)).filter(
-        models.FundEntry.fund_id.in_(fund_ids), models.FundEntry.period == periodo
+    filas = (
+        db.query(models.FundEntry.fund_id, models.FundEntry.amount)
+        .filter(
+            models.FundEntry.fund_id.in_(fund_ids),
+            models.FundEntry.period == periodo,
+            models.FundEntry.transaction_id.is_(None),
+            models.FundEntry.type != "adjustment",
+        )
+        .order_by(models.FundEntry.occurred_at, models.FundEntry.id)
+        .all()
     )
-    if solo_manuales:
-        consulta = consulta.filter(models.FundEntry.transaction_id.is_(None))
-    return {fund_id: total for fund_id, total in consulta.group_by(models.FundEntry.fund_id).all()}
+    movimientos: dict[int, list[Decimal]] = {}
+    for fund_id, monto in filas:
+        movimientos.setdefault(fund_id, []).append(monto)
+    return {fund_id: aportado_en_el_mes(montos) for fund_id, montos in movimientos.items()}
 
 
 def _enlaces(
@@ -204,7 +240,7 @@ def _enlaces(
 
 def ids_transacciones_enlazadas(db: Session, user_id: int):
     """`SELECT tx_id` de todas las transacciones enlazadas, para `IN (...)` en otras consultas
-    (planeado del dashboard D9, exclusión del promedio de emergencia D11)."""
+    (planeado del dashboard D9)."""
     return select(_enlaces(db, user_id=user_id).c.tx_id)
 
 
@@ -229,6 +265,33 @@ def _resumen_enlazados(db: Session, fund_ids: list[int]) -> dict[int, tuple[int,
         .all()
     )
     return {fund_id: (cantidad, total) for fund_id, cantidad, total in filas}
+
+
+def _movimientos_del_ciclo(db: Session, fund_ids: list[int]) -> dict[int, list[tuple[Decimal, Decimal | None]]]:
+    """Los movimientos de cada sobre para `ciclo_pagado`. Cada gasto vivo entra una sola vez, donde se enlazó
+    por primera vez, con su monto y su parte aplicada de hoy (D56-10); uno borrado o desvinculado no entra."""
+    if not fund_ids:
+        return {}
+    enlaces = _enlaces(db, fund_ids=fund_ids)
+    gastos = {
+        (fila.fund_id, fila.tx_id): (fila.neto, fila.amount)
+        for fila in db.query(enlaces.c.fund_id, enlaces.c.tx_id, enlaces.c.neto, models.Transaction.amount)
+        .join(models.Transaction, models.Transaction.id == enlaces.c.tx_id)
+        .filter(models.Transaction.deleted_at.is_(None))
+        .all()
+    }
+    entradas = (
+        db.query(models.FundEntry.fund_id, models.FundEntry.transaction_id, models.FundEntry.amount)
+        .filter(models.FundEntry.fund_id.in_(fund_ids))
+        .order_by(models.FundEntry.occurred_at, models.FundEntry.id)
+        .all()
+    )
+    movimientos: dict[int, list[tuple[Decimal, Decimal | None]]] = {}
+    for fund_id, tx_id, monto in entradas:
+        movimiento = (monto, None) if tx_id is None else gastos.pop((fund_id, tx_id), None)
+        if movimiento is not None:
+            movimientos.setdefault(fund_id, []).append(movimiento)
+    return movimientos
 
 
 def _gastos_enlazados(db: Session, fund_id: int, limite: int = 50) -> list[dict]:
@@ -278,16 +341,20 @@ def promedio_gasto_mensual(db: Session, user_id: int, moneda: str, ahora: dateti
     meses.sort()
     inicio = rango_mes(*meses[0], ahora, tz)[0]
     fin = rango_mes(*meses[-1], ahora, tz)[1]
+    # D56-3: lo que cubrió un sobre ya estaba provisionado, no es gasto "normal"; el resto sí. Se topa con el
+    # monto porque un gasto rebajado antes de la Fase 56 con el sobre archivado pudo quedar con más aplicado.
+    enlaces = _enlaces(db, user_id=user_id)
+    cubierto = func.coalesce(-enlaces.c.neto, 0)
+    propio = case((cubierto < models.Transaction.amount, models.Transaction.amount - cubierto), else_=0)
     total = (
-        db.query(func.sum(models.Transaction.amount))
+        db.query(func.sum(propio))
+        .outerjoin(enlaces, enlaces.c.tx_id == models.Transaction.id)
         .filter(
             models.Transaction.user_id == user_id,
             models.Transaction.type == "expense",
             models.Transaction.currency == moneda,
             models.Transaction.date >= inicio,
             models.Transaction.date < fin,
-            # Fase 36 D11: lo pagado con un sobre ya estaba provisionado, no es gasto "normal".
-            models.Transaction.id.not_in(ids_transacciones_enlazadas(db, user_id)),
         )
         .scalar()
     ) or Decimal("0.00")
@@ -303,23 +370,23 @@ def _respuesta(
     promedio: Decimal | None,
     hoy: date,
     tz: ZoneInfo,
-    neto_mes: Decimal = Decimal("0.00"),
+    aportado: Decimal = Decimal("0.00"),
 ) -> dict:
     meta = meta_efectiva(fund.target_amount, fund.target_months, promedio)
     objetivo = dia_local(fund.target_date, tz) if fund.target_date else None
     restante = max(meta - saldo, Decimal("0.00")) if meta is not None else None
     meses = meses_restantes(objetivo, hoy)
-    # Aporte sugerido de ESTE mes: el plan se calcula con el saldo de inicio de mes y se le resta
-    # lo ya aportado (neto) en el mes, así llega a 0 cuando cumples la cuota y no empuja a
-    # sobre-aportar. Si no hay nada que aportar, `None`.
-    restante_inicio = max(meta - (saldo - neto_mes), Decimal("0.00")) if meta is not None else None
+    # Aporte sugerido de ESTE mes: el plan se calcula con el saldo sin lo aportado en el mes, y se le
+    # resta eso mismo, así llega a 0 cuando cumples la cuota y no empuja a sobre-aportar. Lo gastado
+    # o retirado se reparte entre los meses que quedan (D56-7). Si no hay nada que aportar, `None`.
+    restante_inicio = max(meta - (saldo - aportado), Decimal("0.00")) if meta is not None else None
     cuota = aporte_requerido(restante_inicio, meses)
-    sugerido = max(cuota - neto_mes, Decimal("0.00")) if cuota is not None else None
+    sugerido = max(cuota - aportado, Decimal("0.00")) if cuota is not None else None
     if sugerido is not None and sugerido <= 0:
         sugerido = None
     proxima = proxima_cuota(restante, meses)
     if fund.monthly_contribution is not None:  # Fase 47: excluyente con la fecha objetivo
-        sugerido = cuota_fija(fund.monthly_contribution, neto_mes, restante)
+        sugerido = cuota_fija(fund.monthly_contribution, aportado, restante)
         proxima = cuota_fija(fund.monthly_contribution, Decimal("0.00"), restante)
     es_emergencia = fund.kind == "emergency"
     return {
@@ -363,10 +430,7 @@ def _construir(db: Session, user: models.User, fondos: list[models.Fund], ahora:
     ids = {f.id for f in fondos} | {f.id for f in activos}
     saldos = _saldos(db, list(ids))
     periodo = f"{hoy.year:04d}-{hoy.month:02d}"
-    netos = _netos_del_periodo(db, [f.id for f in fondos if f.monthly_contribution is None], periodo)
-    netos |= _netos_del_periodo(
-        db, [f.id for f in fondos if f.monthly_contribution is not None], periodo, solo_manuales=True
-    )
+    aportados = _aportados_del_periodo(db, [f.id for f in fondos], periodo)
     apartado: dict[int, Decimal] = {}
     for f in activos:
         apartado[f.account_id] = apartado.get(f.account_id, Decimal("0.00")) + saldos.get(f.id, Decimal("0.00"))
@@ -381,6 +445,13 @@ def _construir(db: Session, user: models.User, fondos: list[models.Fund], ahora:
         else {}
     )
     enlazados = _resumen_enlazados(db, [f.id for f in fondos])
+    # Con aporte mensual nunca está "pagado": si se vacía, hay que reponerlo (D47-5).
+    candidatos = [
+        f.id
+        for f in fondos
+        if f.status == "active" and f.monthly_contribution is None and f.id in enlazados and not saldos.get(f.id)
+    ]
+    ciclos = _movimientos_del_ciclo(db, candidatos)
     promedios: dict[str, Decimal | None] = {}
     respuestas = []
     for f in fondos:
@@ -400,12 +471,13 @@ def _construir(db: Session, user: models.User, fondos: list[models.Fund], ahora:
                 promedios.get(f.currency),
                 hoy,
                 tz,
-                netos.get(f.id, Decimal("0.00")),
+                aportados.get(f.id, Decimal("0.00")),
             )
         )
         cantidad, total = enlazados.get(f.id, (0, Decimal("0.00")))
         respuestas[-1]["linked_expenses_count"] = cantidad
         respuestas[-1]["linked_expenses_total"] = total
+        respuestas[-1]["is_paid"] = f.id in ciclos and ciclo_pagado(ciclos[f.id], respuestas[-1]["target_amount"])
     return respuestas
 
 
@@ -638,11 +710,6 @@ def _es_repartible(db: Session, user: models.User, tx: models.Transaction, ahora
     return db.query(models.Category.type).filter(models.Category.id == tx.category_id).scalar() == "income"
 
 
-def _esta_pagado(sobre: dict) -> bool:
-    """D47-5/D47-8: vaciado por sus gastos y sin aporte mensual (igual que `isFundPaid` en la UI)."""
-    return sobre["balance"] == 0 and sobre["linked_expenses_count"] > 0 and sobre["monthly_contribution"] is None
-
-
 def proponer_reparto(db: Session, user: models.User, transaction_id: int, ahora: datetime) -> dict:
     tx = obtener_propio(db, models.Transaction, user.id, transaction_id, _MSG_INGRESO_NO_EXISTE)
     items: list[dict] = []
@@ -656,7 +723,7 @@ def proponer_reparto(db: Session, user: models.User, transaction_id: int, ahora:
             )
             .all()
         )
-        sobres = [s for s in _construir(db, user, fondos, ahora) if s["required_contribution"] and not _esta_pagado(s)]
+        sobres = [s for s in _construir(db, user, fondos, ahora) if s["required_contribution"] and not s["is_paid"]]
         sobres.sort(key=prioridad_reparto)
         montos = asignar(tx.amount, [s["required_contribution"] for s in sobres])
         items = [
@@ -817,6 +884,16 @@ def aplicar_gasto(
     return aplicado
 
 
+def _devolver(db: Session, user: models.User, fund: models.Fund, tx_id: int, monto: Decimal, ahora: datetime) -> None:
+    """Baja en `monto` lo aplicado a `tx_id`. Un sobre archivado no puede tener saldo, así que ahí otra entrada
+    lo saca enseguida: el dinero queda libre en la cuenta (D56-11)."""
+    db.add(_entrada_de_gasto(fund, user, tx_id, "adjustment", monto, ahora))
+    db.flush()
+    if fund.status != "active":
+        db.add(_entrada_manual(fund, user, "adjustment", monto, _NOTA_LIBERADO, ahora))
+        db.flush()
+
+
 def _fondo_del_enlace(db: Session, user: models.User, fund_id: int) -> models.Fund | None:
     """El sobre de un enlace existente, bloqueado; `None` si ya no existe (D4)."""
     try:
@@ -835,8 +912,8 @@ def devolver_gasto(
     vinculo: tuple[int, Decimal] | None = None,
 ) -> Decimal:
     """Devuelve al sobre lo aplicado a `tx_id` con un `adjustment` positivo (D4). Sin enlace, o
-    con el sobre ya borrado, no hace nada. Un sobre archivado no recibe devoluciones (D16): al
-    borrar el gasto se ignora; con `estricto` (cambiar/quitar el enlace) es un 409. `vinculo`
+    con el sobre ya borrado, no hace nada. Con el sobre archivado el dinero no vuelve a él sino a la
+    cuenta (D56-5); con `estricto` (cambiar/quitar el enlace) es un 409 (D16). `vinculo`
     evita releerlo si el caller ya lo tiene; lo aplicado a una transacción solo cambia bajo el
     lock de esa transacción, que el caller ya tomó."""
     vinculo = vinculo or vinculos(db, [tx_id]).get(tx_id)
@@ -845,14 +922,11 @@ def devolver_gasto(
     fund = _fondo_del_enlace(db, user, vinculo[0])
     if fund is None:
         return Decimal("0.00")
-    if fund.status != "active":
-        if estricto:
-            raise ConflictError("El sobre está archivado; desarchívalo para cambiar el enlace del gasto.")
-        return Decimal("0.00")
+    if fund.status != "active" and estricto:
+        raise ConflictError("El sobre está archivado; desarchívalo para cambiar el enlace del gasto.")
     aplicado = vinculo[1]
     if aplicado > 0:
-        db.add(_entrada_de_gasto(fund, user, tx_id, "adjustment", aplicado, ahora))
-        db.flush()
+        _devolver(db, user, fund, tx_id, aplicado, ahora)
     return aplicado
 
 
@@ -866,17 +940,19 @@ def reajustar_gasto(
     vinculo: tuple[int, Decimal] | None = None,
 ) -> Decimal:
     """Reajusta lo aplicado a `tx_id` al cambiar su monto (D5) con un `adjustment` por la
-    diferencia, topado por el saldo (D3). Un sobre archivado no se toca (D16). Devuelve lo
-    aplicado tras el reajuste."""
+    diferencia, topado por el saldo (D3). Un sobre archivado está en 0: subir el gasto no le quita
+    nada, y bajarlo libera la diferencia en la cuenta (D56-5). Devuelve lo aplicado tras el reajuste."""
     vinculo = vinculo or vinculos(db, [tx_id]).get(tx_id)
     if vinculo is None:
         return Decimal("0.00")
     fund = _fondo_del_enlace(db, user, vinculo[0])
-    if fund is None or fund.status != "active":
+    if fund is None:
         return vinculo[1]
     aplicado = vinculo[1]
     delta = delta_reajuste(aplicado, nuevo_monto, _saldo_bloqueado(db, fund.id))
-    if delta != 0:
+    if delta < 0:
+        _devolver(db, user, fund, tx_id, -delta, ahora)
+    elif delta > 0:
         db.add(_entrada_de_gasto(fund, user, tx_id, "adjustment", -delta, ahora))
         db.flush()
     return aplicado + delta

@@ -292,6 +292,8 @@ export interface Fund {
   /** Fase 36 (D12): gastos enlazados vivos a este sobre y su monto total (decimal como string). */
   linked_expenses_count: number;
   linked_expenses_total: number | string;
+  /** Fase 56: activo, en 0 y con gastos por al menos el 80 % de la meta. La UI oculta su ritmo y su aporte. */
+  is_paid: boolean;
 }
 
 export interface FundEntry {

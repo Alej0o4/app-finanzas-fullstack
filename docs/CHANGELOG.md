@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 56: cuotas y estado "pagado" de los sobres (2026-12-30)
+
+Backend y frontend, sin migración. Spec `docs/specs/fase_56_spec.md`. QA-048 y decisiones 4, 5, 7 y 8 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Cuota del mes:** pagar un gasto con el sobre, corregirlo o borrarlo ya no cuenta como retiro ni aporte. Retirar ahorro de meses anteriores tampoco la infla.
+- **Fondo de emergencia:** el promedio de gasto excluye solo lo que cubrió el sobre, no el gasto entero. La meta puede subir.
+- **"Pagado"** exige haber gastado al menos el 80 % de la meta. Tras un anticipo pequeño, el sobre sigue pendiente y el reparto de ingresos lo vuelve a proponer.
+- **Sobre archivado:** al rebajar o borrar un gasto suyo se corrige lo que figura como pagado con él. El dinero queda libre en la cuenta.
+- **Ningún saldo de cuenta cambia.**
+
+---
+
 ## Fase 55: decimales y miles al teclear (2026-12-30)
 
 Solo frontend. Spec `docs/specs/fase_55_spec.md`. Reemplaza D41-3 de la Fase 41 y corrige QA-059.
