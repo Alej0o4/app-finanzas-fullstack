@@ -25,7 +25,8 @@ verdad de todo cálculo financiero.
 ## Backlog priorizado
 
 Criterio: ¿hace más fácil o más claro registrar, entender **y planear** mis finanzas? Cada fase pasa por
-`docs/WORKFLOW.md`. La próxima fase nueva es la 52; la 48 está reservada para el cierre de mes.
+`docs/WORKFLOW.md`. La próxima fase nueva es la 60: la 48 está reservada para el cierre de
+mes, y de la 55 a la 59, para las correcciones del QA (`docs/TODO.md`), que van antes que este backlog.
 
 | Prioridad | Feature | Nota |
 |---|---|---|
