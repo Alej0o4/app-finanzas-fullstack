@@ -134,6 +134,28 @@ describe('tecleo: el punto pasa a miles con el tercer dígito (Fase 55)', () => 
   it('borrar un decimal y seguir vuelve a contar tres', () => {
     expect(typeAll('1.50<').clean).toBe('1.5');
     expect(typeAll('1.50<00').clean).toBe('1500');
+    expect(typeAll('1.5<500').clean).toBe('1500');
+    expect(typeAll('1,5<500').clean).toBe('1.50');
+  });
+
+  it('en la tasa, reescribir un valor con miles no arrastra el punto anterior', () => {
+    expect(typeAll('4.000<<<125.505', 6).clean).toBe('4125.505');
+    // "4.000" todo seleccionado y se teclea "4", luego "125.505"
+    let state = applyAmountInput('4.000', '4', 1, {
+      typed: '4',
+      maxDecimals: 6,
+      dots: { decimal: false, thousands: true },
+    });
+    for (const char of '125.505') {
+      const next = state.display + char;
+      const { dots } = state;
+      state = applyAmountInput(state.display, next, next.length, {
+        typed: char,
+        maxDecimals: 6,
+        dots,
+      });
+    }
+    expect(state.clean).toBe('4125.505');
   });
 
   it('si no cabe en 12 enteros, el tercer dígito se ignora', () => {

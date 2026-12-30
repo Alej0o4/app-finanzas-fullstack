@@ -224,12 +224,13 @@ export function applyAmountInput(
   options: AmountInputOptions = {}
 ): AmountInputResult & { dots: DotMemory } {
   const { maxDecimals = MAX_DECIMAL_PLACES, typed, dots = NO_DOTS } = options;
-  /** Un punto cuenta como decimal solo mientras el decimal siga ahí. */
+  /** Cada punto se recuerda solo mientras siga visible: el decimal como coma y el de miles como punto. */
   const remember = (result: AmountInputResult, memory: DotMemory = dots) => ({
     ...result,
-    dots: result.display
-      ? { ...memory, decimal: memory.decimal && result.display.includes(DECIMAL) }
-      : NO_DOTS,
+    dots: {
+      decimal: memory.decimal && result.display.includes(DECIMAL),
+      thousands: memory.thousands && result.display.includes('.'),
+    },
   });
   const delta = next.length - previous.length;
   const isTyped = typed !== undefined && typed.length === 1;
@@ -273,19 +274,18 @@ export function applyAmountInput(
   const leftDots = (next.slice(0, caret).match(/\./g) ?? []).length;
   const text = next.replace(/\./g, '');
   const at = caret - leftDots;
+  let memory = dots;
   if (isTyped || delta === 1) {
     const joined = joinThousands(text, at, maxDecimals, dots);
     // El cursor va tras el dígito tecleado, que perdió la coma que tenía a su izquierda.
     if (joined)
       return remember(normalize(joined, at - 1, maxDecimals), { decimal: false, thousands: true });
+    // Una coma tecleada donde no había decimal (o en su lugar) no es un punto.
+    if (next[caret - 1] === DECIMAL && text.indexOf(DECIMAL) === at - 1) {
+      memory = { ...dots, decimal: false };
+    }
   }
-  // Una coma tecleada donde no había decimal (o en su lugar) no es un punto.
-  const commaTyped =
-    (isTyped ? typed : next[caret - 1]) === DECIMAL && text.indexOf(DECIMAL) === at - 1;
-  return remember(
-    normalize(text, at, maxDecimals),
-    commaTyped ? { ...dots, decimal: false } : dots
-  );
+  return remember(normalize(text, at, maxDecimals), memory);
 }
 
 /**
