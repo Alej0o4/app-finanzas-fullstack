@@ -456,7 +456,8 @@ export default function BudgetsPage() {
           </div>
           <p className="text-text-muted text-xs">
             Se creará automáticamente cada mes con el mismo monto. Si la desmarcas, no se generará
-            en los meses siguientes (los anteriores no cambian).
+            en los meses siguientes (los anteriores no cambian). Al cambiar el monto, también cambia
+            en los meses siguientes ya creados, salvo los que ajustaste a mano.
           </p>
 
           <div className="mt-6 flex gap-3">

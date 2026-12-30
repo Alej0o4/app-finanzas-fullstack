@@ -14,8 +14,8 @@ Decisiones clave:
   la que arranca: pasa el domingo anterior como fecha de referencia. `build_weekly_summary`
   mantiene su contrato — "la semana ISO que contiene la fecha dada" —; lo que cambia es
   la fecha que le pasa el job (Fase 33 §B1, QA-037).
-- Total y categoría principal SOLO en `preferred_currency` (Decisión 14.3.3); las otras
-  monedas se ignoran (no se convierten, no se listan).
+- Total y categoría principal SOLO en `preferred_currency` (Decisión 14.3.3); las otras monedas no se
+  convierten ni se suman. Si solo hubo gasto en ellas, el texto las nombra (Fase 57, D57-7).
 - Se envía SIEMPRE, incluso con $0 gastado (Decisión 14.3.4) — plantilla distinta. El
   texto habla de "la semana pasada" por lo mismo (Fase 33 §B3).
 - Delta vs semana anterior como porcentaje (`None` si la semana anterior fue 0,
@@ -112,6 +112,7 @@ def build_weekly_summary(db: Session, user: models.User, reference_date: datetim
         "total": total,
         "currency": moneda,
         "categoria_principal_id": categoria_principal_id,
+        "otras_monedas": sorted({c for _, c, s in filas if c != moneda and s > 0}),
         "delta_pct": None if total_prev == 0 else float((total - total_prev) / total_prev * 100),
     }
 
@@ -141,7 +142,12 @@ def run_weekly_summary_for_user(db: Session, user: models.User, reference_date: 
     # sería ambiguo: la comparación es contra la anterior a la que se resume.
     if resumen["total"] == 0:
         title = "Tu resumen semanal"
-        body = "La semana pasada no registraste gastos — ¿todo tranquilo?"
+        otras = resumen["otras_monedas"]
+        if otras:
+            lista = " y ".join([", ".join(otras[:-1]), otras[-1]] if len(otras) > 1 else otras)
+            body = f"La semana pasada no registraste gastos en {resumen['currency']}, pero sí en {lista}."
+        else:
+            body = "La semana pasada no registraste gastos — ¿todo tranquilo?"
     else:
         categoria = _categoria_nombre(db, resumen["categoria_principal_id"])
         delta_txt = "" if resumen["delta_pct"] is None else f" ({resumen['delta_pct']:+.0f}% vs. la anterior)"

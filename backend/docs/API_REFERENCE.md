@@ -861,7 +861,8 @@ Entrada:
   el presupuesto se genera automáticamente para los períodos futuros que se consulten
   (Fase 8 §3). Editar el monto del presupuesto de un mes también actualiza el monto de los
   meses futuros, porque la plantilla es la fila más reciente de la serie (categoría +
-  moneda) en un período anterior, y solo se clona si es recurrente. Para "apagar" la
+  moneda) en un período anterior, y solo se clona si es recurrente; los meses posteriores ya generados que
+  conserven el monto anterior también lo reciben (Fase 57). Para "apagar" la
   recurrencia, `PUT` con `is_recurring: false` (`true → false`): corta la serie **desde ese
   mes en adelante** — las filas posteriores ya generadas de la misma categoría y moneda
   pasan a `is_recurring: false` conservando su monto, y los meses anteriores no cambian.
@@ -885,10 +886,7 @@ Filtros opcionales:
 - `year` (validado: 2020–2100)
 
 Cuando se pasan `month` y `year`, antes de listar se generan las filas recurrentes
-pendientes de ese período (generación perezosa) — **también si el período ya está
-cerrado**, aunque solo a partir de filas de períodos anteriores (un mes anterior al inicio
-de la serie no genera nada): este endpoint es el único caller de la generación que no acota
-al mes actual
+pendientes de ese período (generación perezosa), salvo que ya esté cerrado (Fase 57)
 (ver "Generación de presupuestos recurrentes" en la sección Dashboard). Sin filtros
 devuelve el historial completo sin generar nada.
 
@@ -902,6 +900,10 @@ OR year NOT BETWEEN 2020 AND 2100`.
 
 Actualiza un presupuesto existente (incluido `is_recurring` y `currency` — Fase 17 §17.2.5).
 Los mismos validadores de entrada que `POST`: `month` 1–12, `year` 2020–2100, `currency` `^[A-Z]{3}$`.
+
+En una fila recurrente (Fase 57): cambiar `amount_limit` lo cambia también en los meses posteriores ya generados de la
+serie que conserven el monto anterior; cambiar la categoría, la moneda o el mes deja una lápida en el lugar de origen,
+para que no reaparezca ese mes (salvo si solo pasa a un mes anterior). Cambiar cualquiera de los cuatro reinicia los avisos de ese presupuesto.
 
 Errores esperados:
 
@@ -1402,24 +1404,13 @@ Errores esperados:
 
 ### Generación de presupuestos recurrentes
 
-La generación perezosa de filas a partir de la plantilla `is_recurring` (Fase 8 §3) tiene
-**tres** callers, no uno, y cada uno tiene su propio límite de período:
+La generación perezosa de filas a partir de la plantilla `is_recurring` (Fase 8 §3) solo crea filas del mes actual o de
+uno posterior, en la zona del usuario; en un mes cerrado no hace nada (Fase 57). La disparan:
 
-- `GET /api/v1/dashboard/budgets-progress` — genera para el período pedido, pero **solo si es
-  el mes actual** (Fase 29). Es el camino normal: el dashboard es la página de aterrizaje.
-- El motor de alertas (`app/core/budget_alerts.evaluate_budget_thresholds_for_category`,
-  disparado por `POST`/`PUT /api/v1/transactions/` de tipo `expense` después de confirmar el
-  movimiento contable) — genera para el mes de la **fecha de la transacción**, pero **solo si
-  ese mes es el actual o posterior** (Fase 29). Conserva el caso de la Decisión 13.3.3
-  (registrar un gasto el día 1 de un mes nuevo antes de abrir el dashboard) y evita que un
-  gasto cargado con fecha atrasada clone la plantilla más reciente en un mes ya cerrado. Los
-  presupuestos que **sí** existían en ese mes siguen evaluándose: el guard envuelve solo la
-  generación, no el chequeo de umbrales.
-- `GET /api/v1/budgets/?month=&year=` — genera para el período pedido sin restricción de mes:
-  sigue creando filas recurrentes también en meses ya cerrados (solo a partir de filas de
-  períodos anteriores: un mes previo al inicio de la serie no genera nada). Queda fuera del guard de la
-  Fase 29 a propósito (límite aceptado, ver `BUSINESS_RULES.md`); el frontend no lo llama con
-  período.
+- `GET /api/v1/dashboard/budgets-progress`, para el período pedido.
+- `GET /api/v1/budgets/?month=&year=`, para el período pedido.
+- El motor de alertas (`app/core/budget_alerts.evaluate_budget_thresholds_for_category`), para el mes de la fecha del
+  gasto, y cada hora para el mes en curso.
 
 ### `GET /api/v1/dashboard/cashflow-series` (actualizado Fase 30)
 
@@ -1521,7 +1512,7 @@ los meses desde el del primer movimiento (mínimo 1); sin movimientos previos al
 
 Las notificaciones las escriben el motor de alertas de presupuestos (una transacción de gasto que
 cruza el 80 %/100 % del límite de un presupuesto, evaluado sobre el mes de la fecha de esa
-transacción, ver §13.3 — el mismo motor que genera los presupuestos recurrentes del mes actual o
+transacción, y una reevaluación horaria del mes en curso, Fase 57; ver §13.3 — el mismo motor que genera los presupuestos recurrentes del mes actual o
 posterior, ver "Generación de presupuestos recurrentes") y el resumen semanal automático (Fase 14
 §14.3, un `weekly_summary` por usuario y semana ISO, desde el lunes 07:00 en su zona o cuando la app
 vuelva a estar encendida, Fase 44). Estos endpoints solo

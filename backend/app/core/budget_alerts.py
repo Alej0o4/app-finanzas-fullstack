@@ -1,7 +1,7 @@
 """Motor de evaluación de umbrales de presupuesto (Fase 13 §13.3).
 
 Se invoca después de confirmar el movimiento contable de una transacción de tipo
-"expense" (crear o actualizar). Reutiliza exactamente el mismo cálculo de `spent` que
+"expense" (crear o actualizar) y, cada hora, para el mes en curso (`run_budget_alerts_job`, Fase 57). Reutiliza exactamente el mismo cálculo de `spent` que
 `dashboard.obtener_progreso_presupuestos` (agrupado por currency, Fase 11 §11.1) para
 no reintroducir el bug de mezclar monedas que ya se corrigió una vez ahí.
 """
@@ -18,8 +18,10 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.budget_recurrence import ensure_recurring_budgets_for_period
+from app.core.database import SessionLocal
 from app.core.notification_dispatch import crear_y_enviar_notificacion
 from app.core.periods import dia_local, rango_mes
+from app.core.timezones import get_zoneinfo
 from app.models import models
 
 logger = logging.getLogger(__name__)
@@ -30,6 +32,21 @@ logger = logging.getLogger(__name__)
 THRESHOLDS = [
     (100, "budget_threshold_100", "Superaste tu presupuesto de {category}"),
     (80, "budget_threshold_80", "Vas en el 80% de tu presupuesto de {category}"),
+]
+
+MESES = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
 ]
 
 
@@ -124,8 +141,7 @@ def evaluate_budget_thresholds_safely(
     """Envuelve `evaluate_budget_thresholds_for_category` en su propio try/except + rollback
     (Decisión 13.3.4): un fallo del motor nunca debe tumbar el request que ya confirmó el
     movimiento contable. El rollback es necesario, no cosmético — sin él, una excepción a
-    mitad de camino (p. ej. el `IntegrityError` del índice único de `notifications` bajo
-    carrera) deja la sesión en estado de transacción abortada, y una evaluación posterior en
+    mitad de camino deja la sesión en estado de transacción abortada, y una evaluación posterior en
     el mismo request (la categoría de origen tras reclasificar un gasto) fallaría también.
     Único punto de llamada al motor desde los routers — evita que crear/actualizar
     transacción diverjan en cómo manejan sus propios fallos."""
@@ -141,37 +157,24 @@ def evaluate_budget_thresholds_safely(
 def evaluate_budget_thresholds_for_category(
     db: Session,
     user_id: int,
-    category_id: int,
+    category_id: int | None,
     month: int,
     year: int,
     tz: ZoneInfo,
-    background_tasks: BackgroundTasks,
+    background_tasks: BackgroundTasks | None,
 ) -> None:
-    """Evalúa si el gasto de (usuario, categoría, período) cruzó un umbral y, de ser así,
-    persiste el aviso en `notifications` (una sola vez por umbral y período — Decisión
-    13.3.2: unicidad garantizada por índice único parcial, no solo por este chequeo)."""
-    # Decisión 13.3.3 (hallazgo 6): si el usuario registra un gasto el primer día de un
-    # mes nuevo antes de abrir el dashboard, la fila recurrente de ese mes no existe —
-    # sin este paso el aviso de ese mes nunca se dispararía hasta visitar el dashboard.
-    #
-    # Fase 29 (Decisión B5, hallazgo H2) acota el paso a períodos >= mes actual (en la zona del usuario, Fase 34). Antes
-    # se llamaba siempre, y como esta función se dispara con la fecha de la transacción,
-    # un gasto cargado con fecha atrasada clonaba la plantilla recurrente en un mes ya
-    # cerrado (incluso tomando una plantilla de un mes posterior) y podía disparar avisos
-    # de umbrales de un mes que ya terminó. Con el guard, mirar el histórico ya no crea
-    # presupuestos retroactivos. Cambio de comportamiento aceptado: un gasto con fecha
-    # atrasada en un mes cerrado ya no crea el presupuesto recurrente de ese mes ni avisa
-    # sus umbrales; los presupuestos que YA existían en ese mes siguen evaluándose igual
-    # (el `if` solo envuelve la generación, no el chequeo de filas de abajo).
-    hoy = dia_local(datetime.now(UTC), tz)
-    if (year, month) >= (hoy.year, hoy.month):
-        ensure_recurring_budgets_for_period(db, user_id, month, year)
+    """Evalúa si el gasto de (usuario, categoría, período) cruzó un umbral y, de ser así, crea el aviso, una
+    sola vez por umbral mientras el presupuesto no cambie (D57-4). `category_id=None` evalúa todas las
+    categorías del período."""
+    # Decisión 13.3.3: un gasto del día 1 antes de abrir el dashboard necesita que la fila recurrente del mes
+    # exista. En un mes cerrado no genera nada (D57-11), pero los presupuestos que ya existían sí se evalúan.
+    ensure_recurring_budgets_for_period(db, user_id, month, year, tz)
 
     presupuestos = (
         db.query(models.Budget)
         .filter(
             models.Budget.user_id == user_id,
-            models.Budget.category_id == category_id,
+            category_id is None or models.Budget.category_id == category_id,
             models.Budget.month == month,
             models.Budget.year == year,
         )
@@ -184,20 +187,54 @@ def evaluate_budget_thresholds_for_category(
             continue  # sin presupuesto válido para esta categoría/período, nada que evaluar
 
         gastado = _spent_for_budget(db, presupuesto, tz)  # mismo query pattern que dashboard.py
-        porcentaje = float(gastado / presupuesto.amount_limit) * 100
+        porcentaje = gastado * 100 / presupuesto.amount_limit
 
         for umbral, tipo, plantilla_titulo in THRESHOLDS:
             if porcentaje < umbral:
                 continue
-            ya_existe = (
-                db.query(models.Notification)
-                .filter(models.Notification.budget_id == presupuesto.id, models.Notification.type == tipo)
-                .first()
-            )
-            if ya_existe:
-                break  # este umbral ya se avisó en este período — tampoco evaluar los menores
-            _crear_notificacion(db, presupuesto, tipo, plantilla_titulo, porcentaje, background_tasks)
-            break  # si ya cruzó el 100%, no evaluar también el 80% en la misma pasada
+            if _marcar_avisado(db, presupuesto, umbral):
+                _crear_notificacion(db, presupuesto, tipo, plantilla_titulo, porcentaje, tz, background_tasks)
+            break  # avisado ahora o antes: tampoco evaluar los umbrales menores
+
+
+def _marcar_avisado(db: Session, presupuesto: models.Budget, umbral: int) -> bool:
+    """Marca el umbral si nadie lo marcó antes. No comitea: lo hace `_crear_notificacion` con el aviso. Es un
+    `UPDATE` condicionado porque el job y un gasto pueden evaluar a la vez, o el dueño cambiar el presupuesto
+    entre medias: solo uno avisa, y nunca con datos viejos (D57-10)."""
+    marcadas = (
+        db.query(models.Budget)
+        .filter(
+            models.Budget.id == presupuesto.id,
+            models.Budget.alerted_threshold < umbral,
+            models.Budget.amount_limit == presupuesto.amount_limit,
+            models.Budget.category_id == presupuesto.category_id,
+            models.Budget.currency == presupuesto.currency,
+            models.Budget.month == presupuesto.month,
+            models.Budget.year == presupuesto.year,
+            models.Budget.deleted_at.is_(None),
+        )
+        .update({"alerted_threshold": umbral}, synchronize_session=False)
+    )
+    return marcadas == 1
+
+
+def run_budget_alerts_job() -> None:
+    """Reevalúa los presupuestos del mes en curso de cada usuario (D57-5, D57-13): un gasto registrado con fecha
+    futura no cuenta hasta su día, y entonces nadie escribe nada que dispare el aviso. Corre al arrancar y
+    cada hora; el fallo de un usuario no detiene a los demás."""
+    db = SessionLocal()
+    try:
+        usuarios = db.query(models.User.id, models.User.timezone).filter(models.User.deleted_at.is_(None)).all()
+        for user_id, zona in usuarios:
+            try:
+                tz = get_zoneinfo(zona)
+                hoy = dia_local(datetime.now(UTC), tz)
+                evaluate_budget_thresholds_for_category(db, user_id, None, hoy.month, hoy.year, tz, None)
+            except Exception:
+                db.rollback()
+                logger.exception("Error al reevaluar los presupuestos del usuario %s", user_id)
+    finally:
+        db.close()
 
 
 def _crear_notificacion(
@@ -205,8 +242,9 @@ def _crear_notificacion(
     presupuesto: models.Budget,
     tipo: str,
     plantilla_titulo: str,
-    porcentaje: float,
-    background_tasks: BackgroundTasks,
+    porcentaje: Decimal,
+    tz: ZoneInfo,
+    background_tasks: BackgroundTasks | None,
 ) -> models.Notification:
     """Persiste el aviso en la bandeja in-app y agenda el push sobre la misma fila.
 
@@ -215,9 +253,15 @@ def _crear_notificacion(
     del motor — el caller lo envuelve en su propio try/except (Decisión 13.3.4) y la
     transacción contable ya fue confirmada antes."""
     nombre_categoria = presupuesto.category.name if presupuesto.category else "sin categoría"
+    hoy = dia_local(datetime.now(UTC), tz)
+    if (presupuesto.year, presupuesto.month) != (hoy.year, hoy.month):
+        nombre_categoria += f" de {MESES[presupuesto.month - 1]}"
+        if presupuesto.year != hoy.year:
+            nombre_categoria += f" de {presupuesto.year}"
     titulo = plantilla_titulo.format(category=nombre_categoria)
+    # Truncado: con 99,6 % gastado, "vas por el 100%" sería falso (D57-6).
     body = (
-        f"Ya vas por el {porcentaje:.0f}% del presupuesto de {nombre_categoria} "
+        f"Ya vas por el {int(porcentaje)}% del presupuesto de {nombre_categoria} "
         f"(límite {presupuesto.amount_limit:,.2f} {presupuesto.currency})."
     )
     return crear_y_enviar_notificacion(

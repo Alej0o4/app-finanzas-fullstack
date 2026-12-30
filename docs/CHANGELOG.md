@@ -9,6 +9,17 @@
 
 ---
 
+## Fase 57: presupuestos y avisos (2026-12-30)
+
+Backend, con migración `f3b8d5a1c627` (**`pg_dump` previo**), y un texto del formulario. Spec `docs/specs/fase_57_spec.md`. QA-047, QA-053, QA-054, QA-055, QA-056 y decisiones 6 y 11 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Cambiar el límite de un recurrente** lo cambia también en los meses siguientes ya abiertos, salvo los ajustados a mano. Abrir un mes cerrado ya no crea presupuestos.
+- **Cambiar su categoría, moneda o mes** ya no hace reaparecer el original.
+- **Avisos:** vaciar la bandeja no los repite, y cambiar el límite permite que vuelvan a salir. Un gasto con fecha futura avisa cuando llega su día.
+- **Texto:** el aviso nombra el mes si no es el actual, y con 99,6 % ya no dice 100 %. El resumen semanal menciona los gastos en otras monedas.
+
+---
+
 ## Fase 56: cuotas y estado "pagado" de los sobres (2026-12-30)
 
 Backend y frontend, sin migración. Spec `docs/specs/fase_56_spec.md`. QA-048 y decisiones 4, 5, 7 y 8 de la [evaluación de QA](QA_2026-12-29.md).

@@ -74,10 +74,9 @@ class TestEnsureRecurringBudgetsForPeriod:
         [
             (13, 2026),
             (0, 2026),
-            (10, 1999),
             (10, 99999),
         ],
-        ids=["month-13", "month-0", "year-1999", "year-99999"],
+        ids=["month-13", "month-0", "year-99999"],
     )
     def test_periodo_fuera_de_rango_no_genera_y_lanza(self, db_session, test_user, month, year):
         """QA-023: un período imposible es un error de programa, no un período a presupuestar.
@@ -85,9 +84,9 @@ class TestEnsureRecurringBudgetsForPeriod:
         Los tres callers reales llegan con un período válido (el `Query` de
         `api/budgets.py`, `periods.resolver_mes` en `dashboard.py`, la fecha de una
         transacción en `budget_alerts.py`), así que acá se llama a propósito con basura:
-        antes de la guarda, estos cuatro casos clonaban la plantilla recurrente a un
+        antes de la guarda, estos casos clonaban la plantilla recurrente a un
         período imposible — filas que después no se podían serializar y dejaban
-        `GET /budgets/` en 500 permanente.
+        `GET /budgets/` en 500 permanente. Un año anterior a 2020 es un mes cerrado: no genera ni lanza (Fase 57).
         """
         categoria = self._crear_categoria(db_session, test_user, name="Mercado")
         db_session.add(
@@ -104,7 +103,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         db_session.commit()
 
         with pytest.raises(DomainValidationError):
-            ensure_recurring_budgets_for_period(db_session, test_user["id"], month=month, year=year)
+            ensure_recurring_budgets_for_period(db_session, test_user["id"], month=month, year=year, tz=UTC)
 
         # Ni una fila nueva, ni en el período basura ni en ningún lado.
         assert self._ids_del_periodo_incluyendo_borradas(db_session, test_user["id"], month, year) == set()
@@ -145,7 +144,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         )
         db_session.commit()
 
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=9, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=9, year=2030, tz=UTC)
 
         # No se generó una segunda fila de septiembre...
         assert self._filas_del_periodo(db_session, test_user, month=9, year=2030) == []
@@ -186,7 +185,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         )
         db_session.commit()
 
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=10, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=10, year=2030, tz=UTC)
 
         generadas = self._filas_del_periodo(db_session, test_user, month=10, year=2030)
         assert len(generadas) == 1
@@ -214,7 +213,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         )
         db_session.commit()
 
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=1, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=1, year=2030, tz=UTC)
 
         generado = self._filas_del_periodo(db_session, test_user, month=1, year=2030)
         assert len(generado) == 1
@@ -250,7 +249,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         )
         db_session.commit()
 
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=6, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=6, year=2030, tz=UTC)
 
         generado = self._filas_del_periodo(db_session, test_user, month=6, year=2030)
         assert len(generado) == 1
@@ -285,7 +284,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         )
         db_session.commit()
 
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=2, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=2, year=2030, tz=UTC)
 
         filas = self._filas_del_periodo(db_session, test_user, month=2, year=2030)
         assert len(filas) == 1
@@ -321,7 +320,7 @@ class TestEnsureRecurringBudgetsForPeriod:
         )
         db_session.commit()
 
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=3, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=3, year=2030, tz=UTC)
 
         generadas = self._filas_del_periodo(db_session, test_user, month=3, year=2030)
         assert len(generadas) == 2
@@ -387,7 +386,7 @@ class TestEnsureRecurringBudgetsForPeriod:
 
         # No debe lanzar: el except IntegrityError de budget_recurrence.py absorbe el
         # choque y hace rollback de NUESTRO lote, sin propagar.
-        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=2, year=2030)
+        ensure_recurring_budgets_for_period(db_session, test_user["id"], month=2, year=2030, tz=UTC)
 
         assert llamadas["n"] == 1  # la función SÍ llegó a su commit interno (rama ejercitada)
         filas = self._filas_del_periodo(db_session, test_user, month=2, year=2030)

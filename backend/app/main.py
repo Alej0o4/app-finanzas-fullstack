@@ -2,6 +2,7 @@ import logging
 import os
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -33,6 +34,7 @@ from app.api import (
     transfers,
     users,
 )
+from app.core.budget_alerts import run_budget_alerts_job
 from app.core.csrf import csrf_protection_middleware  # 🆕 Fase 26
 from app.core.database import SessionLocal
 from app.core.default_categories import ensure_default_categories
@@ -58,6 +60,19 @@ app = FastAPI(
 scheduler = BackgroundScheduler()
 
 
+def _cada_hora(destino: BaseScheduler, job: Callable[[], None], id_job: str) -> None:
+    destino.add_job(
+        job,
+        trigger=CronTrigger(minute=0, timezone="UTC"),
+        next_run_time=datetime.now(UTC),
+        id=id_job,
+        replace_existing=True,
+        misfire_grace_time=None,
+        coalesce=True,
+        max_instances=1,
+    )
+
+
 def programar_resumen_semanal(destino: BaseScheduler) -> None:
     """Registra el job del resumen semanal: al arrancar y en cada hora en punto (Fase 44, D44-3).
 
@@ -65,16 +80,12 @@ def programar_resumen_semanal(destino: BaseScheduler) -> None:
     no espera a esa hora: revisa seguido y `run_weekly_summary_job` decide a quién le falta el
     resumen. `misfire_grace_time=None`: con el equipo suspendido, una ejecución atrasada corre igual
     (el default la descarta si se pasa por más de 1 s)."""
-    destino.add_job(
-        run_weekly_summary_job,
-        trigger=CronTrigger(minute=0, timezone="UTC"),
-        next_run_time=datetime.now(UTC),
-        id="weekly_summary",
-        replace_existing=True,
-        misfire_grace_time=None,
-        coalesce=True,
-        max_instances=1,
-    )
+    _cada_hora(destino, run_weekly_summary_job, "weekly_summary")
+
+
+def programar_avisos_de_presupuesto(destino: BaseScheduler) -> None:
+    """Registra la reevaluación horaria de los presupuestos del mes (Fase 57, D57-13)."""
+    _cada_hora(destino, run_budget_alerts_job, "budget_alerts")
 
 
 def seed_default_categories() -> None:
@@ -187,6 +198,7 @@ app.include_router(api_keys.router, prefix="/api/v1/api-keys", tags=["API keys"]
 def initialize_shared_data():
     seed_default_categories()
     programar_resumen_semanal(scheduler)
+    programar_avisos_de_presupuesto(scheduler)
     scheduler.start()
 
 

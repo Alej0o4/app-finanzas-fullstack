@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_
+from sqlalchemy import or_, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -9,10 +9,44 @@ from app.core.budget_recurrence import ensure_recurring_budgets_for_period
 from app.core.database import get_db
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.core.security import get_current_user
+from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.schemas import schemas
 
 router = APIRouter()
+
+
+def _posteriores_de_la_serie(db: Session, fila: models.Budget):
+    """Las filas activas y recurrentes de los meses siguientes, de la misma categoría y moneda. `deleted_at
+    IS NULL` explícito: el filtro global no aplica a `update()` en bloque (mismo criterio que
+    `services/ledger.py`)."""
+    return db.query(models.Budget).filter(
+        models.Budget.user_id == fila.user_id,
+        models.Budget.category_id == fila.category_id,
+        models.Budget.currency == fila.currency,
+        models.Budget.deleted_at.is_(None),
+        models.Budget.is_recurring.is_(True),
+        (models.Budget.year > fila.year) | ((models.Budget.year == fila.year) & (models.Budget.month > fila.month)),
+    )
+
+
+def _fin_de_la_serie(db: Session, fila: models.Budget) -> tuple[int, int] | None:
+    """`(año, mes)` de la primera fila posterior que no se repite: ahí termina la serie, y una fila recurrente
+    más adelante es otra (D57-18)."""
+    corte = (
+        db.query(models.Budget.year, models.Budget.month)
+        .filter(
+            models.Budget.user_id == fila.user_id,
+            models.Budget.category_id == fila.category_id,
+            models.Budget.currency == fila.currency,
+            models.Budget.deleted_at.is_(None),
+            models.Budget.is_recurring.is_(False),
+            tuple_(models.Budget.year, models.Budget.month) > (fila.year, fila.month),
+        )
+        .order_by(models.Budget.year, models.Budget.month)
+        .first()
+    )
+    return tuple(corte) if corte else None
 
 
 @router.post("/", response_model=schemas.BudgetResponse)
@@ -89,7 +123,7 @@ def obtener_presupuestos(
     # Sin filtros se devuelve el historial completo sin generar nada nuevo — no hay un
     # período que "asegurar".
     if month is not None and year is not None:
-        ensure_recurring_budgets_for_period(db, current_user.id, month, year)
+        ensure_recurring_budgets_for_period(db, current_user.id, month, year, get_zoneinfo(current_user.timezone))
 
     query = db.query(models.Budget).filter(models.Budget.user_id == current_user.id)
 
@@ -121,8 +155,13 @@ def actualizar_presupuesto(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> models.Budget:
+    # `FOR UPDATE`: si el job de avisos marcara el umbral entre esta lectura y el commit, el límite nuevo
+    # se quedaría con lo ya avisado del anterior y no avisaría.
     presupuesto_db = (
-        db.query(models.Budget).filter(models.Budget.id == budget_id, models.Budget.user_id == current_user.id).first()
+        db.query(models.Budget)
+        .filter(models.Budget.id == budget_id, models.Budget.user_id == current_user.id)
+        .with_for_update()
+        .first()
     )
 
     if not presupuesto_db:
@@ -140,6 +179,10 @@ def actualizar_presupuesto(
     if not categoria:
         raise NotFoundError("La nueva categoría asignada no existe.")
 
+    era_recurrente = presupuesto_db.is_recurring
+    limite_anterior = presupuesto_db.amount_limit
+    origen = {campo: getattr(presupuesto_db, campo) for campo in ("category_id", "currency", "month", "year")}
+
     # Actualizamos los datos
     presupuesto_db.amount_limit = presupuesto_actualizado.amount_limit
     presupuesto_db.month = presupuesto_actualizado.month
@@ -148,8 +191,12 @@ def actualizar_presupuesto(
     # Fase 17 §17.2.5: `currency` se asignaba en silencio desde Fase 11 pero el handler
     # nunca la aplicaba — mismo patrón de bug que AccountUpdate.currency (docs/archive/TODO_resueltos.md).
     presupuesto_db.currency = presupuesto_actualizado.currency
-    era_recurrente = presupuesto_db.is_recurring
     presupuesto_db.is_recurring = presupuesto_actualizado.is_recurring
+
+    se_movio = any(getattr(presupuesto_db, campo) != valor for campo, valor in origen.items())
+    cambio_el_limite = presupuesto_db.amount_limit != limite_anterior
+    if se_movio or cambio_el_limite:
+        presupuesto_db.alerted_threshold = 0  # D57-4: lo ya avisado era de otro presupuesto
 
     # Editar la moneda puede chocar con el índice único ensanchado (otro presupuesto
     # activo para la misma categoría/período en la moneda nueva) — sin este try/except
@@ -158,19 +205,41 @@ def actualizar_presupuesto(
     try:
         # Desmarcar "Repetir cada mes" (True → False) significa "de aquí en adelante no
         # repitas": las filas activas posteriores de la misma serie (categoría y moneda
-        # resultantes) dejan de ser recurrentes, sin tocar montos. `deleted_at IS NULL`
-        # explícito: el filtro global no aplica a `update()` en bloque (mismo criterio que
-        # `services/ledger.py`).
+        # resultantes) dejan de ser recurrentes, sin tocar montos.
         if era_recurrente and not presupuesto_db.is_recurring:
-            db.query(models.Budget).filter(
-                models.Budget.user_id == current_user.id,
-                models.Budget.category_id == presupuesto_db.category_id,
-                models.Budget.currency == presupuesto_db.currency,
-                models.Budget.deleted_at.is_(None),
-                models.Budget.is_recurring.is_(True),
-                (models.Budget.year > presupuesto_db.year)
-                | ((models.Budget.year == presupuesto_db.year) & (models.Budget.month > presupuesto_db.month)),
-            ).update({"is_recurring": False, "updated_at": datetime.now(UTC)}, synchronize_session=False)
+            _posteriores_de_la_serie(db, presupuesto_db).update(
+                {"is_recurring": False, "updated_at": datetime.now(UTC)}, synchronize_session=False
+            )
+        elif era_recurrente and cambio_el_limite and not se_movio:
+            # D57-1: los meses ya generados copiaron el límite anterior; uno ajustado a mano ya no coincide.
+            posteriores = _posteriores_de_la_serie(db, presupuesto_db).filter(
+                models.Budget.amount_limit == limite_anterior
+            )
+            corte = _fin_de_la_serie(db, presupuesto_db)
+            if corte is not None:
+                posteriores = posteriores.filter(tuple_(models.Budget.year, models.Budget.month) < corte)
+            posteriores.update(
+                {
+                    "amount_limit": presupuesto_db.amount_limit,
+                    "alerted_threshold": 0,
+                    "updated_at": datetime.now(UTC),
+                },
+                synchronize_session=False,
+            )
+        misma_serie = all(getattr(presupuesto_db, campo) == origen[campo] for campo in ("category_id", "currency"))
+        se_adelanto = misma_serie and (presupuesto_db.year, presupuesto_db.month) < (origen["year"], origen["month"])
+        if era_recurrente and se_movio and not se_adelanto:
+            # D57-3: lápida en el lugar de origen; sin ella la generación perezosa lo recrearía (QA-024).
+            # Si solo pasó a un mes anterior no va (D57-17): el mes de origen le toca ahora a la propia serie.
+            db.add(
+                models.Budget(
+                    **origen,
+                    amount_limit=limite_anterior,
+                    is_recurring=True,
+                    user_id=current_user.id,
+                    deleted_at=datetime.now(UTC),
+                )
+            )
         db.commit()
     except IntegrityError:
         db.rollback()

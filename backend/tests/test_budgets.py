@@ -278,16 +278,16 @@ class TestRecurringBudgets:
             (1, 2, 2030),  # enero → febrero
             (11, 12, 2030),  # el mes 12 es el borde superior de `month`
             (12, 1, 2031),  # salto de año, con enero como borde inferior
-            (5, 6, 2020),  # 2020 es el borde inferior de `year`
+            (5, 6, 2100),  # 2100 es el borde superior de `year`
         ],
-        ids=["febrero", "diciembre", "salto-de-ano", "year-2020"],
+        ids=["febrero", "diciembre", "salto-de-ano", "year-2100"],
     )
     def test_periodo_valido_sigue_generando(
         self, client, auth_headers, make_category, month_plantilla, month_objetivo, year
     ):
         """Regresión de QA-023: el `Query(ge=1, le=12)` / `(ge=2020, le=2100)` del listado no
         puede haberorado los períodos legítimos. Casos borde a propósito (mes 1, mes 12 y el
-        año más bajo permitido), porque un `ge`/`le` mal puesto solo se nota en los bordes.
+        año más alto permitido), porque un `ge`/`le` mal puesto solo se nota en los bordes.
         """
         categoria = make_category(auth_headers, name="Mercado", type="expense")
         anio_plantilla = year - 1 if month_objetivo < month_plantilla else year
@@ -304,6 +304,13 @@ class TestRecurringBudgets:
         assert filas[0]["year"] == year
         assert Decimal(str(filas[0]["amount_limit"])) == Decimal("750.00")
         assert filas[0]["is_recurring"] is True
+
+    def test_el_primer_ano_valido_se_acepta_sin_generar(self, client, auth_headers, make_category):
+        """2020 es el borde inferior de `year`: se puede consultar, pero es un mes cerrado (Fase 57, D57-2)."""
+        categoria = make_category(auth_headers, name="Mercado", type="expense")
+        self._crear_presupuesto(client, auth_headers, categoria, month=5, year=2020)
+        response = client.get("/api/v1/budgets/", params={"month": 6, "year": 2020}, headers=auth_headers)
+        assert (response.status_code, response.json()) == (200, [])
 
     def test_presupuesto_recurrente_borrado_no_reaparece_al_recargar(self, client, auth_headers, make_category):
         """QA-024 end-to-end: borrar un recurrente del mes en curso tiene que aguantar la recarga.

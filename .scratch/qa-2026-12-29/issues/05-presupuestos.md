@@ -1,6 +1,6 @@
 # 05 — Presupuestos y avisos (Fase 57)
 
-Status: open
+Status: resolved
 Blocked by: 02
 Flujo: completo (`docs/specs/fase_57_spec.md`), con migración (skill `alembic-migration`).
 Hallazgos: QA-047, QA-053, QA-054, QA-055, QA-056 y decisiones 6 y 11.
