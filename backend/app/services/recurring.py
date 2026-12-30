@@ -387,23 +387,31 @@ def pendientes(db: Session, user: models.User, ahora: datetime) -> list[dict]:
     return salida
 
 
-def por_pagar_este_mes(db: Session, user: models.User, ahora: datetime) -> dict[str, Decimal]:
-    """Gastos recurrentes sin resolver hasta el último día del mes en curso, por moneda (Fase 46,
-    D46-1, D46-2). Incluye todas las vencidas, sin el tope de 12 de `pendientes`. Lo que se paga con
-    un sobre activo resta solo lo que le falte al sobre, sumando por sobre para que dos reglas no
-    usen el mismo saldo (D46-7)."""
+def por_pagar_por_cuenta(db: Session, user: models.User, ahora: datetime) -> dict[models.Account, Decimal]:
+    """Gastos recurrentes sin resolver hasta el último día del mes en curso, por cuenta (Fase 46,
+    D46-1, D46-2; Fase 60, D60-7). Incluye todas las vencidas, sin el tope de 12 de `pendientes`. Lo
+    que se paga con un sobre activo resta solo lo que le falte al sobre, sumando por sobre para que
+    dos reglas no usen el mismo saldo (D46-7). Un sobre solo paga reglas de su cuenta (D46-9)."""
     hoy = dia_local(ahora, get_zoneinfo(user.timezone))
     hasta = fin_de_mes(hoy)
-    grupos: dict[tuple[str, int | None], Decimal] = defaultdict(lambda: Decimal("0.00"))
+    cero = Decimal("0.00")
+    grupos: dict[tuple[models.Account, int | None], Decimal] = defaultdict(lambda: cero)
     for regla, cuenta in _reglas_vigentes(db, user):
         if regla.type == "expense":
             fechas = ocurrencias_en(regla.start_date, regla.frequency, regla.next_date, hasta, TOPE_PROYECCION)
-            grupos[(cuenta.currency, regla.fund_id)] += regla.amount * len(fechas)
+            grupos[(cuenta, regla.fund_id)] += regla.amount * len(fechas)
     saldos = funds_service.saldos_activos(db, user.id, {f for _, f in grupos if f is not None})
-    cero = Decimal("0.00")
-    total: dict[str, Decimal] = defaultdict(lambda: cero)
-    for (moneda, fondo_id), monto in grupos.items():
-        total[moneda] += max(cero, monto - saldos.get(fondo_id, cero))
+    total: dict[models.Account, Decimal] = defaultdict(lambda: cero)
+    for (cuenta, fondo_id), monto in grupos.items():
+        total[cuenta] += max(cero, monto - saldos.get(fondo_id, cero))
+    return dict(total)
+
+
+def por_pagar_este_mes(db: Session, user: models.User, ahora: datetime) -> dict[str, Decimal]:
+    """`por_pagar_por_cuenta` sumado por moneda (Fase 46)."""
+    total: dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
+    for cuenta, monto in por_pagar_por_cuenta(db, user, ahora).items():
+        total[cuenta.currency] += monto
     return dict(total)
 
 

@@ -9,7 +9,7 @@ import { formatCurrency, getApiError } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import { useConfirmStore } from '@/store/useConfirmStore';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
-import { useAccounts } from '@/lib/hooks/useAccounts';
+import { useAccounts, useAccountsAvailability } from '@/lib/hooks/useAccounts';
 import { invalidateAfterAccountChange } from '@/lib/invalidateAfterRename';
 import { queryKeys } from '@/lib/queryKeys';
 import AmountInput from '@/components/ui/AmountInput';
@@ -17,6 +17,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
+import AccountAvailability, { hasCommitments } from '@/components/accounts/AccountAvailability';
 import NetWorthLine from '@/components/cdts/NetWorthLine';
 import SummaryCard from '@/components/ui/SummaryCard';
 import Skeleton from '@/components/ui/Skeleton';
@@ -83,6 +84,25 @@ export default function AccountsPage() {
     queryKey: queryKeys.dashboard.summary(),
     queryFn: async () => (await api.get('dashboard/summary')).data,
   });
+
+  // Fase 60: el desglose de cada tarjeta. Si falla, la tarjeta se queda solo con el saldo (D60-13).
+  const { data: availability } = useAccountsAvailability();
+  const availabilityOf = (accountId: number) =>
+    availability?.find((row) => row.account_id === accountId);
+
+  /** Las mismas cifras por moneda, del resumen del dashboard (D60-11). */
+  const totalsOf = (currency: string) => {
+    if (!monthSummary) return undefined;
+    const of = (list: BalanceByCurrency[]) =>
+      list.find((row) => row.currency === currency)?.total ?? 0;
+    return {
+      currency,
+      committed: of(monthSummary.committed),
+      free_to_spend: of(monthSummary.free_to_spend),
+      pending_recurring: of(monthSummary.pending_recurring),
+      free_this_month: of(monthSummary.free_this_month),
+    };
+  };
 
   const createAccountMutation = useMutation({
     mutationFn: async (newAccount: CreateAccountPayload) => {
@@ -268,11 +288,23 @@ export default function AccountsPage() {
             className="col-span-full"
           />
         ) : balancesSummary && balancesSummary.length > 0 ? (
-          balancesSummary.map((b) => (
-            <SummaryCard key={b.currency} label="Balance Total" elevated>
-              <p>{formatCurrency(b.total, b.currency)}</p>
-            </SummaryCard>
-          ))
+          balancesSummary.map((b) => {
+            const totals = totalsOf(b.currency);
+            return (
+              <SummaryCard
+                key={b.currency}
+                label="Balance Total"
+                elevated
+                secondaryStats={
+                  hasCommitments(totals) ? (
+                    <AccountAvailability figures={totals} linked className="w-full" />
+                  ) : undefined
+                }
+              >
+                <p>{formatCurrency(b.total, b.currency)}</p>
+              </SummaryCard>
+            );
+          })
         ) : (
           <SummaryCard label="Balance Total" elevated>
             <p>{formatCurrency(0, user?.preferred_currency || 'COP')}</p>
@@ -322,6 +354,7 @@ export default function AccountsPage() {
                 <p className="text-text font-sans text-xl font-semibold tabular-nums sm:text-2xl">
                   {formatCurrency(account.balance, account.currency)}
                 </p>
+                <AccountAvailability figures={availabilityOf(account.id)} className="mt-3" />
               </div>
             </Link>
 

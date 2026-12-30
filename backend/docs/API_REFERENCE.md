@@ -501,6 +501,14 @@ con la suma de todas las tarjetas listadas en la vista de cuentas (Fase 11 §11.
 
 Salida: array de `{currency, total}`.
 
+### `GET /api/v1/accounts/availability` (Fase 60)
+
+Qué parte del saldo de cada cuenta está comprometida hoy. Una fila por cuenta, ordenadas por id:
+`account_id`, `currency`, `balance`, `committed` (sobres activos), `free_to_spend` (`balance − committed`),
+`pending_recurring` (gastos recurrentes sin resolver hasta fin de mes, menos lo que cubre su sobre) y
+`free_this_month` (`free_to_spend − pending_recurring`). Los dos resultados pueden ser negativos. Mismas reglas
+que `GET /dashboard/summary`: sumadas por moneda, las filas dan sus cifras.
+
 ### `GET /api/v1/accounts/{account_id}`
 
 Devuelve una cuenta del usuario autenticado.

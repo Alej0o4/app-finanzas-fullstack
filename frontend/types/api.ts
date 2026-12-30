@@ -560,6 +560,21 @@ export interface CategoryDistributionItem {
 /** Balance del mes de una cuenta puntual (GET /accounts/{id}/monthly-summary, Fase 17 §17.1).
  *  Los montos Decimal pueden llegar serializados como `string` en JSON (Decisión 15.6) —
  *  normalizar con `Number(...)` al pintar. */
+/** Fase 60: qué parte del saldo de una cuenta está comprometida hoy (`GET /accounts/availability`). */
+export interface AccountAvailability {
+  account_id: number;
+  currency: string;
+  balance: number;
+  /** Sobres activos de la cuenta. */
+  committed: number;
+  /** `balance - committed`, del backend. Puede ser negativo. */
+  free_to_spend: number;
+  /** Recurrentes sin resolver hasta fin de mes, menos lo que cubre su sobre. */
+  pending_recurring: number;
+  /** `free_to_spend - pending_recurring`, del backend. Puede ser negativo. */
+  free_this_month: number;
+}
+
 export interface AccountMonthlySummary {
   currency: string;
   monthly_income: number;

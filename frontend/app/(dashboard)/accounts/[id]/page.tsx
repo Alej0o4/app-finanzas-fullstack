@@ -6,7 +6,7 @@ import { ArrowLeft, Wallet, PieChart, Tags } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { monthOfDay, monthRange } from '@/lib/dateRanges';
+import { categoryDetailHref, monthOfDay, monthRange } from '@/lib/dateRanges';
 import { todayInZone } from '@/lib/dates';
 import { useTimezone } from '@/lib/hooks/useTimezone';
 import { formatCurrency, getApiError } from '@/lib/utils';
@@ -19,13 +19,15 @@ import {
   useUpdateTransaction,
 } from '@/lib/hooks/useTransactions';
 import { useDeleteTransferWithToast } from '@/lib/hooks/useTransfers';
-import { useAccounts } from '@/lib/hooks/useAccounts';
+import { useAccounts, useAccountsAvailability } from '@/lib/hooks/useAccounts';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
 import Skeleton from '@/components/ui/Skeleton';
 import Button from '@/components/ui/Button';
 import TransferModal from '@/components/modals/TransferModal';
 import TransactionList from '@/components/transactions/TransactionList';
 import EmptyState from '@/components/ui/EmptyState';
+import ShowMoreButton from '@/components/ui/ShowMoreButton';
+import AccountAvailability from '@/components/accounts/AccountAvailability';
 import BudgetRing from '@/components/charts/BudgetRing';
 import CategoryBreakdownBars from '@/components/charts/CategoryBreakdownBars';
 import AccountMonthlyBalanceCard from '@/components/charts/AccountMonthlyBalanceCard';
@@ -41,6 +43,9 @@ import type {
 import type { components } from '@/types/generated/api';
 
 type AccountReconcileResponse = components['schemas']['AccountReconcileResponse'];
+
+/** Movimientos a la vista antes de «Ver más» (Fase 60, D60-4). */
+const VISIBLE_MOVEMENTS = 5;
 
 export default function AccountDetailPage() {
   const { id } = useParams();
@@ -81,8 +86,15 @@ export default function AccountDetailPage() {
   } = useMovementPages(movementsParams, { pageCount: 1, pageSize: 20, enabled: true });
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null);
 
+  const [showAllMovements, setShowAllMovements] = useState(false);
+
   const { data: categories } = useCategories();
   const { data: allAccounts } = useAccounts();
+  const {
+    data: availability,
+    isLoadingError: availabilityError,
+    refetch: refetchAvailability,
+  } = useAccountsAvailability();
 
   // ── Fase 17 §17.1: analítica por cuenta ──────────────────────────────────────────────
   // Balance del mes de esta cuenta (GET /accounts/{id}/monthly-summary, Decisión 17.1.4).
@@ -221,7 +233,7 @@ export default function AccountDetailPage() {
 
       <div className="bg-surface border-border/70 max-w-sm rounded-3xl border p-6">
         <p className="text-text-muted text-xs font-medium tracking-wider uppercase">
-          Saldo disponible
+          Saldo en cuenta
         </p>
         <p className="text-text mt-2 font-sans text-4xl font-bold tabular-nums">
           {formatCurrency(account.balance, account.currency)}
@@ -231,6 +243,18 @@ export default function AccountDetailPage() {
         <p className="text-text-muted mt-1 text-xs">
           Saldo inicial: {formatCurrency(account.opening_balance, account.currency)}
         </p>
+        {/* Fase 60 (D60-2): qué parte del saldo está comprometida, con las reglas del dashboard. */}
+        <AccountAvailability
+          figures={availability?.find((row) => row.account_id === account.id)}
+          linked
+          className="border-border/50 mt-4 border-t pt-4"
+        />
+        {availabilityError && (
+          <QueryErrorState
+            message="No se pudo cargar lo apartado y pendiente de esta cuenta."
+            onRetry={() => refetchAvailability()}
+          />
+        )}
         <Button
           variant="secondary"
           size="sm"
@@ -292,16 +316,21 @@ export default function AccountDetailPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {budgetsProgress.map((budget, index) => (
-              <BudgetRing
+              <Link
                 key={budget.budget_id || `budget-ring-${index}`}
-                categoryName={budget.category_name}
-                categoryIcon={budget.category_icon}
-                budgetAmount={Number(budget.amount_limit)}
-                spentAmount={Number(budget.spent)}
-                percentage={Number(budget.percentage)}
-                fundCovered={Number(budget.fund_covered)}
-                currency={budget.currency}
-              />
+                href={categoryDetailHref(budget.category_id, { year, month }, budget.currency)}
+                className="focus-visible:ring-primary block rounded-2xl transition-transform focus-visible:ring-2 focus-visible:outline-none active:scale-[0.99]"
+              >
+                <BudgetRing
+                  categoryName={budget.category_name}
+                  categoryIcon={budget.category_icon}
+                  budgetAmount={Number(budget.amount_limit)}
+                  spentAmount={Number(budget.spent)}
+                  percentage={Number(budget.percentage)}
+                  fundCovered={Number(budget.fund_covered)}
+                  currency={budget.currency}
+                />
+              </Link>
             ))}
           </div>
         )}
@@ -330,7 +359,7 @@ export default function AccountDetailPage() {
         <h2 className="text-text font-sans text-lg font-bold">Historial de movimientos</h2>
 
         <TransactionList
-          items={movements}
+          items={showAllMovements ? movements : movements.slice(0, VISIBLE_MOVEMENTS)}
           accounts={allAccounts}
           categories={categories}
           total={movementsTotal}
@@ -344,12 +373,19 @@ export default function AccountDetailPage() {
           isError={!!movementsError && movements.length === 0}
           onRetry={retryMovements}
           footer={
-            <Link
-              href={`/transactions?account=${id}`}
-              className="text-primary hover:text-primary-dark border-border/40 block border-t py-4 text-center text-sm font-medium transition-colors"
-            >
-              Ver todos los movimientos ({movementsTotal})
-            </Link>
+            <div className="border-border/40 border-t text-center">
+              <ShowMoreButton
+                hiddenCount={movements.length - VISIBLE_MOVEMENTS}
+                expanded={showAllMovements}
+                onToggle={() => setShowAllMovements((prev) => !prev)}
+              />
+              <Link
+                href={`/transactions?account=${id}`}
+                className="text-primary hover:text-primary-dark block py-4 text-sm font-medium transition-colors"
+              >
+                Ver todos los movimientos ({movementsTotal})
+              </Link>
+            </div>
           }
         />
       </div>

@@ -372,6 +372,8 @@ Spec: `docs/specs/fase_35_spec.md`; dirección en `docs/VISION_FINANZAS_RESPONSA
   sobre **todas** las cuentas y los sobres activos; foto de hoy, independiente del mes consultado. Puede
   ser **negativo** y eso **no bloquea nada** (no se impide gastar ni aportar): se informa. El flujo
   mensual sigue siendo la cifra principal del dashboard.
+- **Por cuenta (Fase 60, `GET /accounts/availability`):** las mismas cifras, y "Libre este mes", para cada cuenta. Un sobre
+  resta en la cuenta que lo respalda y un recurrente en la suya; la suma por moneda es la del dashboard.
 - **Límites aceptados:** el detalle de un sobre devuelve sus 50 movimientos más recientes, sin paginación. No hay
   endpoint para ajustar su saldo: se corrige aportando o retirando.
 

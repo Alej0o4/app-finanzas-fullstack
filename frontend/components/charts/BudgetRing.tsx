@@ -59,7 +59,7 @@ export default function BudgetRing({
   const ringColorClass = isDanger ? 'text-danger' : isWarning ? 'text-warning' : 'text-primary';
 
   return (
-    <div className="bg-surface border-border/70 group hover:border-text-muted/30 relative flex flex-col items-center justify-center rounded-2xl border p-4 transition-colors sm:p-6">
+    <div className="bg-surface border-border/70 group hover:border-text-muted/30 relative flex h-full flex-col items-center justify-center rounded-2xl border p-4 transition-colors sm:p-6">
       {isOverBudget && (
         <div
           className="text-danger absolute top-3 right-3 animate-pulse sm:top-4 sm:right-4"

@@ -9,6 +9,17 @@
 
 ---
 
+## Fase 60: sobres y comprometido por cuenta (2026-12-30)
+
+Backend, sin migración, y frontend. Spec `docs/specs/fase_60_spec.md`.
+
+- **Cuentas:** cada tarjeta, el balance total y el detalle muestran cuánto está apartado en sobres, cuánto falta por pagar este mes y
+  cuánto queda libre, con las reglas del dashboard. Sin nada comprometido se ven como antes. "Saldo disponible" pasa a "Saldo en cuenta".
+- **Historial del detalle:** 5 movimientos a la vista, y "Ver más" despliega hasta 20.
+- **Presupuestos del detalle:** cada anillo lleva al detalle de su categoría, como en el dashboard.
+
+---
+
 ## Fix: ajustes menores de la evaluación de QA (2026-12-30)
 
 Sin migración. Cambia la imagen de Postgres a 16.16 (**conviene un `pg_dump` previo**). QA-057, QA-066, QA-067 y QA-068 de la [evaluación de QA](QA_2026-12-29.md).

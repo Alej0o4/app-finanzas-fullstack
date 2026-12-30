@@ -57,6 +57,8 @@ Las claves deben mantenerse consistentes entre páginas y componentes.
 - `dashboard-category-breakdown` (Fase 11 §11.4) — con segmentos opcionales de mes y moneda
   (Fase 29 §F2).
 - `accounts-summary` (Fase 11 §11.5)
+- `['dashboardSummary', 'accounts']` (Fase 60) — `GET /accounts/availability` (`useAccountsAvailability`). Cuelga
+  de `dashboardSummary` a propósito: lo que cambia saldos, sobres o recurrentes ya invalida ese prefijo.
 - `notifications` (Fase 13 §13.5)
 - `notifications-unread-count` (Fase 13 §13.5)
 - `apiKeys` (Fase 16 §16.1) — lista de API keys propias (`GET /api-keys/`); se invalida tras
@@ -75,7 +77,8 @@ Las claves deben mantenerse consistentes entre páginas y componentes.
     (`transactions.byCategory(id)`) NO cambian (no llevan el
     `limit` como segmento) y las invalidaciones existentes siguen valiendo. El de cuenta usa desde
     QA-062 `useMovementPages` (`GET /movements/`, `transactions.movements(...)`): incluye las
-    transferencias y su total es el de `/transactions?account=<id>`. Debajo de la
+    transferencias y su total es el de `/transactions?account=<id>`. Desde la Fase 60 muestra 5 y
+    "Ver más" despliega el resto de los 20, sin otra petición. Debajo de la
     lista, un link "Ver todos los movimientos (N)" (`N = total` de la respuesta, sin aplicar
     el límite) a `/transactions?account=<id>` o `?category=<id>`, que sí filtra y pagina.
 - `account-category-breakdown` (Fase 17 §17.1) — desglose de gastos del mes por categoría,

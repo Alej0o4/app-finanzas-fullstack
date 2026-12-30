@@ -78,6 +78,10 @@ El backend expone además `POST /api/v1/auth/password-reset/request`, `POST /api
 
 - `GET /api/v1/accounts/`
 - `GET /api/v1/accounts/summary` — saldo total por moneda de **TODAS** las cuentas del usuario (Fase 11 §11.5). Devuelve `BalanceByCurrency[]`. Alimenta el encabezado de `accounts/page.tsx`, para que el total coincida con las tarjetas listadas.
+- `GET /api/v1/accounts/availability` (Fase 60) — sobres y recurrentes pendientes por cuenta. Devuelve
+  `AccountAvailability[]`: `{ account_id, currency, balance, committed, free_to_spend, pending_recurring,
+free_this_month }`, con los montos como `string`. Alimenta `components/accounts/AccountAvailability.tsx` en
+  `/accounts` y `/accounts/[id]`; el total por moneda de `/accounts` sale de `dashboard/summary`.
 - `GET /api/v1/accounts/{account_id}`
 - `GET /api/v1/accounts/{account_id}/monthly-summary` (Fase 17 §17.1.2, Decisión 17.1.2,
   actualizado Fase 30 B2) — saldo/balance del mes de **una sola cuenta**, derivado de sus
