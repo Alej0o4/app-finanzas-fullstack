@@ -95,6 +95,21 @@ describe('TransferModal: cambio de moneda (QA-044)', () => {
     });
   });
 
+  it('teclear la tasa "4.000" manda 4000 pesos por dólar (Fase 55)', async () => {
+    const user = await montar();
+    await user.selectOptions(screen.getByLabelText('Desde'), '1');
+    await user.selectOptions(screen.getByLabelText('Hacia'), '3');
+    await user.type(screen.getByLabelText('Monto que sale (COP)'), '400.000');
+    await user.click(screen.getByRole('button', { name: 'Indicar tasa' }));
+    await user.type(screen.getByLabelText('Tasa (COP por 1 USD)'), '4.000');
+    await user.click(screen.getByRole('button', { name: 'Transferir' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({
+      amount_out: 400000,
+      exchange_rate: '4000',
+    });
+  });
+
   it('una transferencia nueva COP→USD sin monto de entrada no se envía', async () => {
     const user = await montar();
     await user.selectOptions(screen.getByLabelText('Desde'), '1');

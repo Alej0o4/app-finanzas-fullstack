@@ -9,6 +9,16 @@
 
 ---
 
+## Fase 55: decimales y miles al teclear (2026-12-30)
+
+Solo frontend. Spec `docs/specs/fase_55_spec.md`. Reemplaza D41-3 de la Fase 41 y corrige QA-059.
+
+- **El punto pasa a miles con el tercer dígito:** teclear `1.500` son mil quinientos y `4.000` como tasa, cuatro mil. Antes guardaba 1,50 y 4. El campo muestra el cambio al instante.
+- **`1.5` y `1.50`** siguen siendo 1,5, y la coma es siempre decimal.
+- **Pegar `$50.000,00.`** guarda 50.000 y no 5.000.000: se ignoran los separadores sueltos de los extremos.
+
+---
+
 ## Fix: backups y restauración (2026-12-30)
 
 Solo scripts. QA-043 y QA-050 de la [evaluación de QA](QA_2026-12-29.md). Uso en [BACKUPS.md](BACKUPS.md).

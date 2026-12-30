@@ -15,7 +15,9 @@ import {
   applyAmountInput,
   applyAmountPaste,
   cleanToDisplay,
+  NO_DOTS,
   type AmountInputResult,
+  type DotMemory,
 } from '@/lib/amountFormat';
 
 import Input from './Input';
@@ -38,8 +40,9 @@ interface AmountInputProps extends Omit<
 
 /**
  * Campo de dinero (Fase 41). Muestra el monto con miles es-CO (`15.000.000`, `1.234,50`) mientras
- * se escribe, pero el formulario siempre ve el valor limpio. Al teclear, `.` y `,` son siempre el
- * decimal; al pegar rige la heurística de `interpretPasted`. Tope: 12 enteros y 2 decimales.
+ * se escribe, pero el formulario siempre ve el valor limpio. Al teclear, `,` es siempre el decimal y
+ * `.` también, hasta el tercer dígito: ahí pasa a miles (Fase 55, `1.500` es mil quinientos). Al
+ * pegar rige la heurística de `interpretPasted`. Tope: 12 enteros y 2 decimales.
  * La validación sigue siendo `validateAmountText` sobre el valor limpio.
  */
 const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>((props, forwardedRef) => {
@@ -51,8 +54,10 @@ const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>((props, forwa
   // Último valor limpio que conoce este campo: si `value` cambia desde afuera (abrir editar,
   // resetear el formulario) se resincroniza el texto visible.
   const [knownClean, setKnownClean] = useState(value);
+  const [dots, setDots] = useState<DotMemory>(NO_DOTS);
   if (value !== knownClean) {
     setKnownClean(value);
+    setDots(NO_DOTS);
     setText(cleanToDisplay(value));
   }
 
@@ -75,7 +80,7 @@ const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>((props, forwa
     }
   }, [text]);
 
-  function commit(result: AmountInputResult, target: HTMLInputElement) {
+  function commit(result: AmountInputResult & { dots?: DotMemory }, target: HTMLInputElement) {
     if (result.display === text) {
       // Texto sin cambios (p. ej. una letra rechazada): React no re-renderiza, así que se
       // restauran a mano el valor visible y el cursor.
@@ -86,6 +91,7 @@ const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>((props, forwa
       setText(result.display);
     }
     setKnownClean(result.clean);
+    setDots(result.dots ?? NO_DOTS);
     onChange(result.clean);
   }
 
@@ -98,6 +104,7 @@ const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>((props, forwa
       applyAmountInput(text, target.value, target.selectionStart ?? target.value.length, {
         maxDecimals,
         typed,
+        dots,
       }),
       target
     );

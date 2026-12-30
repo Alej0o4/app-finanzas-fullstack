@@ -10,7 +10,6 @@
 Los hallazgos de la [evaluación de QA del 2026-12-29](QA_2026-12-29.md), un ticket por PR. Orden, dependencias y cómo
 empezar cada uno: [plan](../.scratch/qa-2026-12-29/plan.md).
 
-- [ ] [03](../.scratch/qa-2026-12-29/issues/03-decimales.md) Decimales y miles (Fase 55): QA-059 y decisión 1.
 - [ ] [04](../.scratch/qa-2026-12-29/issues/04-sobres.md) Sobres (Fase 56): QA-048 y decisiones 4, 5, 7 y 8.
 - [ ] [05](../.scratch/qa-2026-12-29/issues/05-presupuestos.md) Presupuestos y avisos (Fase 57): QA-047, QA-053, QA-054, QA-055, QA-056 y decisiones 6 y 11.
 - [ ] [06](../.scratch/qa-2026-12-29/issues/06-reintentos.md) Reintentos y ediciones simultáneas (Fase 58): QA-051, QA-052, QA-060 y decisiones 2, 9 y 10.

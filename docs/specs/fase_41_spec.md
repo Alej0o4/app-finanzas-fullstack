@@ -75,7 +75,8 @@ se envía no cambia: el formulario sigue recibiendo el valor limpio (`"15000000"
   enviar y `validateAmountText` quedan **sin cambios**. `validateAmountText` **no se migra** para
   recibir texto formateado: se valida siempre el valor limpio (resuelve el pendiente 3 del grilling).
   Un valor limpio que no es válido (p. ej. `""`) no rompe el campo.
-- **D41-3 · Entrada de decimales** (D-A1, D-A2). Se acepta coma o punto como decimal: el **primero**
+- **D41-3 · Entrada de decimales** (D-A1, D-A2). *Reemplazada por la Fase 55 (`fase_55_spec.md`): el punto
+  tecleado pasa a miles con el tercer dígito.* Se acepta coma o punto como decimal: el **primero**
   que se teclee o pegue en una posición fuera del grupo de miles; los demás separadores se ignoran.
   Los miles los inserta el campo solo, con `.` (es-CO). Máximo 2 decimales y 12 enteros mientras se
   escribe (tope en el campo, igual que el servidor y `validateAmountText`). Decimales siempre

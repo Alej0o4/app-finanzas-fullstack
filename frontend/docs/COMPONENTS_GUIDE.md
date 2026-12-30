@@ -166,9 +166,12 @@ formularios usan para el foco automático al error) y muestra el texto con miles
   quedan iguales: se valida siempre el valor limpio.
 - `currency?` (`COP`/`USD`/`EUR`) muestra el código como prefijo dentro del campo (prop `prefixText`
   de `Input`); pasarlo donde el formulario ya conoce la cuenta o la moneda.
-- Al **teclear**, `.` y `,` son siempre el decimal (el segundo se ignora); al **pegar** rige la
-  heurística de `interpretPasted` (`1.500` y `1,500` son miles; `1.500,25` y `1,500.25` decimal).
-  Tope: 12 enteros y 2 decimales. Sin `min`/`max`/`step`.
+- Al **teclear**, `,` es siempre el decimal. `.` también, hasta el tercer dígito: ahí pasa a miles y el
+  campo lo muestra (`1.50` es 1,5; `1.500`, mil quinientos; `0.500` nunca son miles). El campo recuerda
+  cuál se tecleó en `dots` (`DotMemory`, Fase 55).
+- Al **pegar** rige la heurística de `interpretPasted` (`1.500` y `1,500` son miles; `1.500,25` y
+  `1,500.25` decimal), que ignora los separadores sueltos de los extremos (`$50.000,00.`).
+- Tope: 12 enteros y 2 decimales. Sin `min`/`max`/`step`.
 - Si `value` cambia desde afuera (abrir editar, resetear), el texto visible se resincroniza.
 - La lógica pura vive en `lib/amountFormat.ts` y se prueba con `pnpm test` (vitest).
 - No migran: porcentajes (Tasa E.A. del CDT) ni conteos (meses del sobre); siguen con `type="number"`.
