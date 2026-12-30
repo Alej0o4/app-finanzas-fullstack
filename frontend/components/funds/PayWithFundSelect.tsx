@@ -37,7 +37,10 @@ export default function PayWithFundSelect({
     ) ?? [];
 
   if (placeholder && (placeholder.accountsLoading || isLoading)) return <FieldSkeleton />;
-  if (!accountId || options.length === 0) return null;
+  // El sobre elegido pudo archivarse o borrarse en otro dispositivo: se muestra para poder quitarlo.
+  const isMissing =
+    value !== '' && funds !== undefined && !options.some((f) => String(f.id) === value);
+  if (!accountId || (options.length === 0 && !isMissing)) return null;
 
   return (
     <Select
@@ -47,6 +50,7 @@ export default function PayWithFundSelect({
       className="bg-background"
     >
       <option value="">Ninguno</option>
+      {isMissing && <option value={value}>Sobre no disponible</option>}
       {options.map((fund) => (
         <option key={fund.id} value={fund.id}>
           {fund.name} · {formatCurrency(Number(fund.balance), fund.currency)}

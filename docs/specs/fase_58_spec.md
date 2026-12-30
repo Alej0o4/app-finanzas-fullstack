@@ -39,7 +39,11 @@ borrar una cuenta mientras se registra un gasto deja el gasto en otra moneda o e
 - **D58-14 — Un refresco fallido no borra la pantalla.** Las vistas muestran el error solo si no tienen datos (`isLoadingError`). Antes,
   un fallo en segundo plano reemplazaba la página y cerraba el formulario abierto en ella.
 - **D58-15 — Lo que no se refresca.** La verificación de correo: su enlace es de un solo uso.
-- **D58-16 — Un solo hook.** `useIdempotencyKey` guarda la firma y la clave, y lo usan los cuatro formularios que reintentan.
+- **D58-16 — Un solo hook.** `useIdempotencyKey` guarda la firma y la clave de cada envío, y lo usan los cuatro formularios que reintentan.
+  Las recuerda todas hasta guardar: cambiar el monto y volver al primero también es repetir. *(Sale de la revisión.)*
+- **D58-17 — Formularios abiertos durante un refresco.** *(Sale de la revisión.)* "Editar sobre" compara contra el sobre como estaba al
+  abrir; "Ya lo pagué" no refresca con el diálogo abierto; "Gasto rápido" fija su cuenta por defecto; un sobre elegido que ya no
+  existe se ve como "Sobre no disponible" y se puede quitar. `GET /accounts/` se ordena por id.
 
 ## Límites aceptados
 
@@ -61,6 +65,7 @@ borrar una cuenta mientras se registra un gasto deja el gasto en otra moneda o e
 - Cuenta: cambio de moneda y borrado simultáneos con crear y con mover, en Postgres.
 - Frontend: clave estable al reintentar y nueva al cambiar algo, en los tres formularios. Edición sobre caché vieja y con error de
   lectura. Un refresco fallido no cierra el formulario abierto.
+- Sin prueba propia: D58-15, una opción de una línea.
 - Navegador: reintento de una transferencia, edición con la caché vieja y volver a la pestaña con un formulario abierto.
 
 ## Orden de ejecución
@@ -70,7 +75,7 @@ borrar una cuenta mientras se registra un gasto deja el gasto en otra moneda o e
 3. `[backend]` `api/transactions.py`: moneda, bloqueo y lectura por id (D58-5, D58-6, D58-9 a D58-12). Depende de: —
 4. `[frontend]` `useIdempotencyKey` y los formularios (D58-1, D58-2, D58-16). Depende de: 2
 5. `[frontend]` `EditTransactionModal` y las tres páginas que lo abren (D58-3, D58-13). Depende de: 3
-6. `[frontend]` `QueryProvider`, estados de error y verificación de correo (D58-4, D58-14, D58-15). Depende de: —
+6. `[frontend]` `QueryProvider`, estados de error, verificación de correo y formularios abiertos (D58-4, D58-14, D58-15, D58-17). Depende de: —
 7. `[docs]` `API_REFERENCE.md`, `API_CONTRACT.md`, `BUSINESS_RULES.md`, `STATE_AND_FETCHING.md`, `hechos-por-fase.md`, changelog, TODO y
    ticket. Depende de: 2, 3, 4, 5, 6
 8. `[verif]` Navegador, `/run-tests`, revisión y `/analyze-spec 58 cierre`. Depende de: 7

@@ -507,7 +507,7 @@ Devuelve una cuenta del usuario autenticado.
 
 ### `GET /api/v1/accounts/`
 
-Lista las cuentas del usuario autenticado.
+Lista las cuentas del usuario autenticado, ordenadas por id.
 
 ### `PUT /api/v1/accounts/{account_id}`
 

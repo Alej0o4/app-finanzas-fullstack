@@ -72,7 +72,10 @@ export default function TransactionCaptureForm({
     [categories, type]
   );
 
-  const effectiveAccountId = accountId || (accounts?.length ? String(accounts[0].id) : '');
+  // La primera cuenta se fija al llegar la lista: un refresco con el formulario abierto podría traer otra.
+  const [defaultAccountId, setDefaultAccountId] = useState('');
+  if (defaultAccountId === '' && accounts?.length) setDefaultAccountId(String(accounts[0].id));
+  const effectiveAccountId = accountId || defaultAccountId;
 
   const { keyFor, renew } = useIdempotencyKey();
   const createMutation = useMutation({

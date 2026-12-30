@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import LinkPaymentModal from '@/components/recurring/LinkPaymentModal';
 import FundDetailPage from '@/app/(dashboard)/funds/[id]/page';
 import TransactionCaptureForm from '@/components/forms/TransactionCaptureForm';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
@@ -13,7 +14,7 @@ import QueryProvider from '@/components/QueryProvider';
 import { api } from '@/lib/api';
 import type { Account, Category, Transaction } from '@/types/api';
 
-vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '5' }),
   useRouter: () => ({ push: vi.fn() }),
@@ -46,6 +47,8 @@ const sobre = {
   kind: 'goal',
   status: 'active',
   required_contribution: null,
+  monthly_contribution: null,
+  target_date: null,
   entries: [],
   linked_expenses: [],
 };
@@ -126,11 +129,14 @@ describe.each([
     await enviar(2);
     await user.type(screen.getByLabelText(/^(Valor|Monto que sale)/), '0');
     await enviar(3);
+    await user.type(screen.getByLabelText(/^(Valor|Monto que sale)/), '{Backspace}');
+    await enviar(4);
 
-    const [primera, reintento, otra] = claves();
+    const [primera, reintento, otra, comoAlPrincipio] = claves();
     expect(primera).toEqual(expect.any(String));
     expect(reintento).toBe(primera);
     expect(otra).not.toBe(primera);
+    expect(comoAlPrincipio).toBe(primera);
   });
 });
 
@@ -183,6 +189,79 @@ describe('editar una transacción', () => {
     respuestas['transactions/9'] = actual;
     await user.click(reintentar);
     await screen.findByLabelText('Descripción');
+  });
+});
+
+describe('volver a la pestaña con un formulario abierto', () => {
+  // Otro dispositivo cambia algo entre medio.
+  const volverCon = async (url: string, cambios: Record<string, unknown>) => {
+    const lecturas = () => get.mock.calls.filter(([leida]) => leida === url).length;
+    const antes = lecturas();
+    Object.assign(respuestas, cambios);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(lecturas()).toBe(antes + 1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  const montarSinFoco = (ui: React.ReactNode) => {
+    focusManager.setFocused(false);
+    // `staleTime: 0`: como si hubiera pasado más de un minuto.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+    return userEvent.setup();
+  };
+
+  it('editar un sobre no revierte lo que otro dispositivo cambió', async () => {
+    respuestas['funds/5'] = { ...sobre, target_amount: '1000000.00', target_months: null };
+    const user = montarSinFoco(<FundDetailPage />);
+    await user.click(await screen.findByRole('button', { name: /Editar/ }));
+    await user.type(screen.getByLabelText('Nombre'), ' largo');
+    await volverCon('funds/5', {
+      'funds/5': { ...sobre, target_amount: '2000000.00', target_months: null },
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: sobre });
+    await user.click(screen.getByRole('button', { name: /^Guardar/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect(vi.mocked(api.put).mock.lastCall?.[1]).toEqual({ name: 'Viaje largo' });
+  });
+
+  it('"Gasto rápido" no cambia de cuenta si la lista llega en otro orden', async () => {
+    montarSinFoco(<TransactionCaptureForm onSuccess={() => {}} />);
+    const cuenta = () => (screen.getByLabelText('Cuenta') as HTMLSelectElement).value;
+    await screen.findByLabelText('Cuenta');
+    expect(cuenta()).toBe('1');
+    await volverCon('accounts/', { 'accounts/': [accounts[1], accounts[0]] });
+    expect(cuenta()).toBe('1');
+  });
+
+  it('un sobre elegido que ya no está se ve y se puede quitar', async () => {
+    respuestas['funds/'] = [sobre];
+    const user = montarSinFoco(<TransactionModal isOpen onClose={() => {}} />);
+    await screen.findAllByRole('option', { name: 'Débito' });
+    await user.selectOptions(screen.getByLabelText('Cuenta'), '1');
+    await user.selectOptions(await screen.findByLabelText('Pagar con sobre'), '5');
+    await volverCon('funds/', { 'funds/': [] });
+    const select = screen.getByLabelText('Pagar con sobre') as HTMLSelectElement;
+    expect(select.selectedOptions[0].textContent).toBe('Sobre no disponible');
+    await user.selectOptions(select, '');
+    expect(screen.queryByLabelText('Pagar con sobre')).toBeNull();
+  });
+
+  it('"Ya lo pagué" no cambia de ocurrencia con un pago ya elegido', async () => {
+    const pago = (occurrence_date: string) => ({
+      rule_id: 3,
+      occurrence_date,
+      currency: 'COP',
+      items: [{ ...vieja, is_match: true }],
+    });
+    respuestas['recurring/3/payment-candidates'] = pago('2026-12-08');
+    montarSinFoco(
+      <LinkPaymentModal rule={{ id: 3, name: 'Gimnasio', type: 'expense' }} onClose={() => {}} />
+    );
+    await screen.findByText(/Ocurrencia del 0?8\b/);
+    respuestas['recurring/3/payment-candidates'] = pago('2026-12-15');
+    focusManager.setFocused(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    screen.getByText(/Ocurrencia del 0?8\b/);
   });
 });
 

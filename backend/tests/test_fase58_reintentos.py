@@ -119,6 +119,12 @@ class TestMonedaDistintaDeLaCuenta:
         assert self.crear(headers=clave, currency="COP")["id"] == tx["id"]
 
 
+def test_las_cuentas_salen_siempre_en_el_mismo_orden(client, auth_headers, cuentas):
+    _ok(client.put(f"{API}/accounts/{cuentas[0]}", headers=auth_headers, json={"name": "Z", "type": "cash"}))
+    ids = [c["id"] for c in _ok(client.get(f"{API}/accounts/", headers=auth_headers))]
+    assert ids == sorted(ids)
+
+
 class TestLeerUnaTransaccion:
     """D58-12."""
 

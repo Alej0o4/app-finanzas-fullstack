@@ -26,7 +26,7 @@ Como puede haber un refresco con un formulario abierto:
 - Una vista decide su estado de error con `isLoadingError`, no con `isError`: un refresco fallido conserva los datos, y no debe
   desmontar la página ni el formulario abierto en ella.
 - Un formulario copia sus valores al montarse y no los vuelve a leer de la query. Si se compara con ellos al guardar, la query lleva
-  `staleTime: Infinity` (`useTransaction`, `useSplitProposal`).
+  `staleTime: Infinity` (`useTransaction`, `useSplitProposal`, `usePaymentCandidates`) o el formulario guarda una copia al abrir (`FundFormModal`).
 - Una query que gasta algo al ejecutarse (verificar el correo) lleva `refetchOnWindowFocus: false`.
 
 Reglas de uso:
