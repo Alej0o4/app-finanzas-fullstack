@@ -123,6 +123,9 @@ class Budget(Base, SoftDeleteMixin):
     month = Column(Integer, nullable=False)
     year = Column(Integer, nullable=False)
     is_recurring = Column(Boolean, nullable=False, default=False)
+    # Fase 57 (D57-4): mayor umbral ya avisado (0, 80 o 100). Vive aquí y no en `notifications` porque
+    # vaciar la bandeja borra esas filas.
+    alerted_threshold = Column(Integer, nullable=False, default=0, server_default="0")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), default=func.now(), onupdate=func.now())
 
     user_id = Column(Integer, ForeignKey("users.id"))
@@ -365,17 +368,7 @@ class Notification(Base):
     # semanal) no apuntan a un presupuesto y no deben ocupar slot de unicidad.
     __table_args__ = (
         Index("ix_notifications_user_id_created_at", "user_id", "created_at"),
-        Index(
-            "uq_notifications_budget_type_active",
-            "budget_id",
-            "type",
-            unique=True,
-            postgresql_where=text("budget_id IS NOT NULL"),
-            sqlite_where=text("budget_id IS NOT NULL"),
-        ),
-        # Fase 14: un `weekly_summary` por usuario y semana ISO — mismo idioma que el
-        # índice de arriba, con `period_key` en vez de `budget_id` como discriminador
-        # de período (Decisión 14.1.2).
+        # Fase 14: un `weekly_summary` por usuario y semana ISO (Decisión 14.1.2).
         Index(
             "uq_notifications_user_type_period_active",
             "user_id",

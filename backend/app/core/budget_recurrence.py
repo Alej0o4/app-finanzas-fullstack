@@ -5,6 +5,9 @@ la misma lógica y ningún router importa otro router (mismo criterio que
 `app/core/email.py` / `app/core/security.py`).
 """
 
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -12,11 +15,15 @@ from sqlalchemy.orm import Session
 # Se importa con alias porque `ValidationError` también es el nombre de la excepción de
 # Pydantic, y acá el dominio manda — mismo criterio que `core/periods.py`.
 from app.core.exceptions import ValidationError as DomainValidationError
+from app.core.periods import dia_local
 from app.models import models
 
 
-def ensure_recurring_budgets_for_period(db: Session, user_id: int, month: int, year: int) -> None:
+def ensure_recurring_budgets_for_period(db: Session, user_id: int, month: int, year: int, tz: ZoneInfo) -> None:
     """Genera, bajo demanda, las filas recurrentes pendientes para (month, year).
+
+    En un mes ya cerrado (en la zona del usuario) no hace nada: el histórico muestra los presupuestos que
+    existían (Fase 57, D57-2).
 
     Una serie es (categoría, moneda). Para cada serie cuya fila activa más reciente en un
     período anterior es recurrente (`is_recurring=True`), y que aún no tiene fila en el
@@ -45,10 +52,10 @@ def ensure_recurring_budgets_for_period(db: Session, user_id: int, month: int, y
     # importa `app/schemas/` (el sentido de la dependencia); son tres literales
     # deliberadamente duplicados y comentados.
     #
-    # Los tres callers de esta función llegan con un período válido: `api/budgets.py`
-    # (validado por el `Query`), `api/dashboard.py:221` (pasa por
-    # `core/periods.resolver_mes`) y `core/budget_alerts.py:124` (deriva de la fecha de una
-    # transacción, que siempre da un mes de 1 a 12). La guarda existe para que un caller
+    # Los callers de esta función llegan con un período válido: `api/budgets.py`
+    # (validado por el `Query`), `api/dashboard.py` (pasa por
+    # `core/periods.resolver_mes`) y `core/budget_alerts.py` (deriva de la fecha de una
+    # transacción o de hoy, que siempre dan un mes de 1 a 12). La guarda existe para que un caller
     # FUTURO no reintroduzca la basura de QA-023: un período inválido no es un período sin
     # budgetary, es un bug, y acá se clonarían filas que después ni se pueden serializar.
     #
@@ -61,6 +68,10 @@ def ensure_recurring_budgets_for_period(db: Session, user_id: int, month: int, y
     # "dejaron de llegar avisos", no un 500 visible.
     if not 1 <= month <= 12 or not 2020 <= year <= 2100:
         raise DomainValidationError("`month` debe estar entre 1 y 12 y `year` entre 2020 y 2100.")
+
+    hoy = dia_local(datetime.now(UTC), tz)
+    if (year, month) < (hoy.year, hoy.month):
+        return
 
     # `plantillas`: filas activas de períodos ESTRICTAMENTE anteriores al pedido (B2). La
     # serie es (categoría, moneda) (B1/D4) y la fila más reciente de cada serie decide: se

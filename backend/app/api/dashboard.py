@@ -241,14 +241,9 @@ def obtener_progreso_presupuestos(
     tz = get_zoneinfo(current_user.timezone)
     year, month, es_mes_actual = resolver_mes(year, month, datetime.now(UTC), tz)
 
-    # El dashboard es la página de aterrizaje: genera aquí los presupuestos recurrentes
-    # del mes en curso antes de consultarlos (Fase 8 §3, Decisión 3.1). Fase 29 (B3) lo
-    # acota al mes en curso: revisar el histórico tiene que mostrar los presupuestos que
-    # existían, no los que la plantilla recurrente habría generado retroactivamente
-    # (User Story 18). El `if` envuelve la llamada y no filtra resultados después porque
-    # `ensure_recurring_budgets_for_period` hace su propio `db.commit()`.
-    if es_mes_actual:
-        ensure_recurring_budgets_for_period(db, current_user.id, month, year)
+    # El dashboard es la página de aterrizaje: genera aquí los presupuestos recurrentes del mes en curso
+    # antes de consultarlos (Fase 8 §3, Decisión 3.1). En un mes cerrado no genera nada (D57-11).
+    ensure_recurring_budgets_for_period(db, current_user.id, month, year, tz)
 
     presupuestos = (
         db.query(models.Budget)

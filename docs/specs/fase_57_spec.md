@@ -1,7 +1,7 @@
 # Fase 57 — Presupuestos y avisos
 
 > **Estado:** aprobada por el dueño (2026-12-30, ticket `.scratch/qa-2026-12-29/issues/05-presupuestos.md`).
-> **Rama:** `fase-57-presupuestos`. Solo backend, con migración (`pg_dump` previo).
+> **Rama:** `fase-57-presupuestos`. Backend, con migración (`pg_dump` previo), y un texto del formulario.
 
 ## Problema
 
@@ -36,6 +36,7 @@ reaparecer el original (QA-053). Los avisos se repiten, se callan o confunden (Q
   no detiene a los demás.
 - **D57-14 — Texto del resumen.** "La semana pasada no registraste gastos en COP, pero sí en USD." *(Recomendación del ticket.)*
 - **D57-15 — Comparación exacta.** El umbral se decide con `Decimal`: 79,999 % no es 80 %.
+- **D57-16 — Texto del formulario.** "Repetir cada mes" explica que cambiar el monto también lo cambia en los meses siguientes ya creados.
 
 ## Límites aceptados
 
@@ -63,5 +64,6 @@ No cambian los campos. Sí el comportamiento de `PUT /budgets/{id}` (D57-1, D57-
 2. `[backend]` Recurrencia: `core/budget_recurrence.py` y `api/budgets.py` (D57-1 a D57-3, D57-11, D57-12). Depende de: 1
 3. `[backend]` Avisos y job: `core/budget_alerts.py` y `main.py` (D57-4 a D57-6, D57-10, D57-13, D57-15). Depende de: 1
 4. `[backend]` Resumen semanal: `core/weekly_summary.py` (D57-7, D57-14). Depende de: —
-5. `[docs]` `BUSINESS_RULES.md`, `API_REFERENCE.md`, `API_CONTRACT.md`, `hechos-por-fase.md`, changelog, TODO y ticket. Depende de: 2, 3, 4
-6. `[verif]` Navegador, `/run-tests`, revisión y `/analyze-spec 57 cierre`. Depende de: 5
+5. `[frontend]` Texto de `budgets/page.tsx` (D57-16). Depende de: 2
+6. `[docs]` `BUSINESS_RULES.md`, `API_REFERENCE.md`, `API_CONTRACT.md`, `hechos-por-fase.md`, changelog, TODO y ticket. Depende de: 2, 3, 4
+7. `[verif]` Navegador, `/run-tests`, revisión y `/analyze-spec 57 cierre`. Depende de: 5, 6

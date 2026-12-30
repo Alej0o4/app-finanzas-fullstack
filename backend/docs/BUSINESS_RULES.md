@@ -231,21 +231,16 @@
   **todas** las cuentas del usuario en la moneda del presupuesto — no solo las destacadas — y
   sale del mismo cálculo que el motor de alertas, para que la vista y el aviso no diverjan.
 - Lo que cubrieron los sobres no entra en `spent`; viene aparte en `fund_covered` (Fase 53).
-- La generación perezosa de las filas recurrentes (plantilla `is_recurring`) depende del
-  caller: `budgets-progress` genera **solo para el mes actual**, y el motor de alertas
-  (disparado por crear/actualizar un gasto, con el mes de la fecha de esa transacción) genera
-  solo para el mes actual **o posterior** (Fase 29). Por eso un gasto cargado con fecha
-  atrasada en un mes cerrado ya no crea presupuestos retroactivos ni dispara avisos de ese
-  mes; los presupuestos que ya existían en ese mes siguen evaluándose. `GET /budgets/?month=&year=`
-  sigue generando para cualquier período, incluidos los ya cerrados (fuera del guard de la
-  Fase 29, aceptado).
+- La generación perezosa de las filas recurrentes (plantilla `is_recurring`) solo crea las del mes actual o de uno
+  posterior, en la zona del usuario. En un mes cerrado no crea nada, la llame quien la llame (Fase 57, D57-2): el
+  histórico muestra los presupuestos que existían. Los que ya existían en ese mes se siguen evaluando para los avisos.
 - Los presupuestos se pueden listar por mes y año en `GET /budgets/` (filtros opcionales y
   combinables). Ese listado no calcula progreso: el gasto real por presupuesto solo lo entrega
   `GET /dashboard/budgets-progress`.
 
 - **Validación de período (QA-023):** `GET /budgets/?month=&year=` valida `month` 1–12 y
   `year` 2020–2100 en el endpoint (`Query(ge/le)`). `ensure_recurring_budgets_for_period`
-  tiene guarda de rango (defensa en profundidad) para sus 3 callers (`budgets.py`,
+  tiene guarda de rango (defensa en profundidad) para quienes la llaman (`budgets.py`,
   `dashboard.py`, `budget_alerts.py`). Períodos fuera de rango → `422`.
 - **Response model tolerante (QA-023):** `BudgetResponse` no revalida `month`/`year`/`currency`
   con los rangos/patrones de entrada — filas heredadas con valores fuera de rango se
@@ -271,8 +266,12 @@
   termina la serie desde ahí. Pedir un mes anterior al inicio de la serie no genera filas.
 - **Validación de período en `PUT` (QA-023):** `month` 1–12, `year` 2020–2100, `currency`
   `^[A-Z]{3}$` — valores fuera de rango/patrón → `422`.
-- **Límite aceptado:** `GET /budgets/?month=&year=` crea los presupuestos recurrentes que falten en el mes pedido,
-  aunque no sea el actual. La app no lo llama con período.
+- **Cambiar el límite de un recurrente (Fase 57, D57-1)** lo cambia también en los meses posteriores ya generados de la
+  misma serie que conserven el monto anterior, y ahí el aviso vuelve a empezar. Los ajustados a mano no se tocan. No se
+  propaga si en el mismo `PUT` cambia la categoría, la moneda o el mes, o se desmarca la casilla.
+- **Mover un recurrente (Fase 57, D57-3)** a otra categoría, moneda o mes deja una lápida en su lugar de origen: no
+  reaparece ese mes, y la serie de origen sigue en los siguientes.
+- **Límite aceptado:** mover una fila no recurrente no deja lápida. Si un mes anterior de la serie se repite, reaparece.
 
 ## Eliminaciones
 
@@ -580,11 +579,16 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   best-effort sobre la misma fila (el aviso nunca "existe" en push sin existir en la
   bandeja, ni al revés).
 - Idempotencia — "un aviso por evento/periodo" — es una garantía de base de datos, no
-  solo de aplicación, vía índices únicos parciales:
-  - alertas de presupuesto: una por `(budget_id, type)` para filas con presupuesto
-    (`uq_notifications_budget_type_active`);
+  solo de aplicación:
+  - alertas de presupuesto: `budgets.alerted_threshold` guarda el mayor umbral avisado (0, 80 o 100) y se marca con
+    un `UPDATE` condicionado en el mismo commit que el aviso (Fase 57). Vaciar la bandeja no lo borra; vuelve a 0 si
+    cambia la categoría, la moneda, el mes o el límite;
   - resumen semanal: uno por `(user_id, type, period_key)` para filas con período ISO
     (`uq_notifications_user_type_period_active`).
+- **Los presupuestos del mes en curso se reevalúan cada hora y al arrancar** (Fase 57, job `budget_alerts`), para que un
+  gasto con fecha futura avise cuando llega su día. **Límite aceptado:** si es del último día del mes y el equipo
+  estuvo apagado hasta el siguiente, no avisa.
+- El aviso nombra el mes cuando no es el actual, y el porcentaje se trunca: con 99,6 % dice 99 %.
 - Un fallo del envío push nunca rompe la operación que lo originó (transacción o job);
   el aviso ya quedó en la bandeja. Sin VAPID configurado, el push se omite en silencio
   (con log) y solo queda la bandeja.
@@ -592,7 +596,8 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   ya está guardado, así que si el servidor se reinicia en ese instante solo se pierde el push. El del
   resumen semanal sale en el propio job.
 - El resumen semanal es opt-out (`User.weekly_summary_enabled`, default `true`); se
-  genera desde el lunes 07:00 **en la zona del usuario** sobre la moneda preferida del usuario; la
+  genera desde el lunes 07:00 **en la zona del usuario** sobre la moneda preferida del usuario (si solo hubo gasto en
+  otras, lo dice, Fase 57); la
   semana que resume es lunes–domingo **en la zona del usuario** (Fase 34, B10; ver "Zona horaria").
 - **Se recupera si la app estaba apagada (Fase 44):** el job corre al arrancar el backend y cada hora, y
   manda el resumen de la semana cerrada a quien le falte, hasta el lunes siguiente a las 07:00. Solo la
