@@ -46,7 +46,7 @@ insert into categories(name,type,user_id) values ('c','expense',1);
 SQL
     gasto antes
 }
-gasto() { sql -c "insert into transactions(amount,type,currency,date,user_id,account_id,category_id,description) values (100,'expense','COP','2026-10-10T17:00Z',1,1,1,'$1')" </dev/null 2>&1; }
+gasto() { sql -c "insert into transactions(amount,type,currency,date,updated_at,user_id,account_id,category_id,description) values (100,'expense','COP','2026-10-10T17:00Z','2026-10-10T17:00Z',1,1,1,'$1')" </dev/null 2>&1; }
 movimientos() { sql -c "select string_agg(description, ',' order by id) from transactions" </dev/null 2>&1; }
 revision() { sql -c "select string_agg(version_num, ',') from alembic_version" </dev/null 2>&1; }
 restaurar() { printf '%b\n' "${2-restaurar}" | ./scripts/restore.sh "$1" >"$SALIDA" 2>&1; }
@@ -78,6 +78,8 @@ gasto despues
 restaurar "$PRUEBA_DIR/bueno.sql.gz"
 ok "termina bien" 0 $?
 ok "pisa lo posterior al backup" antes "$(movimientos)"
+contiene "dice cuántos movimientos hay antes" "Ahora: .*2 movimientos, último cambio: 2026-10-10 17:00 UTC"
+contiene "dice cuántos quedaron" "Datos restaurados: 1 movimientos, último cambio: 2026-10-10 17:00 UTC"
 ok "las secuencias permiten registrar" "" "$(gasto nuevo)"
 ok "el backend queda arriba" backend "$(docker compose ps --status running --services backend)"
 previo="$(ls "$BACKUP_DIR"/antes_de_restaurar_*.sql.gz)"
@@ -156,7 +158,7 @@ for espera in 0.05 0.3 0.8; do
     estado=$?
     sleep 3
     # Según el momento, puede haberse confirmado ya. Lo que diga tiene que ser verdad.
-    if grep -q 'YA es la del backup' "$SALIDA"; then queda=antes; else queda=antes,intacto; fi
+    if grep -qE 'YA es la del backup|^Datos restaurados' "$SALIDA"; then queda=antes; else queda=antes,intacto; fi
     ok "cancelar a los ${espera}s de empezar dice cómo quedó la base" "130 $queda" "$estado $(movimientos)"
     [ "$queda" = antes,intacto ] || gasto intacto
 done

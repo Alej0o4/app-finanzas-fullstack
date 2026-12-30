@@ -35,7 +35,7 @@ consultar() {
 }
 
 resumen() {
-    consultar "SELECT count(*) || ' movimientos, el último registrado el ' || coalesce(max(created_at)::date::text, '-') FROM transactions" 2>/dev/null ||
+    consultar "SELECT count(*) || ' movimientos, último cambio: ' || coalesce(to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', '-') FROM transactions" 2>/dev/null ||
         echo "no se pudieron leer los movimientos"
 }
 
