@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -91,6 +91,15 @@ export default function TransactionModal({
     [categories, type, showAllCategories]
   );
 
+  // Si se cerró con el guardado en curso, su respuesta no debe cerrar el formulario que se abrió después.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const createMutation = useMutation({
     mutationFn: async (newTx: CreateTransactionPayload) => {
       const response = await api.post('transactions/', newTx);
@@ -106,7 +115,7 @@ export default function TransactionModal({
 
       toast.success('Transacción creada correctamente', { description: fundNotice });
       onSuccess?.();
-      onClose();
+      if (mountedRef.current) onClose();
       useRecurringMatchStore.getState().offer(created);
     },
     onError: (error: unknown) => {

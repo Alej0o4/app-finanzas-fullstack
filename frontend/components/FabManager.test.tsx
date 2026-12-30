@@ -85,4 +85,27 @@ describe('FabManager, "Nueva transacción" (QA-045)', () => {
     await screen.findByText('Elige una cuenta.');
     expect(api.post).toHaveBeenCalledTimes(1);
   });
+
+  it('un guardado que responde tarde no cierra el formulario abierto después', async () => {
+    let responder = (value: unknown) => void value;
+    vi.mocked(api.post).mockReturnValue(new Promise((resolve) => (responder = resolve)));
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <FabManager />
+      </QueryClientProvider>
+    );
+    await abrir(user);
+    await user.type(screen.getByLabelText('Valor'), '50000');
+    await user.selectOptions(screen.getByLabelText('Cuenta'), '1');
+    await user.selectOptions(screen.getByLabelText('Categoría'), '10');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await abrir(user);
+    await user.type(screen.getByLabelText('Valor'), '700');
+    responder({ data: { id: 1, type: 'expense', amount: '50000', currency: 'COP' } });
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(valor('Valor')).toBe('700');
+  });
 });
