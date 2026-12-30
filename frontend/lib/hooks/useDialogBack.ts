@@ -15,6 +15,7 @@ const depth = () => Number(window.history.state?.[MARK] ?? 0);
  *  botón atrás las que se apilan sin interacción, así que no sirve reponerlas al volver. */
 function sync() {
   scheduled = false;
+  if (typeof window === 'undefined') return; // en los tests, el temporizador puede llegar tras cerrar jsdom
   if (goingBack) return; // se repite al terminar
   const extra = depth() - openDialogs.length;
   for (let n = extra; n < 0; n++) {
