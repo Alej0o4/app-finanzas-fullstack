@@ -66,7 +66,7 @@ export function displayToClean(display: string): string {
  *   (`Rs.500`).
  */
 export function interpretPasted(pasted: string): string {
-  const [, before = '', number = ''] = /^(\D*)(\d(?:.*\d)?)/s.exec(pasted) ?? [];
+  const [, before = '', number = ''] = /^(\D*)(\d(?:[\s\S]*\d)?)/.exec(pasted) ?? [];
   const body = number.replace(/[^\d.,]/g, '');
   const startsWithDecimal = !/[.,]/.test(body) && /(^|[^\p{L}.,])[.,]$/u.test(before);
   const text = startsWithDecimal ? `${DECIMAL}${body}` : body;
