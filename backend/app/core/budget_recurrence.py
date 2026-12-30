@@ -66,12 +66,13 @@ def ensure_recurring_budgets_for_period(db: Session, user_id: int, month: int, y
     # camino no puede dispararla hoy, porque el período sale de la fecha de una transacción
     # y por lo tanto siempre cae en 1..12; si algún día el caller cambia, el síntoma sería
     # "dejaron de llegar avisos", no un 500 visible.
+    #
+    # Un mes cerrado sale antes de mirar el año: el dashboard abre meses anteriores a 2020 si hay movimientos.
+    hoy = dia_local(datetime.now(UTC), tz)
+    if 1 <= month <= 12 and (year, month) < (hoy.year, hoy.month):
+        return
     if not 1 <= month <= 12 or not 2020 <= year <= 2100:
         raise DomainValidationError("`month` debe estar entre 1 y 12 y `year` entre 2020 y 2100.")
-
-    hoy = dia_local(datetime.now(UTC), tz)
-    if (year, month) < (hoy.year, hoy.month):
-        return
 
     # `plantillas`: filas activas de períodos ESTRICTAMENTE anteriores al pedido (B2). La
     # serie es (categoría, moneda) (B1/D4) y la fila más reciente de cada serie decide: se

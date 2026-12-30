@@ -119,6 +119,15 @@ class TestPropagarElLimite:
             qa.cambiar(dic, amount_limit="300", **cambios)
             assert D(100) in qa.limites(1, 2027)
 
+    def test_no_alcanza_una_serie_que_empezo_despues_de_cortar_esta(self, qa):
+        cat = qa.cat()
+        with freeze_time("2026-10-10 15:00:00"):
+            octubre = qa.presupuesto(cat, 10, recurrente=True)
+            qa.presupuesto(cat, 11)  # sin repetir: la serie termina aquí
+            qa.presupuesto(cat, 12, recurrente=True)
+            qa.cambiar(octubre, amount_limit="50")
+            assert [qa.limites(m) for m in (10, 11, 12)] == [[D(50)], [D(100)], [D(100)]]
+
     def test_el_mes_que_recibe_el_limite_puede_volver_a_avisar(self, qa):
         cat = qa.cat()
         with freeze_time(DIC):
@@ -348,3 +357,19 @@ class TestResumenSemanal:
         run_weekly_summary_for_user(db_session, user, datetime(2026, 12, 6, 12, tzinfo=UTC))
         [aviso] = qa.avisos()
         assert aviso["body"] == texto
+
+
+def test_deshacer_un_cambio_de_mes_no_deja_sin_presupuesto_el_mes_equivocado(qa):
+    """D57-17: volver a un mes anterior no deja lápida; ese mes lo genera la propia serie."""
+    cat = qa.cat()
+    with freeze_time(DIC):
+        dic = qa.presupuesto(cat, 12, recurrente=True)
+        enero = qa.cambiar(dic, month=1, year=2027)
+        qa.cambiar(enero, month=12, year=2026)
+        assert qa.limites(12) == [D(100)]
+        assert qa.limites(1, 2027) == [D(100)]
+
+
+def test_el_dashboard_abre_un_mes_anterior_a_2020(qa):
+    params = {"month": 12, "year": 2019}
+    assert qa.pedir("GET", "dashboard/budgets-progress", params=params) == []

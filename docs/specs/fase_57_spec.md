@@ -37,6 +37,12 @@ reaparecer el original (QA-053). Los avisos se repiten, se callan o confunden (Q
 - **D57-14 — Texto del resumen.** "La semana pasada no registraste gastos en COP, pero sí en USD." *(Recomendación del ticket.)*
 - **D57-15 — Comparación exacta.** El umbral se decide con `Decimal`: 79,999 % no es 80 %.
 - **D57-16 — Texto del formulario.** "Repetir cada mes" explica que cambiar el monto también lo cambia en los meses siguientes ya creados.
+- **D57-17 — Sin lápida al adelantar.** Si la fila solo pasa a un mes anterior, su mes de origen no lleva lápida: la propia serie lo
+  genera. Así, deshacer un cambio de mes equivocado no deja un mes sin presupuesto. *(Sale de la revisión.)*
+- **D57-18 — Fin de la serie.** El límite no se propaga más allá del primer mes posterior que no se repite: un recurrente que
+  empiece después es otra serie. *(Sale de la revisión.)*
+- **D57-19 — Bloqueo al editar.** `PUT` lee la fila con `FOR UPDATE`, para no perder el reinicio del aviso si el job la marca a la
+  vez. *(Sale de la revisión.)*
 
 ## Límites aceptados
 
@@ -61,7 +67,7 @@ No cambian los campos. Sí el comportamiento de `PUT /budgets/{id}` (D57-1, D57-
 ## Orden de ejecución
 
 1. `[backend]` Columna, índice y migración, con prueba (D57-4, D57-8, D57-9, D57-10). Depende de: —
-2. `[backend]` Recurrencia: `core/budget_recurrence.py` y `api/budgets.py` (D57-1 a D57-3, D57-11, D57-12). Depende de: 1
+2. `[backend]` Recurrencia: `core/budget_recurrence.py` y `api/budgets.py` (D57-1 a D57-3, D57-11, D57-12, D57-17 a D57-19). Depende de: 1
 3. `[backend]` Avisos y job: `core/budget_alerts.py` y `main.py` (D57-4 a D57-6, D57-10, D57-13, D57-15). Depende de: 1
 4. `[backend]` Resumen semanal: `core/weekly_summary.py` (D57-7, D57-14). Depende de: —
 5. `[frontend]` Texto de `budgets/page.tsx` (D57-16). Depende de: 2

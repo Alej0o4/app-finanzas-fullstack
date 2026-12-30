@@ -268,9 +268,11 @@
   `^[A-Z]{3}$` — valores fuera de rango/patrón → `422`.
 - **Cambiar el límite de un recurrente (Fase 57, D57-1)** lo cambia también en los meses posteriores ya generados de la
   misma serie que conserven el monto anterior, y ahí el aviso vuelve a empezar. Los ajustados a mano no se tocan. No se
-  propaga si en el mismo `PUT` cambia la categoría, la moneda o el mes, o se desmarca la casilla.
+  propaga si en el mismo `PUT` cambia la categoría, la moneda o el mes, o se desmarca la casilla, ni más allá del primer
+  mes posterior que no se repite: ahí termina la serie.
 - **Mover un recurrente (Fase 57, D57-3)** a otra categoría, moneda o mes deja una lápida en su lugar de origen: no
-  reaparece ese mes, y la serie de origen sigue en los siguientes.
+  reaparece ese mes, y la serie de origen sigue en los siguientes. Si solo pasa a un mes anterior no la deja: el mes de
+  origen lo genera la propia serie.
 - **Límite aceptado:** mover una fila no recurrente no deja lápida. Si un mes anterior de la serie se repite, reaparece.
 
 ## Eliminaciones

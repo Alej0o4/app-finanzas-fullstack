@@ -74,10 +74,9 @@ class TestEnsureRecurringBudgetsForPeriod:
         [
             (13, 2026),
             (0, 2026),
-            (10, 1999),
             (10, 99999),
         ],
-        ids=["month-13", "month-0", "year-1999", "year-99999"],
+        ids=["month-13", "month-0", "year-99999"],
     )
     def test_periodo_fuera_de_rango_no_genera_y_lanza(self, db_session, test_user, month, year):
         """QA-023: un período imposible es un error de programa, no un período a presupuestar.
@@ -85,9 +84,9 @@ class TestEnsureRecurringBudgetsForPeriod:
         Los tres callers reales llegan con un período válido (el `Query` de
         `api/budgets.py`, `periods.resolver_mes` en `dashboard.py`, la fecha de una
         transacción en `budget_alerts.py`), así que acá se llama a propósito con basura:
-        antes de la guarda, estos cuatro casos clonaban la plantilla recurrente a un
+        antes de la guarda, estos casos clonaban la plantilla recurrente a un
         período imposible — filas que después no se podían serializar y dejaban
-        `GET /budgets/` en 500 permanente.
+        `GET /budgets/` en 500 permanente. Un año anterior a 2020 es un mes cerrado: no genera ni lanza (Fase 57).
         """
         categoria = self._crear_categoria(db_session, test_user, name="Mercado")
         db_session.add(

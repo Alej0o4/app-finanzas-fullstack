@@ -903,7 +903,7 @@ Los mismos validadores de entrada que `POST`: `month` 1–12, `year` 2020–2100
 
 En una fila recurrente (Fase 57): cambiar `amount_limit` lo cambia también en los meses posteriores ya generados de la
 serie que conserven el monto anterior; cambiar la categoría, la moneda o el mes deja una lápida en el lugar de origen,
-para que no reaparezca ese mes. Cambiar cualquiera de los cuatro reinicia los avisos de ese presupuesto.
+para que no reaparezca ese mes (salvo si solo pasa a un mes anterior). Cambiar cualquiera de los cuatro reinicia los avisos de ese presupuesto.
 
 Errores esperados:
 
