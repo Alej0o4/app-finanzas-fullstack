@@ -145,8 +145,8 @@ transferencias). Se aplica `min(gasto, saldo)` como un `withdrawal` enlazado por
 gasto **sigue siendo gasto real** en flujo y Analítica (en presupuestos no desde la Fase 53) y solo se desglosa como
 `planned_expense` (`/dashboard/summary` y `/cashflow-series`). Orden de locks transacción → sobre →
 cuentas; la lógica vive en `app/services/funds.py` y `ledger.py` no cambió. Borrar un sobre con gastos
-enlazados se permite (las transacciones quedan como gasto normal). El fondo de emergencia excluye lo pagado
-con sobre. Decisiones D1–D17 de `docs/specs/fase_36_spec.md`, tomadas por el dueño en un `/grilling`.
+enlazados se permite (las transacciones quedan como gasto normal). El fondo de emergencia excluye solo la parte
+que cubrió el sobre (Fase 56). Decisiones D1–D17 de `docs/specs/fase_36_spec.md`, tomadas por el dueño en un `/grilling`.
 Despliegue: `pg_dump` previo; la migración `e8a1c4d7b290` (solo un índice) corre sola en el `CMD` de Docker.
 
 **Fase 42 — panel de detalle de Analítica (hecho operativo vigente):** tocar una rebanada de la dona o una barra del flujo en `/analytics` abre un panel (`DetailPanel`, estado en `?detalle=`), no navega. `GET /dashboard/category-monthly-average` calcula en el backend el promedio mensual de una categoría sobre hasta 6 meses completos anteriores (redondeado a 2 decimales) y cada bucket de `cashflow-series` trae `net`. Sin migración, sin cambios de modelos. La Fase 41 (`AmountInput`, montos con miles en todos los campos de dinero) y la 42 se hicieron sin `/grilling` propio de arquitectura: las decisiones D-A y D-B las tomó el dueño; las D41/D42 técnicas las propuso el agente. Despliegue: nada especial (reconstruir la imagen del frontend por la nueva devDependency `vitest` solo afecta al build local).

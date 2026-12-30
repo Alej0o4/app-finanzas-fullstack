@@ -74,8 +74,8 @@ def spent_por_categoria_y_moneda(
     )
     gastado = db.query(*clave, func.sum(models.Transaction.amount)).filter(*del_periodo).group_by(*clave).all()
     # Lo que puso el sobre en cada gasto es el neto de sus entradas; tras desvincularlo es 0 (Fase 36).
-    # Se topa en el monto del gasto: bajarlo con el sobre ya archivado no toca el libro (Fase 36, D16)
-    # y el exceso descontaría de los demás gastos de la categoría.
+    # Se topa en el monto del gasto: antes de la Fase 56, bajarlo con el sobre archivado no tocaba el libro,
+    # y ese exceso descontaría de los demás gastos de la categoría.
     aplicado = -func.sum(models.FundEntry.amount)
     por_gasto = (
         db.query(
