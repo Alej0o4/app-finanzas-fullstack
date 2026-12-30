@@ -1144,7 +1144,7 @@ el flujo).
 Cargos anuales detectados en los gastos de los últimos 26 meses (agrupa por cuenta + descripción normalizada
 + moneda; ignora transacciones sin descripción; candidato = pareja consecutiva separada 350-380 días y monto
 de la última dentro de +-20 % del anterior; se descarta si ya hay una regla de cualquier estado en la misma
-cuenta con el mismo nombre normalizado, o que salió de ese cargo aunque se haya renombrado (`source_name`, Fase 59), si la última tiene más de 13 meses o si su próxima fecha cae a más
+cuenta con el mismo nombre normalizado, o que salió de ese cargo aunque se haya renombrado (`source_name`, Fase 59), si el último cargo lo pagó una regla que aún existe, si la última tiene más de 13 meses o si su próxima fecha cae a más
 de 12 meses). La descripción se compara recortada a 100 caracteres, como el nombre de la regla. Cada ítem: `name`, `account_id`, `category_id`, `currency`, `amount` (el último),
 `last_date`, `suggested_start_date` (última + 1 año), `occurrences`. No hay endpoint de "aceptar": el
 frontend prellena `POST /recurring/` con `frequency = yearly`. Sin descartes persistidos.

@@ -661,7 +661,7 @@ class TestSugerencias:
         sug = client.get(f"{URL}suggestions", headers=auth_headers).json()
         assert len(sug) == 1
         s = sug[0]
-        assert s["name"] == "seguro  DEL carro"  # descripción de la última, recortada
+        assert s["name"] == "seguro DEL carro"  # descripción de la última, recortada y sin espacios repetidos
         assert _money(s["amount"]) == D("1100.00") and s["currency"] == "COP"
         assert s["last_date"] == "2026-03-08" and s["suggested_start_date"] == "2027-03-08"
         assert s["occurrences"] == 2

@@ -133,7 +133,7 @@ def normalizar_nombre(texto: str) -> str:
 
 def nombre_del_cargo(descripcion: str) -> str:
     """Nombre que toma una regla creada desde un gasto con esa descripción (D59-3)."""
-    return descripcion.strip()[:MAX_NOMBRE].strip()
+    return " ".join(descripcion.split())[:MAX_NOMBRE].strip()
 
 
 def indice_ultima_pareja_anual(fechas: list[date], montos: list[Decimal]) -> int | None:
@@ -696,7 +696,7 @@ def _grupos_con_salto_anual(
         return {}
     crudas = [cruda for cruda, clave in claves.items() if clave in con_salto]
     filas = (
-        db.query(tx.date, tx.account_id, tx.category_id, tx.currency, tx.amount, tx.description)
+        db.query(tx.date, tx.account_id, tx.category_id, tx.currency, tx.amount, tx.description, tx.recurring_rule_id)
         .filter(*base, tx.account_id.in_({c[0] for c in crudas}), tx.description.in_({c[1] for c in crudas}))
         .order_by(tx.date, tx.id)
     )
@@ -730,6 +730,8 @@ def sugerencias(db: Session, user: models.User, ahora: datetime) -> list[dict]:
             continue
         # La sugerencia sale de la pareja anual (no de un cargo duplicado posterior).
         ultima = grupo[cierre]
+        if ultima.recurring_rule_id is not None:  # lo pagó una regla, aunque ya no se llame así (D59-9)
+            continue
         ultima_fecha = fechas[cierre]
         proxima = sumar_meses(ultima_fecha, 12)
         if ultima_fecha < limite_ultima or proxima > limite_proxima:

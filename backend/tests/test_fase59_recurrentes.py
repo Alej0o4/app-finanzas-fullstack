@@ -147,6 +147,25 @@ class TestSugerencias:
         cargo_anual("x" * 100 + " factura 1", "x" * 100 + " factura 2")
         assert [s["occurrences"] for s in sugerencias()] == [2]
 
+    def test_los_espacios_repetidos_no_separan_un_cargo_largo(self, crear, cargo_anual, sugerencias):
+        resto = "seguro obligatorio " + "x" * 120
+        cargo_anual(f"Pago  {resto}", f"Pago {resto}")
+        [sugerencia] = sugerencias()
+        self._aceptar(crear, sugerencia)
+        assert sugerencias() == []
+
+    def test_los_pagos_de_una_regla_no_se_sugieren_tras_renombrarla_dos_veces(
+        self, client, auth_headers, crear, sugerencias
+    ):
+        regla = crear(name="Seguro carro", frequency="yearly", start_date="2024-03-25")
+        _ok(client.put(f"{URL}{regla['id']}", json={"name": "SOAT"}, headers=auth_headers))
+        for dia in ("2024-03-25", "2025-03-25"):
+            _ok(client.post(f"{URL}{regla['id']}/confirm", json={"occurrence_date": dia}, headers=auth_headers))
+        _ok(client.put(f"{URL}{regla['id']}", json={"name": "SOAT Mazda"}, headers=auth_headers))
+        assert sugerencias() == []  # los dos pagos quedaron como "SOAT"
+        client.delete(f"{URL}{regla['id']}", headers=auth_headers)
+        assert [s["name"] for s in sugerencias()] == ["SOAT"]  # sin la regla sí es una sugerencia
+
     def test_el_origen_no_se_edita(self, client, auth_headers, crear):
         regla = crear()
         resp = client.put(f"{URL}{regla['id']}", json={"source_name": "Otro"}, headers=auth_headers)
