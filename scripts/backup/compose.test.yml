@@ -1,0 +1,23 @@
+# Sobre docker-compose.yml, solo para test_backups.sh: sin puertos publicados, datos en memoria y
+# carpetas temporales en vez de ./backups y rclone.conf.
+services:
+  postgres:
+    restart: "no"
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+    healthcheck:
+      interval: 1s
+      retries: 30
+  backend:
+    restart: "no"
+    ports: !reset []
+    stop_grace_period: 1s
+    healthcheck:
+      interval: 2s
+      retries: 30
+  backup:
+    volumes: !override
+      - ${PRUEBA_DIR:?}/backups:/backups
+      - ${PRUEBA_DIR:?}/rclone.conf:/config/rclone.conf:ro
+      - ${PRUEBA_DIR:?}/nube:/nube

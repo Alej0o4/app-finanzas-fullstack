@@ -9,6 +9,19 @@
 
 ---
 
+## Fix: backups y restauración (2026-12-30)
+
+Solo scripts. QA-043 y QA-050 de la [evaluación de QA](QA_2026-12-29.md). Uso en [BACKUPS.md](BACKUPS.md).
+
+- **`restore.sh` restaura de verdad.** Antes cargaba el backup encima de la base sin vaciarla: fallaba con más de 100 errores, dejaba los datos viejos y anunciaba que había terminado. Ahora valida el archivo, pide confirmación, guarda el estado actual, para el backend y restaura todo o nada.
+- **Un volcado fallido** ya no deja un archivo que cuente como backup reciente: se reintenta en la próxima corrida.
+- **La subida a la nube** recupera lo que quedó pendiente, aunque no toque un volcado nuevo.
+- **Rotación:** si el volcado nuevo pesa menos de la mitad que el mayor guardado, no se borra ninguno viejo.
+- **`backup.sh`** saca un backup al momento con la misma lógica del automático. Sirve antes de desplegar una migración.
+- **Prueba:** `scripts/backup/test_backups.sh` repite todos los casos en un entorno desechable.
+
+---
+
 ## Fix: formularios que registraban mal el dinero (2026-12-30)
 
 Solo frontend. QA-044, QA-045, QA-046 y QA-049 de la [evaluación de QA](QA_2026-12-29.md).

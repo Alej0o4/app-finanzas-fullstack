@@ -1,6 +1,6 @@
 # 02 — Backups y restauración
 
-Status: open
+Status: resolved
 Flujo: corto. Scripts y docs, sin tocar la app.
 Hallazgos: QA-043, QA-050 y dos sospechas de la sección 3 del informe.
 
