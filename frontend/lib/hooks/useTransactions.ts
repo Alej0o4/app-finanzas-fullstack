@@ -38,10 +38,7 @@ type TransactionsQueryOptions = Omit<
  *  mismo objeto de query params que ya arma transactions/page.tsx (skip, limit,
  *  account_id, category_id, start_date, end_date) — Fase 25 §25.4.
  *
- *  Fase 29: acepta un segundo argumento con opciones de `useQuery` para que el dashboard
- *  pueda usar `placeholderData: keepPreviousData` al navegar de mes — sin eso, cada `◀ ▶`
- *  devolvería la lista a `isLoading` y la sección volvería a su skeleton (User Story 9).
- *  Los callers que no pasan nada quedan idénticos a antes. */
+ *  `options` son opciones de `useQuery` (p. ej. `enabled`). */
 export function useTransactions(
   params: Record<string, unknown>,
   options?: TransactionsQueryOptions
@@ -80,6 +77,8 @@ function combineMovementPages(pages: UseQueryResult<PaginatedResponse<Movement>>
   return {
     items,
     total: latest?.data?.total ?? 0,
+    /** Primera carga, sin datos aún. Un refresco en segundo plano no la activa. */
+    isLoading: pages.some((page) => page.isLoading),
     isFetching: pages.some((page) => page.isFetching),
     isLoadingMore:
       pages.length > 1 && !pages[pages.length - 1].data && pages.some((p) => p.isFetching),
@@ -96,7 +95,8 @@ export function useMovementPages(
   filters: Record<string, unknown>,
   { pageCount, pageSize, enabled }: { pageCount: number; pageSize: number; enabled: boolean }
 ) {
-  return useQueries({
+  const queryClient = useQueryClient();
+  const pages = useQueries({
     queries: Array.from({ length: pageCount }, (_, page) => {
       const params = { ...filters, skip: page * pageSize, limit: pageSize };
       return {
@@ -114,6 +114,14 @@ export function useMovementPages(
     }),
     combine: combineMovementPages,
   });
+  /** Vuelve a pedir solo las páginas que fallaron. */
+  const retry = () =>
+    void queryClient.refetchQueries({
+      queryKey: ['transactions', 'movements'],
+      type: 'active',
+      predicate: (query) => query.state.status === 'error',
+    });
+  return { ...pages, retry };
 }
 
 /**

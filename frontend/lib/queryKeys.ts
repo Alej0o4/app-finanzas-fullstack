@@ -36,7 +36,6 @@ export const queryKeys = {
     all: () => ['transactions'] as const,
     /** Fuera del prefijo `transactions`: guardar no debe volver a pedir la que se está editando. */
     byId: (id: number) => ['transaction', id] as const,
-    byAccount: (id: string | number) => ['transactions', 'account', id] as const,
     byCategory: (id: string | number) => ['transactions', 'category', id] as const,
     /** Fase 40 (D19): lista paginada del detalle de categoría por mes (`'YYYY-MM'`, o ausente en
      *  el mes en curso), moneda y página. Cuelga de `byCategory(id)`, que las mutaciones ya

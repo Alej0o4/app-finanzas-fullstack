@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useRef } from 'react';
+import { useDialogBack } from '@/lib/hooks/useDialogBack';
 import { useDialogCounter } from '@/lib/hooks/useDialogCounter';
 import { useDialogFocus } from '@/lib/hooks/useDialogFocus';
 import { useConfirmStore } from '@/store/useConfirmStore';
@@ -19,6 +20,7 @@ export default function ConfirmDialog() {
   // mensaje va como `aria-describedby` (descripción), no como título: el confirm no tiene
   // encabezado propio.
   useDialogFocus({ isOpen, dialogRef, onClose: cancel, initialFocusRef: cancelRef });
+  useDialogBack(isOpen, cancel);
 
   if (!isOpen) return null;
 

@@ -341,7 +341,7 @@ export default function CategoryDetailPage() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center space-x-4">
+        <div className="flex min-w-0 items-center space-x-4">
           <button
             onClick={() => router.back()}
             className="bg-surface hover:bg-surface-elevated border-border/70 text-text-muted hover:text-text cursor-pointer rounded-xl border p-2 transition-colors active:scale-95"
@@ -349,12 +349,14 @@ export default function CategoryDetailPage() {
           >
             <ArrowLeft size={18} />
           </button>
-          <div>
+          <div className="min-w-0">
             <div className="text-text-muted flex items-center space-x-2 text-xs tracking-wider uppercase">
               <CategoryIcon icon={category.icon} size={12} fallback={<Tag size={12} />} />
               <span>Detalle de categoría</span>
             </div>
-            <h1 className="text-text mt-0.5 font-sans text-2xl font-bold">{category.name}</h1>
+            <h1 className="text-text mt-0.5 font-sans text-2xl font-bold break-words">
+              {category.name}
+            </h1>
           </div>
         </div>
         <MonthNavigator
@@ -411,22 +413,22 @@ export default function CategoryDetailPage() {
                       key={tx.id}
                       className="group hover:bg-surface-elevated flex items-center justify-between gap-4 p-4 transition-colors sm:px-6"
                     >
-                      <div className="flex items-center space-x-4">
+                      <div className="flex min-w-0 items-center space-x-4">
                         <div
-                          className={`bg-background border-border/60 rounded-full border p-2.5 ${isExpense ? 'text-text-muted' : 'text-primary'}`}
+                          className={`bg-background border-border/60 shrink-0 rounded-full border p-2.5 ${isExpense ? 'text-text-muted' : 'text-primary'}`}
                         >
                           {isExpense ? <ArrowDownRight size={18} /> : <ArrowUpRight size={18} />}
                         </div>
-                        <div>
-                          <p className="text-text text-sm font-medium">
+                        <div className="min-w-0">
+                          <p className="text-text text-sm font-medium break-words">
                             {tx.description || category.name}
                           </p>
-                          <p className="text-text-muted mt-0.5 text-xs">
+                          <p className="text-text-muted mt-0.5 text-xs break-words">
                             {account?.name || 'Cuenta eliminada'}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex shrink-0 items-center gap-3">
                         <div className="text-right">
                           <p
                             className={`font-sans font-semibold tabular-nums ${isExpense ? 'text-text' : 'text-primary'}`}

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import {
   ArrowRightLeft,
   ArrowDownRight,
@@ -34,6 +34,8 @@ interface TransactionListProps {
   onEditTransfer: (transfer: Transfer) => void;
   onDeleteTransfer: (id: number) => void;
   onLoadMore: () => void;
+  /** Reemplaza el pie ("Cargar más" o "Mostrando todos"), para una lista recortada (QA-062). */
+  footer?: ReactNode;
   /** Fase 31 F6 (Q7, QA-010): la consulta inicial falló y no hay ítems cargados — se
    *  muestra "No se pudieron cargar los movimientos." con "Reintentar" en vez del vacío de
    *  "Aún no tienes movimientos", que mentiría (la app no sabe si hay movimientos o no). */
@@ -90,13 +92,13 @@ const TransactionRow = memo(function TransactionRow({
             <span className="truncate">{accountName || 'Cuenta eliminada'}</span>
             {tx.fund_id != null && <PlannedBadge className="inline-flex sm:hidden" />}
             <span className="hidden sm:inline">•</span>
-            <span className="hidden items-center gap-1 sm:inline-flex">
+            <span className="hidden min-w-0 items-center gap-1 sm:inline-flex">
               <CategoryIcon
                 icon={categoryIcon}
                 size={12}
                 fallback={<Circle size={12} className="opacity-30" />}
               />
-              {categoryName || 'Sin categoría'}
+              <span className="truncate">{categoryName || 'Sin categoría'}</span>
             </span>
           </div>
         </div>
@@ -139,6 +141,11 @@ const TransferRow = memo(function TransferRow({
 }: TransferRowProps) {
   const crossCurrency = tx.currency_out !== tx.currency_in;
   const linkedToCdt = tx.cdt_id != null;
+  // En la constitución o la redención de un CDT, el extremo sin cuenta es el CDT (QA-061).
+  const endpoint = (accountId: number | null, name?: string) =>
+    linkedToCdt && accountId === null
+      ? `CDT ${tx.cdt_name ?? ''}`.trim()
+      : name || 'Cuenta eliminada';
 
   return (
     <div className="hover:bg-surface-elevated group flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3 transition-colors sm:flex-nowrap sm:gap-4 sm:p-4 sm:px-6">
@@ -151,9 +158,11 @@ const TransferRow = memo(function TransferRow({
             {tx.description || (linkedToCdt ? `CDT ${tx.cdt_name ?? ''}`.trim() : 'Transferencia')}
           </p>
           <div className="text-text-muted mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
-            <span className="break-words sm:truncate">{fromName || 'Cuenta eliminada'}</span>
+            <span className="break-words sm:truncate">
+              {endpoint(tx.from_account_id, fromName)}
+            </span>
             <ArrowRight size={12} className="shrink-0" aria-label="hacia" />
-            <span className="break-words sm:truncate">{toName || 'Cuenta eliminada'}</span>
+            <span className="break-words sm:truncate">{endpoint(tx.to_account_id, toName)}</span>
           </div>
           {linkedToCdt && (
             <p className="text-text-muted mt-0.5 text-[11px]">
@@ -219,6 +228,7 @@ export default function TransactionList({
   onEditTransfer,
   onDeleteTransfer,
   onLoadMore,
+  footer,
   isError,
   filtered = false,
   onRetry,
@@ -226,6 +236,9 @@ export default function TransactionList({
   const { config } = useAppConfig();
   const { displayTimezone } = useTimezone();
   const accountNames = useMemo(() => new Map(accounts?.map((a) => [a.id, a.name])), [accounts]);
+  /** Con las cuentas aún sin cargar no se sabe si está eliminada. */
+  const accountName = (id: number | null) =>
+    accounts ? (id === null ? undefined : accountNames.get(id)) : '…';
   const categoriesById = useMemo(() => new Map(categories?.map((c) => [c.id, c])), [categories]);
 
   return (
@@ -251,8 +264,8 @@ export default function TransactionList({
                     <TransferRow
                       key={`transfer-${tx.id}`}
                       tx={tx}
-                      fromName={accountNames.get(tx.from_account_id)}
-                      toName={accountNames.get(tx.to_account_id)}
+                      fromName={accountName(tx.from_account_id)}
+                      toName={accountName(tx.to_account_id)}
                       locale={config.locale}
                       timezone={displayTimezone}
                       onEdit={onEditTransfer}
@@ -266,7 +279,7 @@ export default function TransactionList({
                   <TransactionRow
                     key={`transaction-${tx.id}`}
                     tx={tx}
-                    accountName={accountNames.get(tx.account_id)}
+                    accountName={accountName(tx.account_id)}
                     categoryName={category?.name}
                     categoryIcon={category?.icon}
                     locale={config.locale}
@@ -278,7 +291,9 @@ export default function TransactionList({
               })}
             </div>
 
-            {hasMore && (
+            {footer}
+
+            {!footer && hasMore && (
               <div className="border-border/40 flex justify-center border-t py-6">
                 <Button
                   variant="secondary"
@@ -291,7 +306,7 @@ export default function TransactionList({
               </div>
             )}
 
-            {!hasMore && items.length > 0 && (
+            {!footer && !hasMore && items.length > 0 && (
               <p className="text-text-muted border-border/40 border-t py-4 text-center text-sm">
                 Mostrando todos los {total} movimientos
               </p>

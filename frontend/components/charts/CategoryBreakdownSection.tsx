@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { categoryDetailHref } from '@/lib/dateRanges';
@@ -78,9 +78,8 @@ export default function CategoryBreakdownSection({
     queryKey: queryKeys.dashboard.categoryBreakdown(monthKey, currency),
     enabled,
     queryFn: async () => (await api.get('dashboard/category-distribution', { params })).data,
-    // Fase 29 §F5.1 (User Story 9): al cambiar de mes las barras no vuelven al skeleton,
-    // muestran las del mes anterior hasta que llegan las del nuevo.
-    placeholderData: keepPreviousData,
+    // Sin `keepPreviousData`: mostraría las cifras de una moneda con el símbolo de la otra, o las de un
+    // mes bajo el nombre de otro (QA-058).
   });
 
   return (

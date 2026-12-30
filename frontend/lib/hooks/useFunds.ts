@@ -139,6 +139,9 @@ export function useDeleteFund(id: string | number) {
       invalidate();
       // Las reglas que se pagaban con él quedan sin sobre (Fase 46).
       queryClient.invalidateQueries({ queryKey: queryKeys.recurring.all() });
+      // Sus gastos dejan de estar enlazados: ni "Planeado" en las listas ni en el flujo de caja (QA-063).
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all() });
+      queryClient.invalidateQueries({ queryKey: ['analytics-cashflow'] });
       // Y sus gastos vuelven a contar completos en los presupuestos (Fase 53, D53-9).
       queryClient.invalidateQueries({ queryKey: queryKeys.budgets.progress() });
       queryClient.invalidateQueries({ queryKey: ['account-budgets-progress'] });

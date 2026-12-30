@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { getApiError } from '@/lib/utils';
+import { invalidateAfterCategoryChange } from '@/lib/invalidateAfterRename';
 import { queryKeys } from '@/lib/queryKeys';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import { useCategories } from '@/lib/hooks/useCategories';
@@ -193,7 +194,7 @@ export default function CategoriesPage() {
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.categories.all() });
+      void invalidateAfterCategoryChange(queryClient);
       toast.success('Categoría actualizada');
       setEditingCategory(null);
     },

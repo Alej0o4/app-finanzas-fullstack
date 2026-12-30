@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getApiError } from '@/lib/utils';
 import { useQueryParamState, useQueryParamsBatch } from '@/hooks/useQueryParamState';
@@ -20,7 +19,7 @@ import TransactionList from '@/components/transactions/TransactionList';
 import EditTransactionModal from '@/components/modals/EditTransactionModal';
 import Skeleton from '@/components/ui/Skeleton';
 import TransferModal from '@/components/modals/TransferModal';
-import { useDeleteTransfer } from '@/lib/hooks/useTransfers';
+import { useDeleteTransferWithToast } from '@/lib/hooks/useTransfers';
 import { Repeat } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import type { Transaction, Transfer } from '@/types/api';
@@ -70,7 +69,6 @@ const validateFlag = (raw: string) => (raw === '1' ? '1' : '');
 const validateDateParam = (raw: string) => (/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '');
 
 function TransactionsPageContent() {
-  const queryClient = useQueryClient();
   // Fase 12 §12.1: filtros sincronizados con la URL (start/end/category/account/preset).
   // El estado por defecto nunca aparece en el query string; un link copiado con filtros
   // activos reproduce la vista exacta en cualquier navegador/sesión. Fase 13 §13.6: cada
@@ -203,7 +201,7 @@ function TransactionsPageContent() {
     return p;
   }, [startDateParam, endDateParam, categoryFilter, typeFilter, accountFilter, hideTransfers]);
 
-  const { items, total, isFetching, isLoadingMore, error } = useMovementPages(params, {
+  const { items, total, isFetching, isLoadingMore, error, retry } = useMovementPages(params, {
     pageCount,
     pageSize: PAGE_SIZE,
     enabled: !dateRangeInverted && timezoneReady,
@@ -264,7 +262,7 @@ function TransactionsPageContent() {
     });
   };
 
-  const deleteTransferMutation = useDeleteTransfer();
+  const handleDeleteTransfer = useDeleteTransferWithToast();
   const [editingTransfer, setEditingTransfer] = useState<Transfer | null>(null);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
 
@@ -286,27 +284,10 @@ function TransactionsPageContent() {
     setIsTransferOpen(true);
   }, []);
 
-  const { mutate: deleteTransfer } = deleteTransferMutation;
-  const handleDeleteTransfer = useCallback(
-    (id: number) =>
-      deleteTransfer(id, {
-        onSuccess: () => toast.success('Transferencia eliminada'),
-        onError: (e) => toast.error(getApiError(e)),
-      }),
-    [deleteTransfer]
-  );
-
-  const retryFailedPages = () =>
-    queryClient.refetchQueries({
-      queryKey: ['transactions', 'movements'],
-      type: 'active',
-      predicate: (query) => query.state.status === 'error',
-    });
-
   const handleLoadMore = () => {
     // Si falló una página, reintentar esa misma en vez de avanzar: avanzar dejaría un hueco.
     if (error) {
-      void retryFailedPages();
+      retry();
       return;
     }
     setPageCount((prev) => prev + 1);
@@ -386,7 +367,7 @@ function TransactionsPageContent() {
           onDeleteTransfer={handleDeleteTransfer}
           onLoadMore={handleLoadMore}
           isError={initialLoadFailed}
-          onRetry={() => void retryFailedPages()}
+          onRetry={retry}
         />
       )}
 

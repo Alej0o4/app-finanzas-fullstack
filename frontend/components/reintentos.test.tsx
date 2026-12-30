@@ -18,6 +18,7 @@ vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn() }
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '5' }),
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/',
 }));
 
 const accounts = [

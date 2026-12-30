@@ -42,7 +42,9 @@ export default function FundFormModal({
 
   const createMutation = useCreateFund();
   const updateMutation = useUpdateFund(fund?.id ?? 0);
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  // `isSuccess`: creado, y esperando a que abra su página.
+  const isPending =
+    createMutation.isPending || createMutation.isSuccess || updateMutation.isPending;
 
   const [name, setName] = useState(fund?.name ?? '');
   const [kind, setKind] = useState<FundKind>(fund?.kind ?? 'goal');
@@ -158,8 +160,9 @@ export default function FundFormModal({
     createMutation.mutate(payload, {
       onSuccess: (created) => {
         toast.success('Sobre creado');
-        onClose();
-        onCreated?.(created);
+        // Quien navega al sobre nuevo no cierra antes el formulario (ver `useDialogBack`).
+        if (onCreated) onCreated(created);
+        else onClose();
       },
       onError,
     });

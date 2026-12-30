@@ -298,12 +298,12 @@ export default function BudgetsPage() {
                 className="bg-surface border-border/70 hover:border-primary/30 group relative rounded-2xl border p-5 transition-colors"
               >
                 <div className="mb-4 flex items-start justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="bg-background text-primary rounded-lg p-2">
+                  <div className="flex min-w-0 items-center space-x-3">
+                    <div className="bg-background text-primary shrink-0 rounded-lg p-2">
                       <PieChart size={20} />
                     </div>
-                    <div>
-                      <h3 className="text-text font-medium">
+                    <div className="min-w-0">
+                      <h3 className="text-text font-medium break-words">
                         {category ? (
                           // Fase 43 (D43-8): enlace extendido a toda la tarjeta (`after:inset-0`);
                           // editar/borrar quedan por encima con `relative z-10`. La categoría
