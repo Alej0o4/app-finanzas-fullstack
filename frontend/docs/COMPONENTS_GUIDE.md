@@ -373,6 +373,9 @@ Página `app/(dashboard)/cdts/page.tsx` y subcomponentes en `components/cdts/`:
 ### Cuentas y categorías
 
 - Usan tarjetas con lista y acciones flotantes.
+- `components/accounts/AccountAvailability` — desglose bajo un saldo (Fase 60): apartado en sobres, disponible real, recurrentes
+  pendientes y libre este mes. Solo pinta cifras del backend y no se muestra si no hay nada comprometido. `linked` enlaza los conceptos;
+  va apagado dentro de una tarjeta que ya es un enlace.
 - Los modales de creación/edición todavía son específicos de cada pantalla, salvo que se extraigan en una iteración futura.
 
 ## Reglas de diseño para nuevos componentes
