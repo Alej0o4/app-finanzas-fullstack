@@ -354,6 +354,7 @@ def obtener_transacciones(
     limit: int = Query(100, ge=1, le=1000),
     account_id: int | None = None,
     category_id: int | None = None,
+    exclude_category_id: list[int] | None = Query(None, description="Sin las de estas categorías (repetible)"),
     # Fase 40 (D13, D16): filtros opcionales, aditivos; `total` y la paginación cuentan solo lo filtrado.
     currency: str | None = Query(None, pattern=CURRENCY_PATTERN, description="Solo transacciones en esta moneda"),
     type: str | None = Query(None, pattern="^(income|expense)$", description="Solo transacciones de este tipo"),
@@ -385,6 +386,9 @@ def obtener_transacciones(
 
     if category_id is not None:
         query = query.filter(models.Transaction.category_id == category_id)
+
+    if exclude_category_id:
+        query = query.filter(models.Transaction.category_id.not_in(exclude_category_id))
 
     if currency is not None:
         query = query.filter(models.Transaction.currency == currency)

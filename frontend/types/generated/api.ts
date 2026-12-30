@@ -3279,6 +3279,8 @@ export interface operations {
         limit?: number;
         account_id?: number | null;
         category_id?: number | null;
+        /** @description Sin las de estas categorías (repetible) */
+        exclude_category_id?: number[] | null;
         /** @description Solo transacciones en esta moneda */
         currency?: string | null;
         /** @description Solo transacciones de este tipo */
@@ -4282,6 +4284,8 @@ export interface operations {
         currency?: string | null;
         /** @description Filtra a las transacciones de una sola cuenta */
         account_id?: number | null;
+        /** @description Categorías que no cuentan, ni en ingresos ni en gastos (repetible) */
+        exclude_category_id?: number[] | null;
       };
       header?: never;
       path?: never;

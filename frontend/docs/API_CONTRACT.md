@@ -156,6 +156,7 @@ Filtros soportados por el feed:
 - `limit` (default: 100, usado internamente: 50; validado `ge=1, le=1000`; `limit=0` o negativo → `422`; `limit>1000` → `422`)
 - `account_id`
 - `category_id`
+- `exclude_category_id` (Fase 61, repetible) — la usa el panel de una barra de Analítica
 - `start_date`, `end_date` (Fase 34, B7) — cada uno acepta **solo-día `YYYY-MM-DD`** (interpretado en
   la zona horaria del usuario; `end_date` incluye todo ese día) **o datetime ISO completo**
   (instante; `end_date` inclusivo). **El frontend manda días `YYYY-MM-DD`**, nunca instantes UTC
@@ -270,7 +271,9 @@ en el frontend dice: "Se borra el de este mes. Si venía de meses anteriores, el
   `data.net` directamente. **Fase 42:** cada bucket gana `net: string` (`income - expense`,
   calculado en el backend; aditivo) para el panel de detalle de una barra. **Fase 49:** la raíz
   gana `savings_rate: number | null` (porcentaje de `total_income` que no se gastó, a un decimal;
-  `null` sin ingresos, puede ser negativo), que se muestra bajo "Balance Neto".
+  `null` sin ingresos, puede ser negativo), que se muestra bajo "Balance Neto". **Fase 61:** acepta
+  `exclude_category_id` repetible (las categorías ocultas en la dona): quita sus gastos e ingresos de los
+  buckets y de todos los totales. Con axios exige `paramsSerializer: { indexes: null }`.
 - `GET /api/v1/dashboard/category-monthly-average` — **Nuevo Fase 42 (D42-1)**: promedio mensual de
   una categoría en los hasta 6 meses calendario completos anteriores al mes de `period_start`.
   Parámetros: `category_id` (requerido; `404` si no es del usuario ni del sistema), `period_start`
