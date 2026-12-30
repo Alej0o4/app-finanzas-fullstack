@@ -143,8 +143,9 @@ const TransferRow = memo(function TransferRow({
   const linkedToCdt = tx.cdt_id != null;
   // En la constitución o la redención de un CDT, el extremo sin cuenta es el CDT (QA-061).
   const endpoint = (accountId: number | null, name?: string) =>
-    name ||
-    (linkedToCdt && accountId === null ? `CDT ${tx.cdt_name ?? ''}`.trim() : 'Cuenta eliminada');
+    linkedToCdt && accountId === null
+      ? `CDT ${tx.cdt_name ?? ''}`.trim()
+      : name || 'Cuenta eliminada';
 
   return (
     <div className="hover:bg-surface-elevated group flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3 transition-colors sm:flex-nowrap sm:gap-4 sm:p-4 sm:px-6">
@@ -235,6 +236,9 @@ export default function TransactionList({
   const { config } = useAppConfig();
   const { displayTimezone } = useTimezone();
   const accountNames = useMemo(() => new Map(accounts?.map((a) => [a.id, a.name])), [accounts]);
+  /** Con las cuentas aún sin cargar no se sabe si está eliminada. */
+  const accountName = (id: number | null) =>
+    accounts ? (id === null ? undefined : accountNames.get(id)) : '…';
   const categoriesById = useMemo(() => new Map(categories?.map((c) => [c.id, c])), [categories]);
 
   return (
@@ -260,8 +264,8 @@ export default function TransactionList({
                     <TransferRow
                       key={`transfer-${tx.id}`}
                       tx={tx}
-                      fromName={accountNames.get(tx.from_account_id)}
-                      toName={accountNames.get(tx.to_account_id)}
+                      fromName={accountName(tx.from_account_id)}
+                      toName={accountName(tx.to_account_id)}
                       locale={config.locale}
                       timezone={displayTimezone}
                       onEdit={onEditTransfer}
@@ -275,7 +279,7 @@ export default function TransactionList({
                   <TransactionRow
                     key={`transaction-${tx.id}`}
                     tx={tx}
-                    accountName={accountNames.get(tx.account_id)}
+                    accountName={accountName(tx.account_id)}
                     categoryName={category?.name}
                     categoryIcon={category?.icon}
                     locale={config.locale}

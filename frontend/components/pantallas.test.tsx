@@ -21,9 +21,11 @@ import { useConfirmStore } from '@/store/useConfirmStore';
 import type { Account, Movement } from '@/types/api';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), delete: vi.fn() } }));
+let ruta = '/actual';
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '1' }),
   useRouter: () => ({ back: vi.fn() }),
+  usePathname: () => ruta,
 }));
 
 const accounts = [
@@ -109,6 +111,16 @@ it('QA-061: el extremo sin cuenta de una transferencia de CDT es el CDT', () => 
   // Una vez como título y otra como origen; la otra fila sí apunta a una cuenta borrada.
   expect(screen.getAllByText('CDT Bancolombia')).toHaveLength(2);
   expect(screen.getAllByText('Cuenta eliminada')).toHaveLength(1);
+});
+
+it('mientras cargan las cuentas no dice que están eliminadas', async () => {
+  const base = get.getMockImplementation()!;
+  get.mockImplementation((url, config) =>
+    url === 'accounts/' ? new Promise(() => {}) : base(url, config)
+  );
+  render(<AccountDetailPage />, { wrapper });
+  await screen.findByRole('button', { name: 'Editar transferencia' });
+  expect(screen.queryByText('Cuenta eliminada')).toBeNull();
 });
 
 it('QA-062: el detalle de cuenta lista las transferencias y su total es el del enlace', async () => {
@@ -197,10 +209,11 @@ describe('QA-069: el botón atrás cierra el diálogo', () => {
       </>
     );
   }
+  let vista: ReturnType<typeof render>;
   const montar = async (props = {}) => {
     window.history.pushState(null, '', '/anterior');
     window.history.pushState(null, '', '/actual');
-    render(<Pagina {...props} />);
+    vista = render(<Pagina {...props} />);
     const user = userEvent.setup();
     await user.click(screen.getByText('Abrir'));
     await asentar();
@@ -240,6 +253,45 @@ describe('QA-069: el botón atrás cierra el diálogo', () => {
     await user.click(screen.getByText('Pasar al otro'));
     await asentar();
     expect(titulo()).toBe('Dos');
+    await atras();
+    expect([titulo(), url()]).toEqual([undefined, '/actual']);
+  });
+
+  it('cerrar la confirmación con atrás no vuelve a apilar nada sin un gesto', async () => {
+    const user = await montar();
+    await user.click(screen.getByText('Confirmar algo'));
+    await asentar();
+    const apilar = vi.spyOn(window.history, 'pushState');
+    await atras();
+    await atras();
+    expect(apilar).not.toHaveBeenCalled();
+    apilar.mockRestore();
+  });
+
+  it('si la página cambia con el diálogo abierto, atrás cierra el diálogo y luego vuelve', async () => {
+    await montar();
+    window.history.pushState(null, '', '/nueva');
+    ruta = '/nueva';
+    vista.rerender(<Pagina />);
+    await asentar();
+    await atras();
+    expect([titulo(), url()]).toEqual([undefined, '/nueva']);
+    await atras();
+    expect(window.history.state).toBeNull(); // sin parar en la entrada que dejó el diálogo
+    expect(url()).toBe('/actual');
+    ruta = '/actual';
+  });
+
+  it('un retroceso que otra navegación canceló no deja el botón atrás sin efecto', async () => {
+    const user = await montar();
+    const ir = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+    await asentar();
+    expect(ir).toHaveBeenCalled();
+    ir.mockRestore();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await user.click(screen.getByText('Abrir'));
+    await asentar();
     await atras();
     expect([titulo(), url()]).toEqual([undefined, '/actual']);
   });

@@ -331,7 +331,7 @@ export default function AccountDetailPage() {
 
         <TransactionList
           items={movements}
-          accounts={accountOptions}
+          accounts={allAccounts}
           categories={categories}
           total={movementsTotal}
           hasMore={false}

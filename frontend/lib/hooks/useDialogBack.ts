@@ -1,25 +1,30 @@
 import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 
-/** Marca de la entrada extra del historial. Hay una sola mientras haya algún diálogo abierto. */
+/** Marca de las entradas extra del historial: cuántos diálogos hay abiertos en esa entrada. */
 const MARK = '__oikosDialog';
 
 /** Diálogos abiertos, el de arriba al final. */
 const openDialogs: { close: () => void }[] = [];
-let goingBack = false;
+let goingBack: ReturnType<typeof setTimeout> | null = null;
 let scheduled = false;
 
-const onMarkedEntry = () => Boolean(window.history.state?.[MARK]);
+const depth = () => Number(window.history.state?.[MARK] ?? 0);
 
-/** Deja el historial como piden los diálogos abiertos: con la entrada extra si hay alguno, sin ella si no. */
+/** Una entrada extra por diálogo abierto. Se apila al abrirlo, con el gesto del usuario: Chrome salta en el
+ *  botón atrás las que se apilan sin interacción, así que no sirve reponerlas al volver. */
 function sync() {
   scheduled = false;
-  if (goingBack) return; // se repite al llegar el `popstate`
-  if (openDialogs.length > 0 && !onMarkedEntry()) {
+  if (goingBack) return; // se repite al terminar
+  const extra = depth() - openDialogs.length;
+  for (let n = extra; n < 0; n++) {
     // Next conserva en `history.state` lo suyo y agrega esto; sin URL, la página no cambia.
-    window.history.pushState({ [MARK]: true }, '');
-  } else if (openDialogs.length === 0 && onMarkedEntry()) {
-    goingBack = true;
-    window.history.back();
+    window.history.pushState({ [MARK]: depth() + 1 }, '');
+  }
+  if (extra > 0) {
+    // El `popstate` no llega si otra navegación cancela el retroceso.
+    goingBack = setTimeout(finishGoingBack, 500);
+    window.history.go(-extra);
   }
 }
 
@@ -30,11 +35,16 @@ function scheduleSync() {
   setTimeout(sync);
 }
 
-function handlePopState() {
-  if (goingBack) goingBack = false;
-  else if (!onMarkedEntry()) openDialogs.at(-1)?.close();
-  // Puede quedar uno debajo, o el diálogo no haberse dejado cerrar (guardado en curso).
+function finishGoingBack() {
+  if (goingBack) clearTimeout(goingBack);
+  goingBack = null;
   scheduleSync();
+}
+
+function handlePopState() {
+  if (goingBack) return finishGoingBack();
+  for (const dialog of openDialogs.slice(depth()).reverse()) dialog.close();
+  scheduleSync(); // por si alguno no se dejó cerrar (guardado en curso)
 }
 
 /**
@@ -61,4 +71,10 @@ export function useDialogBack(isOpen: boolean, onClose: () => void) {
       scheduleSync();
     };
   }, [isOpen]);
+
+  // Los diálogos del layout siguen abiertos al cambiar de página, y la nueva se apila sin la marca.
+  const pathname = usePathname();
+  useEffect(() => {
+    if (isOpen) scheduleSync();
+  }, [isOpen, pathname]);
 }
