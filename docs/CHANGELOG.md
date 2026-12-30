@@ -28,12 +28,13 @@ Solo frontend. Spec `docs/specs/fase_55_spec.md`. Reemplaza D41-3 de la Fase 41 
 - **El punto pasa a miles con el tercer dígito:** teclear `1.500` son mil quinientos y `4.000` como tasa, cuatro mil. Antes guardaba 1,50 y 4. El campo muestra el cambio al instante.
 - **`1.5` y `1.50`** siguen siendo 1,5, y la coma es siempre decimal.
 - **Pegar `$50.000,00.`** guarda 50.000 y no 5.000.000: se ignoran los separadores sueltos de los extremos.
+- **Corregir un decimal en medio** (`12.50` a `12.75`) no lo convierte en miles. Corregido en el PR de la Fase 56.
 
 ---
 
 ## Fix: backups y restauración (2026-12-30)
 
-Corregido después, en el PR de la Fase 55: cancelar `restore.sh` justo al empezar podía restaurar igual. Ahora lo detiene y dice cómo quedó la base.
+Corregido después, en los PR de las fases 55 y 56: cancelar `restore.sh` justo al empezar podía restaurar igual. Ahora lo detiene, dice cómo quedó la base (o que no pudo comprobarlo) y repara también una base sin el esquema `public`.
 
 Solo scripts. QA-043 y QA-050 de la [evaluación de QA](QA_2026-12-29.md). Uso en [BACKUPS.md](BACKUPS.md).
 
