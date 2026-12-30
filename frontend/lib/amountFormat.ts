@@ -26,6 +26,19 @@ export interface AmountInputResult {
   caret: number;
 }
 
+/**
+ * Qué puntos tecleó el usuario (D55-5). El campo muestra `1,5` tanto para `1.5` como para `1,5`, pero
+ * solo el punto puede acabar siendo de miles.
+ */
+export interface DotMemory {
+  /** El decimal visible salió de un punto. */
+  decimal: boolean;
+  /** Un punto anterior ya resultó ser de miles. */
+  thousands: boolean;
+}
+
+export const NO_DOTS: DotMemory = { decimal: false, thousands: false };
+
 /** Valor limpio → texto visible. `"1234.5"` → `"1.234,5"`. Vacío → vacío. */
 export function cleanToDisplay(clean: string): string {
   if (!clean) return '';
@@ -48,9 +61,15 @@ export function displayToClean(display: string): string {
  * - Un solo tipo repetido: miles.
  * - Un solo tipo, una vez, seguido de exactamente 3 dígitos y con 1–3 enteros distintos de
  *   `0` (`1.500`, `1,500`): miles. En cualquier otro caso (`0.500`, `1.5`, `1234.567`): decimal.
+ * - Los separadores sueltos del principio y del final se ignoran (D55-4): `$50.000,00.` cierra una
+ *   frase. Uno pegado a la primera cifra es decimal si es el único (`$.50`) y no sigue a una letra
+ *   (`Rs.500`).
  */
 export function interpretPasted(pasted: string): string {
-  const text = pasted.replace(/[^\d.,]/g, '');
+  const [, before = '', number = ''] = /^(\D*)(\d(?:[\s\S]*\d)?)/.exec(pasted) ?? [];
+  const body = number.replace(/[^\d.,]/g, '');
+  const startsWithDecimal = !/[.,]/.test(body) && /(^|[^\p{L}.,])[.,]$/u.test(before);
+  const text = startsWithDecimal ? `${DECIMAL}${body}` : body;
   const lastDot = text.lastIndexOf('.');
   const lastComma = text.lastIndexOf(',');
   let integer: string;
@@ -156,15 +175,44 @@ export interface AmountInputOptions {
   /** Carácter tecleado (`InputEvent.data` con `inputType === 'insertText'`). Permite distinguir
    *  un tecleo sobre una selección de un pegado, que la diferencia de longitud no distingue. */
   typed?: string;
+  /** Memoria del punto que devolvió el cambio anterior. */
+  dots?: DotMemory;
+}
+
+/**
+ * Si el dígito recién tecleado (`text[caret - 1]`) es el tercero tras un punto decimal, el punto era
+ * de miles (D55-2): devuelve el texto sin él. `text` ya viene sin los puntos de miles del campo.
+ */
+function joinThousands(
+  text: string,
+  caret: number,
+  maxDecimals: number,
+  dots: DotMemory
+): string | null {
+  const separatorAt = text.indexOf(DECIMAL);
+  if (!dots.decimal || separatorAt === -1 || caret - 1 <= separatorAt) return null;
+  if (!/\d/.test(text[caret - 1] ?? '')) return null;
+  const integer = text.slice(0, separatorAt);
+  const decimals = text.slice(separatorAt + 1);
+  if (!/^[1-9]\d*$/.test(integer) || !/^\d{3}$/.test(decimals)) return null;
+  // Con más de dos decimales permitidos (la tasa), `4000.125` es un valor válido (D55-6)...
+  const couldBeDecimal = maxDecimals > MAX_DECIMAL_PLACES && integer.length > 3;
+  // ...salvo que un punto anterior ya fuera de miles: `1.500.000` (D55-7).
+  if (couldBeDecimal && !dots.thousands) return null;
+  if (integer.length + 3 > MAX_INTEGER_DIGITS) return null; // D55-10
+  return integer + decimals;
 }
 
 /**
  * Procesa un cambio del campo. `previous` es el texto visible antes del cambio, `next` el texto
  * que dejó el navegador y `caret` el cursor tras el cambio.
  *
- * - Un `.` **tecleado** es siempre el decimal (D41-3), también sobre una selección: los `.` que
- *   ya estaban son los miles que puso el campo y se descartan. Si se pasa `options.typed`, se usa
- *   eso; si no, se infiere de la diferencia de longitud.
+ * - Un `.` **tecleado** es el decimal, también sobre una selección: los `.` que ya estaban son los
+ *   miles que puso el campo y se descartan. Si se pasa `options.typed`, se usa eso; si no, se
+ *   infiere de la diferencia de longitud.
+ * - Al teclear el tercer dígito tras ese `.`, pasa a miles (Fase 55): `1.50` es 1,5 y `1.500`, mil
+ *   quinientos. Con `,` no pasa. Para saber cuál fue, se devuelve `dots` y se vuelve a pasar en
+ *   `options.dots` en el cambio siguiente.
  * - Varios caracteres de golpe sin `typed` (autocompletado, arrastrar y soltar) pasan por
  *   `interpretPasted` (D41-4). El pegado normal va por `applyAmountPaste`.
  * - Retroceso sobre un `.` de miles borra también el dígito anterior, para no quedar atascado.
@@ -174,8 +222,16 @@ export function applyAmountInput(
   next: string,
   caret: number,
   options: AmountInputOptions = {}
-): AmountInputResult {
-  const { maxDecimals = MAX_DECIMAL_PLACES, typed } = options;
+): AmountInputResult & { dots: DotMemory } {
+  const { maxDecimals = MAX_DECIMAL_PLACES, typed, dots = NO_DOTS } = options;
+  /** Cada punto se recuerda solo mientras siga visible: el decimal como coma y el de miles como punto. */
+  const remember = (result: AmountInputResult, memory: DotMemory = dots) => ({
+    ...result,
+    dots: {
+      decimal: memory.decimal && result.display.includes(DECIMAL),
+      thousands: memory.thousands && result.display.includes('.'),
+    },
+  });
   const delta = next.length - previous.length;
   const isTyped = typed !== undefined && typed.length === 1;
 
@@ -185,7 +241,7 @@ export function applyAmountInput(
     const prefix = next.slice(0, start).replace(/\./g, '');
     const suffix = next.slice(caret).replace(/\./g, '');
     const merged = `${prefix}${chunk}${suffix}`;
-    return normalize(merged, prefix.length + chunk.length, maxDecimals);
+    return remember(normalize(merged, prefix.length + chunk.length, maxDecimals), NO_DOTS);
   }
 
   const dotTyped = isTyped ? typed === '.' : delta === 1 && next[caret - 1] === '.';
@@ -194,7 +250,12 @@ export function applyAmountInput(
     const text = `${next.slice(0, caret - 1)}${DECIMAL}${next.slice(caret)}`.replace(/\./g, '');
     // Los `.` anteriores al cursor desaparecen: ajustar el cursor a lo que queda a su izquierda.
     const leftDots = (next.slice(0, caret - 1).match(/\./g) ?? []).length;
-    return normalize(text, caret - leftDots, maxDecimals);
+    // Un segundo separador se ignora: manda el que ya estaba.
+    const isTheDecimal = text.indexOf(DECIMAL) === caret - leftDots - 1;
+    return remember(normalize(text, caret - leftDots, maxDecimals), {
+      ...dots,
+      decimal: isTheDecimal || dots.decimal,
+    });
   }
 
   if (
@@ -205,11 +266,26 @@ export function applyAmountInput(
     // Se borró un separador de miles: se borra además el dígito anterior.
     const text = next.slice(0, Math.max(0, caret - 1)) + next.slice(caret);
     const leftDots = (next.slice(0, Math.max(0, caret - 1)).match(/\./g) ?? []).length;
-    return normalize(text.replace(/\./g, ''), Math.max(0, caret - 1) - leftDots, maxDecimals);
+    return remember(
+      normalize(text.replace(/\./g, ''), Math.max(0, caret - 1) - leftDots, maxDecimals)
+    );
   }
 
   const leftDots = (next.slice(0, caret).match(/\./g) ?? []).length;
-  return normalize(next.replace(/\./g, ''), caret - leftDots, maxDecimals);
+  const text = next.replace(/\./g, '');
+  const at = caret - leftDots;
+  let memory = dots;
+  if (isTyped || delta === 1) {
+    const joined = joinThousands(text, at, maxDecimals, dots);
+    // El cursor va tras el dígito tecleado, que perdió la coma que tenía a su izquierda.
+    if (joined)
+      return remember(normalize(joined, at - 1, maxDecimals), { decimal: false, thousands: true });
+    // Una coma tecleada donde no había decimal (o en su lugar) no es un punto.
+    if (next[caret - 1] === DECIMAL && text.indexOf(DECIMAL) === at - 1) {
+      memory = { ...dots, decimal: false };
+    }
+  }
+  return remember(normalize(text, at, maxDecimals), memory);
 }
 
 /**

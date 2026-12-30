@@ -6,6 +6,7 @@ import {
   cleanToDisplay,
   displayToClean,
   interpretPasted,
+  NO_DOTS,
 } from './amountFormat';
 import { validateAmountText } from './validateAmount';
 
@@ -14,16 +15,20 @@ function type(previous: string, char: string) {
   return applyAmountInput(previous, previous + char, previous.length + char.length);
 }
 
-/** Simula teclear una secuencia de caracteres, uno a uno, desde vacío. */
-function typeAll(text: string) {
-  let display = '';
-  let clean = '';
+/** Simula teclear una secuencia de caracteres, uno a uno, desde vacío, como `AmountInput`.
+ *  `<` es retroceso al final. */
+function typeAll(text: string, maxDecimals?: number) {
+  let state = { display: '', clean: '', dots: NO_DOTS };
   for (const char of text) {
-    const result = type(display, char);
-    display = result.display;
-    clean = result.clean;
+    const { display, dots } = state;
+    const next = char === '<' ? display.slice(0, -1) : display + char;
+    state = applyAmountInput(display, next, next.length, {
+      maxDecimals,
+      dots,
+      typed: char === '<' ? undefined : char,
+    });
   }
-  return { display, clean };
+  return { display: state.display, clean: state.clean };
 }
 
 /** Simula pegar `pasted` en `previous` con el cursor en `at`. */
@@ -49,14 +54,10 @@ describe('cleanToDisplay / displayToClean', () => {
   });
 });
 
-describe('tecleo: el separador es siempre decimal', () => {
+describe('tecleo: el separador es decimal', () => {
   it('1,5 / 1.5 son uno coma cinco', () => {
     expect(typeAll('1,5')).toEqual({ display: '1,5', clean: '1.5' });
     expect(typeAll('1.5')).toEqual({ display: '1,5', clean: '1.5' });
-  });
-
-  it('1.500 tecleado es 1,500 -> 1,50 (tope de 2 decimales), no mil quinientos', () => {
-    expect(typeAll('1.500')).toEqual({ display: '1,50', clean: '1.50' });
   });
 
   it('agrupa miles al teclear', () => {
@@ -89,7 +90,120 @@ describe('tecleo: el separador es siempre decimal', () => {
   });
 });
 
+describe('tecleo: el punto pasa a miles con el tercer dígito (Fase 55)', () => {
+  it.each([
+    ['1.5', '1,5', '1.5'],
+    ['1.50', '1,50', '1.50'],
+    ['1.500', '1.500', '1500'],
+    ['4.000', '4.000', '4000'],
+    ['1.500.000', '1.500.000', '1500000'],
+    ['1.500.000.5', '1.500.000,5', '1500000.5'],
+    ['1.500,25', '1.500,25', '1500.25'],
+    ['1500.000', '1.500.000', '1500000'],
+  ])('%s -> %s', (text, display, clean) => {
+    expect(typeAll(text)).toEqual({ display, clean });
+  });
+
+  it('con coma, el tercer decimal se ignora', () => {
+    expect(typeAll('1,500').clean).toBe('1.50');
+    expect(typeAll('1.500,250').clean).toBe('1500.25');
+    expect(typeAll('1.<,500').clean).toBe('1.50');
+    expect(typeAll('1,5.00').clean).toBe('1.50');
+  });
+
+  it('0.500 nunca son miles', () => {
+    expect(typeAll('0.500').clean).toBe('0.50');
+    expect(typeAll('.500').clean).toBe('0.50');
+    expect(typeAll('0.500', 6).clean).toBe('0.500');
+  });
+
+  it('en la tasa, con cuatro enteros sin separar es decimal', () => {
+    expect(typeAll('4.000', 6).clean).toBe('4000');
+    expect(typeAll('4.125.50', 6).clean).toBe('4125.50');
+    expect(typeAll('4000.125', 6).clean).toBe('4000.125');
+    expect(typeAll('4000.123456', 6).clean).toBe('4000.123456');
+    expect(typeAll('4,125', 6).clean).toBe('4.125');
+    expect(typeAll('1.500.000', 6).clean).toBe('1500000');
+  });
+
+  it('borrar después de convertir se queda en miles', () => {
+    expect(typeAll('1.500<')).toEqual({ display: '150', clean: '150' });
+    expect(typeAll('1.500<0').clean).toBe('1500');
+  });
+
+  it('borrar un decimal y seguir vuelve a contar tres', () => {
+    expect(typeAll('1.50<').clean).toBe('1.5');
+    expect(typeAll('1.50<00').clean).toBe('1500');
+    expect(typeAll('1.5<500').clean).toBe('1500');
+    expect(typeAll('1,5<500').clean).toBe('1.50');
+  });
+
+  it('en la tasa, reescribir un valor con miles no arrastra el punto anterior', () => {
+    expect(typeAll('4.000<<<125.505', 6).clean).toBe('4125.505');
+    // "4.000" todo seleccionado y se teclea "4", luego "125.505"
+    let state = applyAmountInput('4.000', '4', 1, {
+      typed: '4',
+      maxDecimals: 6,
+      dots: { decimal: false, thousands: true },
+    });
+    for (const char of '125.505') {
+      const next = state.display + char;
+      const { dots } = state;
+      state = applyAmountInput(state.display, next, next.length, {
+        typed: char,
+        maxDecimals: 6,
+        dots,
+      });
+    }
+    expect(state.clean).toBe('4125.505');
+  });
+
+  it('si no cabe en 12 enteros, el tercer dígito se ignora', () => {
+    expect(typeAll('123456789.012').clean).toBe('123456789012');
+    expect(typeAll('1234567890.123').clean).toBe('1234567890.12');
+  });
+
+  it('el cursor queda tras el dígito tecleado', () => {
+    const dots = { decimal: true, thousands: false };
+    // "1,50" y se teclea "7" entre el 5 y el 0 -> "1.570"
+    const result = applyAmountInput('1,50', '1,570', 4, { typed: '7', dots });
+    expect(result).toMatchObject({ display: '1.570', clean: '1570', caret: 4 });
+    expect(applyAmountInput('12,34', '12,345', 6, { typed: '5', dots }).caret).toBe(6);
+  });
+
+  it('corregir la parte entera no convierte', () => {
+    const dots = { decimal: true, thousands: false };
+    expect(applyAmountInput('0,500', '10,500', 1, { typed: '1', dots, maxDecimals: 6 }).clean).toBe(
+      '10.500'
+    );
+  });
+});
+
 describe('pegado (D41-4)', () => {
+  it('ignora los separadores sueltos del principio y del final (QA-059)', () => {
+    expect(interpretPasted('$50.000,00.')).toBe('50000,00');
+    expect(interpretPasted('1.500.')).toBe('1500');
+    expect(interpretPasted('1500,')).toBe('1500');
+    expect(interpretPasted('COP. 50,000')).toBe('50000');
+    expect(interpretPasted('COP. 500')).toBe('500');
+    expect(interpretPasted('Rs.500')).toBe('500');
+    expect(interpretPasted('...500')).toBe('500');
+    expect(interpretPasted('.')).toBe('');
+  });
+
+  it('un separador pegado a la primera cifra es decimal si es el único', () => {
+    expect(interpretPasted('.50')).toBe(',50');
+    expect(interpretPasted('$.50')).toBe(',50');
+    expect(interpretPasted(',5')).toBe(',5');
+  });
+
+  it.each([
+    ['$ 1.500.000', '1500000'],
+    ['$\u00a01.500.000', '1500000'],
+    ['1\u202f500\u202f000', '1500000'],
+    ['12.50', '12.50'],
+  ])('%j -> %s', (text, clean) => expect(applyAmountPaste('', 0, 0, text).clean).toBe(clean));
+
   it('interpretPasted', () => {
     expect(interpretPasted('1.500')).toBe('1500');
     expect(interpretPasted('1,500')).toBe('1500');

@@ -143,6 +143,24 @@ sleep 9 # si psql hubiera sobrevivido, ya habría confirmado
 ok "la base queda como estaba" antes,intacto "$(movimientos)"
 ok "el backend vuelve a arrancar" backend "$(docker compose ps --status running --services backend)"
 
+for espera in 0.05 0.3 0.8; do
+    ./scripts/restore.sh "$PRUEBA_DIR/bueno.sql.gz" <"$PRUEBA_DIR/respuesta" >"$SALIDA" 2>&1 &
+    proceso=$!
+    for _ in $(seq 600); do
+        ! grep -q '^Restaurando' "$SALIDA" || break
+        sleep 0.05
+    done
+    sleep "$espera"
+    kill -TERM "$proceso"
+    wait "$proceso"
+    estado=$?
+    sleep 3
+    # Según el momento, puede haberse confirmado ya. Lo que diga tiene que ser verdad.
+    if grep -q 'YA es la del backup' "$SALIDA"; then queda=antes; else queda=antes,intacto; fi
+    ok "cancelar a los ${espera}s de empezar dice cómo quedó la base" "130 $queda" "$estado $(movimientos)"
+    [ "$queda" = antes,intacto ] || gasto intacto
+done
+
 echo "Backend en bucle por una migración rota"
 sql -c "update alembic_version set version_num = 'no_existe'" </dev/null
 docker compose restart backend >/dev/null 2>&1

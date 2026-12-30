@@ -1,6 +1,6 @@
 # 03 — Decimales y miles (Fase 55)
 
-Status: open
+Status: resolved
 Flujo: completo, con spec corta (`docs/specs/fase_55_spec.md`): reemplaza D41-3 de la Fase 41. Solo frontend.
 Hallazgos: decisión 1, QA-059.
 
