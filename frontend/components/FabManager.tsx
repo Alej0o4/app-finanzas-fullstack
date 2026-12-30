@@ -75,8 +75,8 @@ export default function FabManager() {
 
       <QuickTransactionModal isOpen={isQuickModalOpen} onClose={() => setIsQuickModalOpen(false)} />
 
-      <TransactionModal isOpen={isFullModalOpen} onClose={() => setIsFullModalOpen(false)} />
-
+      {/* Montados solo al abrirlos: al reabrir, el formulario arranca vacío (QA-045). */}
+      {isFullModalOpen && <TransactionModal isOpen onClose={() => setIsFullModalOpen(false)} />}
       {isTransferOpen && <TransferModal isOpen onClose={() => setIsTransferOpen(false)} />}
     </>
   );

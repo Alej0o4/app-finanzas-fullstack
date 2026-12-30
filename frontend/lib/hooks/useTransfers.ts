@@ -14,6 +14,7 @@ export function useInvalidateAfterTransfer() {
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.summary() }),
+      queryClient.invalidateQueries({ queryKey: ['account'] }),
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.summary() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.cdts.all() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.funds.all() }),

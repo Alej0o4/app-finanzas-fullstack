@@ -30,6 +30,7 @@ interface TransactionModalProps {
   title?: string;
 }
 
+/** Montarlo solo al abrirlo: el formulario no se reinicia al cambiar `isOpen` (QA-045). */
 export default function TransactionModal({
   isOpen,
   onClose,
@@ -43,9 +44,8 @@ export default function TransactionModal({
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<'income' | 'expense'>(defaultType);
   // Fase 34 F4: la fecha inicial es "hoy" en la zona del usuario. `null` = "sin tocar": se deriva
-  // en cada render, así el modal (montado todo el tiempo por `FabManager`) no queda con el "hoy"
-  // del dispositivo capturado antes de que cargue `/users/me` ni con el de ayer pasada la
-  // medianoche. Se manda el string del `<input type="date">` sin convertir (B9).
+  // en cada render, así el modal no queda con el "hoy" del dispositivo capturado antes de que
+  // cargue `/users/me` ni con el de ayer pasada la medianoche. Se manda el string del `<input type="date">` sin convertir (B9).
   const { displayTimezone } = useTimezone();
   const [dateOverride, setDate] = useState<string | null>(null);
   const date = dateOverride ?? todayInZone(displayTimezone);

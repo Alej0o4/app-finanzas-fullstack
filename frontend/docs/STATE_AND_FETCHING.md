@@ -283,7 +283,7 @@ interés, valores, días ni totales.
   `useTransactions`. El filtro "Ocultar transferencias" vive en la URL (`?notransfers=1` → `include_transfers=false`).
 - Mutaciones en `lib/hooks/useTransfers.ts` (`useCreateTransfer`, `useUpdateTransfer`, `useDeleteTransfer`). Todas
   invalidan con `useInvalidateAfterTransfer`: `transactions.all()`, `accounts.all()`, `accounts.summary()`,
-  `dashboard.summary()`, `cdts.all()`, `funds.all()` y `funds.details()`. **No** invalidan presupuestos ni Analítica
+  `['account']` (detalle de cuenta), `dashboard.summary()`, `cdts.all()`, `funds.all()` y `funds.details()`. **No** invalidan presupuestos ni Analítica
   (las transferencias no son flujo). Update y delete invalidan también en error (`409` de CDT).
 - Los avisos `BELOW_COMMITTED` y la tasa implícita salen de la respuesta del POST/PUT y se muestran en toasts
   (`lib/transferWarnings.ts`); no se persisten en el caché.
