@@ -72,7 +72,7 @@ corre ruff/eslint/prettier sobre lo que está en stage.
 
 ## Tests
 
-Frontend (Fase 41): `cd frontend && pnpm test` corre `vitest` sobre `lib/**/*.test.ts` y, con React Testing Library y jsdom, `components/**/*.test.tsx`
+Frontend (Fase 41): `cd frontend && pnpm test` corre `vitest` sobre `lib/**/*.test.{ts,tsx}` y, con React Testing Library y jsdom, `components/**/*.test.tsx`
 
 ```sh
 cd backend && pytest          # suite completa (Postgres 16 desechable vía testcontainers — requiere Docker)

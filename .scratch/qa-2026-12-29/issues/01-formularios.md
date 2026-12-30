@@ -1,6 +1,6 @@
 # 01 — Formularios que registran mal el dinero
 
-Status: open
+Status: resolved
 Flujo: corto. Solo frontend.
 Hallazgos: QA-045, QA-044, QA-046, QA-049.
 

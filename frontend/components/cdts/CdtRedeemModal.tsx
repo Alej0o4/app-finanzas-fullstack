@@ -19,8 +19,9 @@ interface CdtRedeemModalProps {
   onClose: () => void;
 }
 
-/** Solo se redime desde el vencimiento (el servidor responde 422 antes). Redimir solo cambia el estado y guarda el monto final (D4): no crea transacción ni mueve
- *  saldos. El monto queda vacío por defecto y el servidor usa capital + interés a la fecha. */
+/** Solo se redime desde el vencimiento (el servidor responde 422 antes). Sin cuenta de destino solo
+ *  cambia el estado y guarda el monto final (D4), sin mover saldos; por eso se propone la cuenta de
+ *  la que salió el CDT (QA-046). El monto vacío lo calcula el servidor: capital + interés a la fecha. */
 export default function CdtRedeemModal({ cdt, onClose }: CdtRedeemModalProps) {
   const { displayTimezone } = useTimezone();
   const today = todayInZone(displayTimezone);
@@ -28,14 +29,20 @@ export default function CdtRedeemModal({ cdt, onClose }: CdtRedeemModalProps) {
 
   const [redeemedOn, setRedeemedOn] = useState(today);
   const [finalAmount, setFinalAmount] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const { data: accounts } = useAccounts();
+  const { data: accounts, isPending: accountsPending } = useAccounts();
   const accountOptions = accounts?.filter((a) => a.currency === cdt.currency) ?? [];
+  // `null` = sin tocar: se propone la cuenta de origen, si todavía se puede elegir.
+  const [accountOverride, setAccountId] = useState<string | null>(null);
+  const isLinked = cdt.source_account_id != null;
+  const sourceOption = accountOptions.find((a) => a.id === cdt.source_account_id);
+  const accountId = accountOverride ?? (sourceOption ? String(sourceOption.id) : '');
+  // Hasta que lleguen las cuentas no se sabe si se puede proponer la de origen.
+  const waitingForSource = isLinked && accountsPending;
   const [errors, setErrors] = useState<{ date?: string; amount?: string; form?: string }>({});
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || waitingForSource) return;
 
     const next: typeof errors = {};
     if (!redeemedOn) next.date = 'Indica la fecha de redención.';
@@ -114,6 +121,12 @@ export default function CdtRedeemModal({ cdt, onClose }: CdtRedeemModalProps) {
             Solo cuentas en {cdt.currency}. Con cuenta de destino, el monto recibido no puede ser
             menor al capital.
           </p>
+          {isLinked && !accountId && !waitingForSource && (
+            <p role="status" className="text-warning mt-1 text-xs">
+              Este CDT salió de una de tus cuentas. Si no eliges una de destino, ese dinero deja de
+              contar en tu patrimonio.
+            </p>
+          )}
         </div>
 
         {errors.form && (
@@ -126,7 +139,7 @@ export default function CdtRedeemModal({ cdt, onClose }: CdtRedeemModalProps) {
           <Button type="button" variant="ghost" onClick={onClose} className="flex-1">
             Cancelar
           </Button>
-          <Button type="submit" loading={mutation.isPending} className="flex-1">
+          <Button type="submit" loading={mutation.isPending || waitingForSource} className="flex-1">
             Redimir
           </Button>
         </div>

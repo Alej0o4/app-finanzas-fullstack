@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     // Los tests de componentes piden jsdom con `// @vitest-environment jsdom` en su primera línea.
     environment: 'node',
-    include: ['lib/**/*.test.ts', 'components/**/*.test.tsx'],
+    include: ['lib/**/*.test.{ts,tsx}', 'components/**/*.test.tsx'],
   },
   // `tsconfig.json` deja el JSX sin compilar (lo hace Next); aquí sí hay que compilarlo.
   oxc: { jsx: { runtime: 'automatic' } },

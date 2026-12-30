@@ -14,7 +14,7 @@ import { dayInZone, todayInZone } from '@/lib/dates';
 import { getApiError, formatCurrency } from '@/lib/utils';
 import { validateAmountText } from '@/lib/validateAmount';
 import { transferWarningText } from '@/lib/transferWarnings';
-import type { Transfer, TransferPayload } from '@/types/api';
+import type { Account, Transfer, TransferPayload } from '@/types/api';
 
 interface TransferModalProps {
   isOpen: boolean;
@@ -66,6 +66,14 @@ export default function TransferModal({ isOpen, onClose, transfer }: TransferMod
   const rateAllowed = crossCurrency && (from?.currency === 'COP' || to?.currency === 'COP');
   const foreign = from?.currency === 'COP' ? to?.currency : from?.currency;
   const effectiveMode = rateAllowed ? mode : 'amount';
+
+  /** El monto que entra y la tasa están en la moneda de antes: si cambia, dejan de valer (QA-044). */
+  const clearConversionIfCurrencyChanges = (current: Account | undefined, nextId: string) => {
+    const next = accounts?.find((a) => String(a.id) === nextId);
+    if (current?.currency === next?.currency) return;
+    setAmountIn('');
+    setRate('');
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,7 +158,10 @@ export default function TransferModal({ isOpen, onClose, transfer }: TransferMod
           <Select
             label="Desde"
             value={fromId}
-            onChange={(e) => setFromId(e.target.value)}
+            onChange={(e) => {
+              setFromId(e.target.value);
+              clearConversionIfCurrencyChanges(from, e.target.value);
+            }}
             error={errors.from}
             className="bg-background"
           >
@@ -166,7 +177,10 @@ export default function TransferModal({ isOpen, onClose, transfer }: TransferMod
           <Select
             label="Hacia"
             value={toId}
-            onChange={(e) => setToId(e.target.value)}
+            onChange={(e) => {
+              setToId(e.target.value);
+              clearConversionIfCurrencyChanges(to, e.target.value);
+            }}
             error={errors.to}
             className="bg-background"
           >

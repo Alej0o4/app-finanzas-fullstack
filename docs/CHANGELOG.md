@@ -9,6 +9,17 @@
 
 ---
 
+## Fix: formularios que registraban mal el dinero (2026-12-30)
+
+Solo frontend. QA-044, QA-045, QA-046 y QA-049 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Nueva transacción** se abre siempre vacía y con la fecha de hoy. Antes conservaba el movimiento anterior, porque el modal quedaba montado al cerrarlo.
+- **Transferir:** al cambiar la moneda del origen o del destino se borran el monto que entra y la tasa. Antes, al editar, acreditaba la cifra en pesos como si fueran dólares.
+- **Redimir un CDT** propone la cuenta de la que salió y avisa si eliges "Ninguna": ese dinero deja de contar en el patrimonio.
+- **Detalle de cuenta:** el saldo se actualiza al crear, editar o borrar una transferencia.
+
+---
+
 ## Fase 54: CDT y su ingreso "Rendimientos" (2026-12-29)
 
 Backend y frontend, con migración (`e2a7c4b8d916`: una columna opcional en `cdts`). Spec `docs/specs/fase_54_spec.md`.
