@@ -121,12 +121,15 @@ Desde la nube (lo baja primero, cifrado → descifrado automáticamente por rclo
 2. Muestra qué hay ahora en la base y pide escribir `restaurar`.
 3. Detiene el backend y guarda el estado actual en `backups/antes_de_restaurar_<timestamp>.sql.gz`.
    Ese archivo no se sube ni se rota: bórralo cuando no lo necesites. Para volver atrás, se restaura
-   igual que cualquier otro.
-4. Vacía la base y carga el backup en una sola transacción. Si algo falla, queda como estaba.
+   igual que cualquier otro. Si la base actual está dañada y no se puede guardar, lo dice y solo sigue
+   si escribes `sin copia`.
+4. Vacía la base y carga el backup en una sola transacción. Si algo falla o cancelas
+   con Ctrl-C, queda como estaba.
 5. Arranca el backend, que aplica las migraciones que le falten a un backup viejo.
 
 Solo dice "Restauración completada" si todo salió bien. Si se perdió el disco, levanta primero la app
-con `docker compose up -d` y restaura encima.
+con `docker compose up -d` y restaura encima. No hace falta tener rclone ni Postgres en el host: el
+script usa los de la imagen `backup`.
 
 ## Probar que funciona
 
@@ -135,7 +138,7 @@ scripts/backup/test_backups.sh
 ```
 
 Hace backups y restauraciones de verdad (base en uso, revisión anterior, volumen nuevo, archivos
-dañados, fallos a mitad, subida sin red y rotación) en un proyecto de compose desechable, con la base
+dañados, base dañada, cancelar o fallar a mitad, subida sin red y rotación) en un proyecto de compose desechable, con la base
 en memoria. No toca producción, dev ni `./backups`. Córrelo si cambias estos scripts.
 
 Eso prueba los scripts, no tus archivos. De vez en cuando conviene restaurar un backup real en una

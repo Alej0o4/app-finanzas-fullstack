@@ -10,7 +10,6 @@ services:
       interval: 1s
       retries: 30
   backend:
-    restart: "no"
     ports: !reset []
     stop_grace_period: 1s
     healthcheck:

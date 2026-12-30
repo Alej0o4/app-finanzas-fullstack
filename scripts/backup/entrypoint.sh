@@ -25,6 +25,9 @@ es_valido() {
 }
 
 mkdir -p "$BACKUP_DIR"
+# Una corrida a la vez: `backup.sh` puede coincidir con el servicio que arrancó con la app.
+exec 9>"$BACKUP_DIR/.lock"
+flock 9
 rm -f "$BACKUP_DIR"/oikos_*.sql.gz.tmp # de una corrida interrumpida
 FALLO=0
 

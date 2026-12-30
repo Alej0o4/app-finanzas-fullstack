@@ -29,7 +29,7 @@ SALIDA="$PRUEBA_DIR/salida"
 
 limpiar() {
     # Los archivos de ./backups los crea root dentro del contenedor.
-    en_backup 'rm -rf /backups/* /nube/*' >/dev/null 2>&1
+    en_backup 'rm -rf /backups/* /backups/.lock /nube/*' >/dev/null 2>&1
     docker compose down -v --remove-orphans >/dev/null 2>&1
     rm -rf "$PRUEBA_DIR"
 }
@@ -49,7 +49,12 @@ SQL
 gasto() { sql -c "insert into transactions(amount,type,currency,date,user_id,account_id,category_id,description) values (100,'expense','COP','2026-10-10T17:00Z',1,1,1,'$1')" </dev/null 2>&1; }
 movimientos() { sql -c "select string_agg(description, ',' order by id) from transactions" </dev/null 2>&1; }
 revision() { sql -c "select string_agg(version_num, ',') from alembic_version" </dev/null 2>&1; }
-restaurar() { echo "${2-restaurar}" | ./scripts/restore.sh "$1" >"$SALIDA" 2>&1; }
+restaurar() { printf '%b\n' "${2-restaurar}" | ./scripts/restore.sh "$1" >"$SALIDA" 2>&1; }
+# Sin el archivo de una tabla, pg_dump escribe el esquema y falla al llegar a sus filas.
+romper() {
+    sql -c checkpoint </dev/null
+    docker compose exec -T postgres sh -c "rm \"\$PGDATA/$(sql -c "select pg_relation_filepath('transactions')" </dev/null)\"" </dev/null
+}
 volcar() { docker compose exec -T postgres pg_dump -U oikos oikos </dev/null | gzip >"$1"; }
 
 correr_backup() { docker compose run --rm -T --no-deps -e BACKUP_MIN_INTERVAL_HOURS="${1:-20}" backup </dev/null >"$SALIDA" 2>&1; }
@@ -57,7 +62,7 @@ en_backup() { docker compose run --rm -T --no-deps --entrypoint bash backup -c "
 locales() { find "$BACKUP_DIR" -name 'oikos_*.sql.gz' | wc -l; }
 en_nube() { find "$PRUEBA_DIR/nube" -path '*/oikos/*' -type f | wc -l; }
 
-mkdir -p "$PRUEBA_DIR/backups" "$PRUEBA_DIR/nube"
+mkdir -p "$PRUEBA_DIR/nube" # `backups` la crea Docker, de root, como en una máquina nueva
 printf '[nube]\ntype = alias\nremote = /nube\n' >"$PRUEBA_DIR/rclone.conf"
 
 echo "Preparando el entorno desechable..."
@@ -122,21 +127,64 @@ contiene "dice que se deshizo" "se deshizo entera"
 ok "la base queda como estaba" antes,intacto "$(movimientos)"
 ok "el backend vuelve a arrancar" backend "$(docker compose ps --status running --services backend)"
 
+echo "Cancelar a mitad"
+gunzip -c "$PRUEBA_DIR/bueno.sql.gz" | sed 's/^COPY public.transactions .*/SELECT pg_sleep(8);\n&/' | gzip >"$PRUEBA_DIR/lento.sql.gz"
+echo restaurar >"$PRUEBA_DIR/respuesta"
+./scripts/restore.sh "$PRUEBA_DIR/lento.sql.gz" <"$PRUEBA_DIR/respuesta" >"$SALIDA" 2>&1 &
+proceso=$!
+for _ in $(seq 60); do
+    [ "$(sql -c "select count(*) from pg_stat_activity where query like 'SELECT pg_sleep(8)%'" </dev/null)" = 0 ] || break
+    sleep 0.5
+done
+kill -TERM "$proceso"
+wait "$proceso"
+ok "sale como cancelado" 130 $?
+sleep 9 # si psql hubiera sobrevivido, ya habría confirmado
+ok "la base queda como estaba" antes,intacto "$(movimientos)"
+ok "el backend vuelve a arrancar" backend "$(docker compose ps --status running --services backend)"
+
+echo "Backend en bucle por una migración rota"
+sql -c "update alembic_version set version_num = 'no_existe'" </dev/null
+docker compose restart backend >/dev/null 2>&1
+sleep 6
+restaurar "$PRUEBA_DIR/bueno.sql.gz"
+ok "termina bien" 0 $?
+ok "el backend queda arriba" "$HEAD backend" "$(revision) $(docker compose ps --status running --services backend)"
+
+echo "Base actual dañada"
+romper
+restaurar "$PRUEBA_DIR/bueno.sql.gz"
+ok "sin la segunda confirmación no sigue" 1 $?
+contiene "explica por qué" "No se pudo guardar el estado actual"
+restaurar "$PRUEBA_DIR/bueno.sql.gz" "restaurar\nsin copia"
+ok "con ella restaura" "0 antes" "$? $(movimientos)"
+
 echo "Backup automático"
-rm -f "$BACKUP_DIR"/antes_de_restaurar_*
+en_backup 'rm -f /backups/*'
 correr_backup
 ok "genera y sube el primero" "0 1 1" "$? $(locales) $(en_nube)"
+restaurar --remote
+ok "--remote sin archivo explica el uso" 1 $?
+en_backup 'mv /backups/oikos_* /tmp/'
+BAJAR="$(basename "$(find "$PRUEBA_DIR/nube" -name 'oikos_*.gz')")"
+echo restaurar | ./scripts/restore.sh --remote "$BAJAR" >"$SALIDA" 2>&1
+ok "--remote lo baja y restaura" "0 1" "$? $(locales)"
 correr_backup
 ok "no repite uno reciente" "0 1 1" "$? $(locales) $(en_nube)"
+
+en_backup 'rm -f /backups/oikos_*'
+correr_backup 0 &
+docker compose run --rm -T --no-deps backup </dev/null >"$PRUEBA_DIR/otra" 2>&1
+otra=$?
+wait $!
+ok "dos corridas a la vez no se estorban" "0 0 1" "$? $otra $(($(locales) > 0))"
 
 echo "Volcado que falla a mitad"
 en_backup 'rm -f /backups/*'
 docker compose stop backend >/dev/null 2>&1
-# Sin el archivo de una tabla, pg_dump escribe el esquema y falla al llegar a sus filas.
-archivo="$(sql -c "select pg_relation_filepath('transactions')" </dev/null)"
-docker compose exec -T postgres sh -c "rm \"\$PGDATA/$archivo\"" </dev/null
+romper
 correr_backup
-ok "sale con error y no deja ningún archivo" "1 0" "$? $(find "$BACKUP_DIR" -type f | wc -l)"
+ok "sale con error y no deja ningún archivo" "1 0" "$? $(find "$BACKUP_DIR" -name '*.gz*' | wc -l)"
 en_backup 'gzip </dev/null > /backups/oikos_20260101_000000.sql.gz' # lo que dejaba el script viejo
 docker compose stop postgres >/dev/null 2>&1 # la base está en memoria: vuelve vacía
 docker compose up -d --wait postgres >/dev/null 2>&1
