@@ -19,6 +19,9 @@ export const queryKeys = {
     byId: (id: string | number) => ['account', id] as const,
     /** Saldo total por moneda de TODAS las cuentas (GET /accounts/summary, Fase 11 §11.5). */
     summary: () => ['accounts-summary'] as const,
+    /** Fase 60: sobres y recurrentes pendientes por cuenta. Cuelga de `['dashboardSummary']` a propósito:
+     *  toda mutación que cambia saldos, sobres o recurrentes ya invalida ese prefijo. */
+    availability: () => ['dashboardSummary', 'accounts'] as const,
     /** Balance del mes de una cuenta puntual (GET /accounts/{id}/monthly-summary, Fase 17 §17.1)
      *  — clave propia por cuenta, no reutiliza la del dashboard. */
     monthlySummary: (id: string | number) => ['account-monthly-summary', id] as const,

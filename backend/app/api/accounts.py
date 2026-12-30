@@ -13,6 +13,7 @@ from app.core.timezones import get_zoneinfo
 from app.models import models
 from app.schemas import schemas
 from app.services import funds as funds_service
+from app.services import recurring as recurring_service
 
 router = APIRouter()
 
@@ -81,6 +82,37 @@ def obtener_resumen_saldos(db: Session = Depends(get_db), current_user: models.U
         .all()
     )
     return [{"currency": r.currency, "total": r.total} for r in rows]
+
+
+# También antes de GET /{account_id}, por lo mismo que /summary.
+@router.get("/availability", response_model=list[schemas.AccountAvailability])
+def obtener_disponibilidad(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    """Sobres, recurrentes pendientes y disponible de cada cuenta (Fase 60)."""
+    cuentas = (
+        db.query(models.Account).filter(models.Account.user_id == current_user.id).order_by(models.Account.id).all()
+    )
+    apartado = funds_service.comprometido_por_cuenta(db, current_user.id)
+    por_pagar = {
+        cuenta.id: monto
+        for cuenta, monto in recurring_service.por_pagar_por_cuenta(db, current_user, datetime.now(UTC)).items()
+    }
+    filas = []
+    for cuenta in cuentas:
+        comprometido = apartado.get(cuenta.id) or Decimal("0.00")
+        pendiente = por_pagar.get(cuenta.id) or Decimal("0.00")
+        disponible = cuenta.balance - comprometido
+        filas.append(
+            {
+                "account_id": cuenta.id,
+                "currency": cuenta.currency,
+                "balance": cuenta.balance,
+                "committed": comprometido,
+                "free_to_spend": disponible,
+                "pending_recurring": pendiente,
+                "free_this_month": disponible - pendiente,
+            }
+        )
+    return filas
 
 
 # ⚠️ Declarado ANTES de GET /{account_id} (mismo criterio de orden que /summary arriba):

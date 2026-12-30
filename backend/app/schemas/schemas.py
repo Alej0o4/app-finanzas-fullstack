@@ -7,6 +7,7 @@
 # Migrar los routers a importar directo del módulo de dominio (`from app.schemas.auth
 # import TokenResponse`) queda como mejora oportunista futura, no parte de esta fase.
 from app.schemas.accounts import (
+    AccountAvailability,
     AccountBase,
     AccountCreate,
     AccountMonthlySummary,
@@ -115,6 +116,7 @@ from app.schemas.users import (
 )
 
 __all__ = [
+    "AccountAvailability",
     "AccountBase",
     "AccountCreate",
     "AccountMonthlySummary",

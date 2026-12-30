@@ -1055,3 +1055,14 @@ def disponibilidad(db: Session, user_id: int, moneda_preferida: str) -> dict[str
             {"currency": c, "total": (cuentas.get(c) or cero) - (sobres.get(c) or cero)} for c in monedas
         ],
     }
+
+
+def comprometido_por_cuenta(db: Session, user_id: int) -> dict[int, Decimal]:
+    """Lo apartado en sobres activos, por cuenta (Fase 60): el `committed` de `disponibilidad` sin sumar."""
+    return dict(
+        db.query(models.Fund.account_id, func.sum(models.FundEntry.amount))
+        .join(models.FundEntry, models.FundEntry.fund_id == models.Fund.id)
+        .filter(models.Fund.user_id == user_id, models.Fund.status == "active")
+        .group_by(models.Fund.account_id)
+        .all()
+    )

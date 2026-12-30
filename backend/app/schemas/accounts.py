@@ -101,3 +101,16 @@ class AccountMonthlySummary(BaseModel):
     monthly_income: Decimal
     monthly_expense: Decimal
     monthly_flow_balance: Decimal  # monthly_income - monthly_expense; nunca None
+
+
+class AccountAvailability(BaseModel):
+    """Qué parte del saldo de una cuenta está comprometida hoy (Fase 60). Mismas reglas que el
+    dashboard: la suma de las cuentas de una moneda es la cifra de `DashboardSummary`."""
+
+    account_id: int
+    currency: str
+    balance: Decimal
+    committed: Decimal  # sobres activos de la cuenta
+    free_to_spend: Decimal  # balance - committed; puede ser negativo
+    pending_recurring: Decimal  # recurrentes sin resolver este mes, menos lo que cubre su sobre
+    free_this_month: Decimal  # free_to_spend - pending_recurring; puede ser negativo
