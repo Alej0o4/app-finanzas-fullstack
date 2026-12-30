@@ -30,7 +30,7 @@ La cuota del mes, la meta del fondo de emergencia y el estado "pagado" salen mal
 - **D56-8 — "Gastado con él" es el monto total del gasto,** no lo que salió del sobre. Un SOAT de 1.200.000 pagado con 900.000
   del sobre está pagado, aunque el sobre pusiera el 75 %.
 - **D56-9 — Ciclo.** Sale de los movimientos, sin columna nueva. Se suman los gastos hasta que el sobre queda pagado; el primer aporte
-  posterior empieza un ciclo en 0. Un sobre reutilizado cada año no arrastra lo del año pasado, y uno que se paga a cuotas sí las suma.
+  posterior empieza un ciclo en 0, salvo que se retire entero antes de gastar. Un sobre reutilizado cada año no arrastra lo del año pasado, y uno que se paga a cuotas sí las suma.
   *Alternativa:* cortar cada vez que vuelve a recibir aportes desde 0 (el ejemplo del ticket); se descartó porque cuatro pagos de
   300.000 sobre 1.200.000 nunca llegarían al 80 %.
 - **D56-10 — Un gasto cuenta donde se enlazó.** Para el ciclo, cada gasto entra con su monto y su parte aplicada actuales en el momento

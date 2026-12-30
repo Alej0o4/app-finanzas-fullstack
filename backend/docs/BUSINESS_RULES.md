@@ -379,7 +379,7 @@ Spec: `docs/specs/fase_47_spec.md`.
   ahorro de meses anteriores no infla la cuota. Pagar un gasto con el sobre, corregirlo o borrarlo no es aportar ni
   retirar. Con fecha objetivo, lo gastado o retirado se reparte entre los meses que quedan.
 - **"Pagado"** (`is_paid`, Fase 56): activo, saldo 0 y gastos por al menos el 80 % de la meta, contando el monto entero de
-  cada gasto. Se suman hasta que queda pagado; el primer aporte posterior empieza un ciclo en 0, así que un sobre anual no
+  cada gasto. Se suman hasta que queda pagado; el primer aporte posterior empieza un ciclo en 0 (salvo que se retire entero antes de gastar), así que un sobre anual no
   arrastra lo del año pasado. Sin meta calculable basta con vaciarlo pagando. Con aporte mensual nunca está pagado: si se
   vacía, hay que reponerlo.
 - **Reparto de un ingreso:** propone los sobres activos de la cuenta del ingreso con cuota pendiente, hasta agotarlo:

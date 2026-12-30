@@ -88,15 +88,21 @@ def aportado_en_el_mes(movimientos: list[Decimal]) -> Decimal:
 def ciclo_pagado(movimientos: list[tuple[Decimal, Decimal | None]], meta: Decimal | None) -> bool:
     """Si el sobre está "pagado": en 0 y con gastos por al menos el 80 % de la meta en el ciclo actual
     (D56-4, D56-9). `movimientos` en orden: `(cambio en el saldo, monto del gasto)`, con `None` en los
-    manuales. El primer aporte después de quedar pagado empieza un ciclo nuevo. Sin meta calculable
-    basta con que esté en 0 y tenga gastos."""
+    manuales. El primer aporte después de quedar pagado empieza un ciclo nuevo, salvo que se retire entero
+    antes de gastar. Sin meta calculable basta con que esté en 0 y tenga gastos."""
     saldo = gastado = Decimal("0.00")
-    pagado = False
+    pagado = recien_abierto = False
     for cambio, gasto in movimientos:
-        if pagado and gasto is None and cambio > 0:
-            pagado, gastado = False, Decimal("0.00")
         saldo += cambio
-        gastado += gasto or 0
+        # Un saldo que no llega a ser positivo es un gasto que se corrigió después de este aporte: el libro lo
+        # muestra en su fecha original, y el aporte solo lo está cubriendo.
+        if pagado and gasto is None and cambio > 0 and saldo > 0:
+            pagado, recien_abierto, gastado = False, True, Decimal("0.00")
+        elif gasto is not None:
+            recien_abierto = False
+            gastado += gasto
+        elif recien_abierto and saldo <= 0:
+            pagado, recien_abierto = True, False
         # Un ciclo pagado lo sigue estando aunque lleguen más gastos; solo lo cierra un aporte.
         pagado = pagado or (saldo <= 0 and gastado > 0 and (meta is None or gastado >= meta * PAGADO_DESDE))
     return pagado and saldo == 0

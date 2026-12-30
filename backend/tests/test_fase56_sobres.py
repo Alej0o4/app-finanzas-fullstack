@@ -301,7 +301,13 @@ class TestPagado:
             ([(300, None), (-300, 300)] * 4, True),
             # Otro gasto después de quedar pagado no abre un ciclo; un aporte sí.
             ([(1200, None), (-1200, 1200), (-0, 50)], True),
-            ([(1200, None), (-1200, 1200), (50, None), (-50, None)], False),
+            # ...salvo que se retire: aportar al sobre equivocado no lo reabre.
+            ([(1200, None), (-1200, 1200), (50, None), (-50, None)], True),
+            ([(1200, None), (-1200, 1200), (50, None), (-30, None)], False),
+            ([(1200, None), (-1200, 1200), (50, None), (-30, 30), (-20, None)], False),
+            # Un gasto subido después de otro aporte queda en su fecha original, antes del dinero que lo cubrió.
+            ([(1000, None), (-1200, 1300), (200, None)], True),
+            ([(1000, None), (-1200, 1300), (500, None), (-300, 300)], False),
             ([(1200, None), (-1200, 1200), (50, None)], False),
             ([(1200, None), (-1200, None)], False),
         ],
