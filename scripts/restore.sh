@@ -68,7 +68,7 @@ read -r -p "Escribe \"restaurar\" para continuar: " respuesta || true
 # esperar a que Postgres termine de cerrar la sesión de psql.
 id_del_esquema() {
     resumen >/dev/null
-    consultar "SELECT oid FROM pg_namespace WHERE nspname = 'public'"
+    consultar "SELECT coalesce((SELECT oid::text FROM pg_namespace WHERE nspname = 'public'), 'ninguno')"
 }
 
 backend_detenido=0
@@ -84,7 +84,11 @@ al_salir() {
         docker rm -f "$CONTENEDOR" >/dev/null 2>&1 || true
     fi
     if [ -n "$esquema_previo" ]; then
-        if [ "$(id_del_esquema)" = "$esquema_previo" ]; then
+        local esquema_ahora
+        esquema_ahora="$(id_del_esquema || true)"
+        if [ -z "$esquema_ahora" ]; then
+            echo "Postgres no responde: no se pudo comprobar cómo quedó la base. Mira: docker compose logs postgres" >&2
+        elif [ "$esquema_ahora" = "$esquema_previo" ]; then
             echo "La restauración se deshizo entera: la base sigue como estaba." >&2
         else
             echo "La restauración alcanzó a terminar: la base YA es la del backup." >&2
@@ -134,7 +138,7 @@ if ! esperar en_backup '
     [ "${respuesta:-}" = "sin copia" ] || fallar "Cancelado. No se tocó la base."
 fi
 
-esquema_previo="$(id_del_esquema)"
+esquema_previo="$(id_del_esquema)" || fallar "Postgres dejó de responder. No se tocó la base."
 echo "Restaurando ${BACKUP_FILE}..."
 # Se descomprime entero antes de abrir la transacción: leyéndolo por una tubería, un corte a mitad le
 # parecería a psql el final del archivo y confirmaría media restauración. El esquema se recrea con el
@@ -144,7 +148,7 @@ esperar en_backup '
     psql -X -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction -h postgres -U oikos -d oikos \
         -c "SET lock_timeout = '"'30s'"'" \
         -c "SET client_min_messages = warning" \
-        -c "DROP SCHEMA public CASCADE" \
+        -c "DROP SCHEMA IF EXISTS public CASCADE" \
         -c "CREATE SCHEMA public AUTHORIZATION pg_database_owner" \
         -c "GRANT USAGE ON SCHEMA public TO PUBLIC" \
         -f /tmp/restaurar.sql' -v "$(realpath "$BACKUP_FILE"):/restaurar.sql.gz:ro" ||

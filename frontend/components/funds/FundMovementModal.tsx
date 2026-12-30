@@ -1,6 +1,5 @@
 'use client';
 
-import { isFundPaid } from '@/components/funds/fundPresentation';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import ModalShell from '@/components/ui/ModalShell';
@@ -25,7 +24,7 @@ export default function FundMovementModal({ fund, mode, onClose }: FundMovementM
   const balance = Number(fund.balance);
   const suggested =
     isContribution &&
-    !isFundPaid(fund) &&
+    !fund.is_paid &&
     fund.required_contribution !== null &&
     Number(fund.required_contribution) > 0
       ? String(Number(fund.required_contribution))

@@ -135,6 +135,8 @@ class FundResponse(BaseModel):
     # Fase 36 (D12): gastos enlazados (vivos) y su monto total; el diálogo de borrar avisa con esto.
     linked_expenses_count: int = 0
     linked_expenses_total: Decimal = Decimal("0.00")
+    # Fase 56: activo, en 0 y con gastos por al menos el 80 % de la meta en el ciclo actual.
+    is_paid: bool = False
     created_at: datetime | None = None
 
 

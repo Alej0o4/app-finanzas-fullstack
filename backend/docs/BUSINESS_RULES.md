@@ -373,9 +373,15 @@ Spec: `docs/specs/fase_35_spec.md`; dirección en `docs/VISION_FINANZAS_RESPONSA
 Spec: `docs/specs/fase_47_spec.md`.
 
 - **Aporte mensual fijo** (`funds.monthly_contribution`, opcional): solo sin `target_date` (`422` con los dos). La cuota
-  del mes es `min(aporte − neto manual del mes, lo que falta para la meta)`. El neto manual son aportes menos retiros,
-  **sin** los gastos pagados con el sobre: usar el fondo de emergencia no infla la cuota.
-- Un sobre con aporte mensual nunca está "pagado": si se vacía, hay que reponerlo.
+  del mes es `min(aporte − lo aportado este mes, lo que falta para la meta)`.
+- **Lo aportado este mes** (Fase 56, reemplaza D47-3), igual en todos los sobres, también con fecha objetivo: solo aportes
+  y retiros manuales, en orden y sin bajar de 0. Un retiro descuenta primero lo aportado antes en el mes; lo que sale de
+  ahorro de meses anteriores no infla la cuota. Pagar un gasto con el sobre, corregirlo o borrarlo no es aportar ni
+  retirar. Con fecha objetivo, lo gastado o retirado se reparte entre los meses que quedan.
+- **"Pagado"** (`is_paid`, Fase 56): activo, saldo 0 y gastos por al menos el 80 % de la meta, contando el monto entero de
+  cada gasto. Se suman hasta que queda pagado; el primer aporte posterior empieza un ciclo en 0 (salvo que se retire entero antes de gastar), así que un sobre anual no
+  arrastra lo del año pasado. Sin meta calculable basta con vaciarlo pagando. Con aporte mensual nunca está pagado: si se
+  vacía, hay que reponerlo.
 - **Reparto de un ingreso:** propone los sobres activos de la cuenta del ingreso con cuota pendiente, hasta agotarlo:
   fondo de emergencia, con fecha (la más cercana primero), sin fecha. Toda la cuota pendiente, no una fracción por ingreso.
 - Solo reparte un ingreso **del mes en curso** (zona del usuario) con categoría de ingreso. En una categoría de gasto es un
@@ -412,15 +418,15 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
   ausente conserva el enlace, `null` desvincula y devuelve, otro id devuelve al viejo y aplica al nuevo en
   la misma transacción SQL; cambiar de cuenta o pasar a ingreso un gasto enlazado es `409` salvo que el
   mismo `PUT` mande `fund_id: null`. **Borrar** (D4) devuelve lo aplicado, una sola vez.
-- **Sobre archivado** (D16): no recibe devoluciones ni ajustes. Borrar o editar el monto de un gasto
-  enlazado a un archivado procede normalmente (el dinero vuelve al disponible vía la cuenta), pero cambiar
-  o quitar su enlace es `409`. **Limitación documentada:** el `planned_expense` histórico de un mes puede
+- **Sobre archivado** (D16, corregida en la Fase 56): su saldo sigue en 0. Al borrar o rebajar un gasto enlazado, lo
+  aplicado baja y el dinero queda libre en la cuenta: el libro registra la devolución y, enseguida, un `adjustment`
+  contrario sin `transaction_id`. Cambiar o quitar su enlace es `409`. **Limitación documentada:** el `planned_expense` histórico de un mes puede
   cambiar al editar o borrar una transacción enlazada (el desglose se calcula en vivo, no es una foto).
 - **Borrar un sobre con gastos enlazados** (D12): se permite; se borran sus entradas y las transacciones
   quedan intactas (`Account.balance` y totales no cambian), solo pierden la marca de planeado. Archivar
   conserva el historial.
-- **Fondo de emergencia** (D11): el promedio mensual de gasto (meta y runway) **excluye** las
-  transacciones pagadas con un sobre — ya estaban provisionadas.
+- **Fondo de emergencia** (Fase 56, reemplaza D11): el promedio mensual de gasto (meta y runway) excluye solo
+  la parte que cubrió un sobre, que ya estaba provisionada. El resto del gasto cuenta.
 - **Locks** (D17): transacción → sobre → cuentas (por id). En crear, el sobre se bloquea antes del `INSERT`
   y de tocar `Account.balance`; la lógica vive en `app/services/funds.py` y el router de transacciones
   sigue siendo dueño del `commit`.

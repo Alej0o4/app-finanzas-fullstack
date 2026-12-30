@@ -838,7 +838,8 @@ cuenta (Decisión B4).
 
 Gasto pagado con un sobre (Fase 36): se devuelve al sobre lo aplicado con una entrada `adjustment`
 positiva (el libro es append-only), **una sola vez** aunque lleguen dos `DELETE` simultáneos. Si el
-sobre ya no existe, o está archivado, no se devuelve nada y el borrado procede igual.
+sobre ya no existe no se devuelve nada, y si está archivado el dinero queda libre en la cuenta (Fase 56). El
+borrado procede igual.
 
 ## Presupuestos
 
@@ -942,22 +943,25 @@ sin meta; ritmo lineal por días desde la creación hasta `target_date`), `month
 `runway_months` (solo `emergency`), `backing_shortfall` (Σ saldos de sobres activos de la cuenta que
 excede el saldo de la cuenta, `0.00` si está respaldado), `linked_expenses_count` y
 `linked_expenses_total` (Fase 36: gastos vivos pagados con el sobre y la suma de sus montos totales; `0` /
-`"0.00"` sin ninguno), `created_at`. `FundDetailResponse` agrega
+`"0.00"` sin ninguno), `is_paid` (Fase 56: activo, saldo `0` y gastos por al menos el 80 % de la meta en el ciclo
+actual; nunca con aporte mensual), `created_at`. `FundDetailResponse` agrega
 `entries` (los 50 movimientos más recientes: `id`, `fund_id`, `amount` con signo, `type`, `occurred_at`,
 `period` `YYYY-MM`, `note`, `transaction_id` — Fase 36: el gasto al que corresponde un retiro/ajuste
-enlazado, `null` en movimientos manuales) y `linked_expenses` (Fase 36: los 50 gastos más recientes
+enlazado, `null` en movimientos manuales y en el ajuste que saca de un sobre archivado lo que devolvió un gasto) y `linked_expenses` (Fase 36: los 50 gastos más recientes
 pagados con el sobre — `transaction_id`, `amount` total de la transacción, `applied_amount` lo que salió
 del sobre, `date`, `description`, `category_name`).
 
 **Aporte mensual fijo (Fase 47).** Con `monthly_contribution`, `required_contribution` es
-`min(aporte − neto manual del mes, remaining)` (`null` si no queda nada) y `next_month_contribution` es
-`min(aporte, remaining)`. El neto manual son aportes menos retiros, sin los gastos pagados con el sobre. Sin meta
-calculable no hay tope.
+`min(aporte − lo aportado este mes, remaining)` (`null` si no queda nada) y `next_month_contribution` es
+`min(aporte, remaining)`. Sin meta calculable no hay tope.
+
+**Lo aportado este mes (Fase 56),** en todos los sobres: aportes menos retiros manuales, en orden y sin bajar de 0. Los
+gastos pagados con el sobre no cuentan, ni retirar ahorro de meses anteriores.
 
 **Gasto contra sobre (Fase 36).** Un gasto se paga con un sobre mandando `fund_id` en
 `POST`/`PUT /transactions` (ver arriba). En el libro es un `withdrawal` negativo con `transaction_id` por el
 monto aplicado; los reajustes y devoluciones son `adjustment` con el mismo `transaction_id`. Un sobre con
-saldo `0` y gastos enlazados sigue `active` (la UI lo muestra "pagado"). Spec: `docs/specs/fase_36_spec.md`.
+saldo `0` y gastos enlazados sigue `active`; `is_paid` dice si está pagado (Fase 56). Spec: `docs/specs/fase_36_spec.md`.
 
 ### `GET /api/v1/funds/`
 

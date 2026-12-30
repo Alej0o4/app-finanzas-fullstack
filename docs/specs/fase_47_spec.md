@@ -34,7 +34,7 @@
   al editar; `null` lo quita.
 - **D47-2 — Aporte mensual o fecha.** Los dos a la vez son `422`, evaluado sobre el estado final de la edición. En el
   formulario, el campo solo se ve sin fecha objetivo; poner una fecha lo quita.
-- **D47-3 — Cuota del mes.** `min(aporte − neto manual del mes, lo que falta para la meta)`; `null` si no es positiva. El
+- **D47-3 — Cuota del mes.** *(Reemplazada por D56-1, D56-2 y D56-6.)* `min(aporte − neto manual del mes, lo que falta para la meta)`; `null` si no es positiva. El
   neto manual son los aportes menos los retiros del mes, **sin** las entradas de gastos pagados con el sobre: usar el
   fondo de emergencia no infla la cuota. Sin meta calculable no hay tope.
 - **D47-4 — Mismos campos.** Se devuelve en `required_contribution`; `next_month_contribution` es

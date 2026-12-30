@@ -24,9 +24,11 @@ pesos por dólar, y `1.500.000` como monto guarda 1,50. Además, pegar `$50.000,
 - **D55-6 — Cuatro o más enteros sin separar.** En los montos, `1500.000` son miles: solo admiten dos decimales. En la tasa, que
   admite seis, `4000.125` es decimal. *(Recomendación del ticket.)*
 - **D55-7 — Tasa con varios puntos.** Si un punto ya resultó ser de miles, el siguiente también lo es: `1.500.000` son 1500000
-  aunque haya cuatro enteros delante. Sin esto, D55-6 lo leería como 1500.
+  aunque haya cuatro enteros delante. Sin esto, D55-6 lo leería como 1500. Se olvida cuando ya no queda
+  ningún punto de miles a la vista: reescribir `4.000` como `4125.505` da 4125,505.
 - **D55-8 — Borrar después de convertir.** Se queda en miles: `1.500` menos un dígito es `150`. *(Recomendación del ticket.)*
-- **D55-9 — Solo cuenta un dígito tecleado en los decimales.** Corregir la parte entera no convierte nada.
+- **D55-9 — Solo cuenta un dígito tecleado en los decimales.** Y al final: corregir la parte entera o
+  un decimal en medio no convierte nada (`12.50` corregido a `12.75` sigue siendo 12,75).
 - **D55-10 — Tope de 12 enteros.** Si al convertir se pasara del tope, el tercer dígito se ignora: es mejor que perder cifras.
 - **D55-11 — "Suelto" al principio.** Un punto o coma pegado a la primera cifra se conserva si es el único separador (`.50` y
   `$.50` son 0,50). Es suelto si va tras una letra o separado de la cifra: `Rs.500` y `COP. 500` son 500.

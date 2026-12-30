@@ -9,6 +9,18 @@
 
 ---
 
+## Fase 56: cuotas y estado "pagado" de los sobres (2026-12-30)
+
+Backend y frontend, sin migración. Spec `docs/specs/fase_56_spec.md`. QA-048 y decisiones 4, 5, 7 y 8 de la [evaluación de QA](QA_2026-12-29.md).
+
+- **Cuota del mes:** pagar un gasto con el sobre, corregirlo o borrarlo ya no cuenta como retiro ni aporte. Retirar ahorro de meses anteriores tampoco la infla.
+- **Fondo de emergencia:** el promedio de gasto excluye solo lo que cubrió el sobre, no el gasto entero. La meta puede subir.
+- **"Pagado"** exige haber gastado al menos el 80 % de la meta. Tras un anticipo pequeño, el sobre sigue pendiente y el reparto de ingresos lo vuelve a proponer.
+- **Sobre archivado:** al rebajar o borrar un gasto suyo se corrige lo que figura como pagado con él. El dinero queda libre en la cuenta.
+- **Ningún saldo de cuenta cambia.**
+
+---
+
 ## Fase 55: decimales y miles al teclear (2026-12-30)
 
 Solo frontend. Spec `docs/specs/fase_55_spec.md`. Reemplaza D41-3 de la Fase 41 y corrige QA-059.
@@ -16,10 +28,13 @@ Solo frontend. Spec `docs/specs/fase_55_spec.md`. Reemplaza D41-3 de la Fase 41 
 - **El punto pasa a miles con el tercer dígito:** teclear `1.500` son mil quinientos y `4.000` como tasa, cuatro mil. Antes guardaba 1,50 y 4. El campo muestra el cambio al instante.
 - **`1.5` y `1.50`** siguen siendo 1,5, y la coma es siempre decimal.
 - **Pegar `$50.000,00.`** guarda 50.000 y no 5.000.000: se ignoran los separadores sueltos de los extremos.
+- **Corregir un decimal en medio** (`12.50` a `12.75`) no lo convierte en miles. Corregido en el PR de la Fase 56.
 
 ---
 
 ## Fix: backups y restauración (2026-12-30)
+
+Corregido después, en los PR de las fases 55 y 56: cancelar `restore.sh` justo al empezar podía restaurar igual. Ahora lo detiene, dice cómo quedó la base (o que no pudo comprobarlo) y repara también una base sin el esquema `public`.
 
 Solo scripts. QA-043 y QA-050 de la [evaluación de QA](QA_2026-12-29.md). Uso en [BACKUPS.md](BACKUPS.md).
 

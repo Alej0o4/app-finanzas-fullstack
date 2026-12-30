@@ -1,6 +1,6 @@
 # 04 — Sobres (Fase 56)
 
-Status: open
+Status: resolved
 Flujo: completo (`docs/specs/fase_56_spec.md`): cambia reglas de `BUSINESS_RULES.md`.
 Hallazgos: QA-048 y decisiones 4, 5, 7 y 8.
 
