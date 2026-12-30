@@ -165,10 +165,19 @@ describe('tecleo: el punto pasa a miles con el tercer dígito (Fase 55)', () => 
 
   it('el cursor queda tras el dígito tecleado', () => {
     const dots = { decimal: true, thousands: false };
-    // "1,50" y se teclea "7" entre el 5 y el 0 -> "1.570"
-    const result = applyAmountInput('1,50', '1,570', 4, { typed: '7', dots });
-    expect(result).toMatchObject({ display: '1.570', clean: '1570', caret: 4 });
+    const result = applyAmountInput('1,50', '1,507', 5, { typed: '7', dots });
+    expect(result).toMatchObject({ display: '1.507', clean: '1507', caret: 5 });
     expect(applyAmountInput('12,34', '12,345', 6, { typed: '5', dots }).caret).toBe(6);
+  });
+
+  it('corregir los decimales en medio no convierte', () => {
+    const dots = { decimal: true, thousands: false };
+    // "12,50" con el cursor tras la coma y se teclea "7"
+    expect(applyAmountInput('12,50', '12,750', 4, { typed: '7', dots })).toMatchObject({
+      display: '12,75',
+      clean: '12.75',
+      caret: 4,
+    });
   });
 
   it('corregir la parte entera no convierte', () => {

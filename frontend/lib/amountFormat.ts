@@ -180,7 +180,7 @@ export interface AmountInputOptions {
 }
 
 /**
- * Si el dígito recién tecleado (`text[caret - 1]`) es el tercero tras un punto decimal, el punto era
+ * Si el dígito recién tecleado al final (`text[caret - 1]`) es el tercero tras un punto decimal, el punto era
  * de miles (D55-2): devuelve el texto sin él. `text` ya viene sin los puntos de miles del campo.
  */
 function joinThousands(
@@ -190,6 +190,7 @@ function joinThousands(
   dots: DotMemory
 ): string | null {
   const separatorAt = text.indexOf(DECIMAL);
+  if (caret !== text.length) return null; // corregir un decimal en medio no es escribir miles
   if (!dots.decimal || separatorAt === -1 || caret - 1 <= separatorAt) return null;
   if (!/\d/.test(text[caret - 1] ?? '')) return null;
   const integer = text.slice(0, separatorAt);
