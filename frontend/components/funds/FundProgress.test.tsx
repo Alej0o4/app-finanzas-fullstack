@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Fund } from '@/types/api';
 
@@ -9,6 +10,8 @@ import FundProgress from './FundProgress';
 vi.mock('@/lib/hooks/useTimezone', () => ({
   useTimezone: () => ({ displayTimezone: 'America/Bogota' }),
 }));
+
+afterEach(cleanup);
 
 /** Sobre en 0 con gastos: que esté pagado lo dice solo `is_paid` (Fase 56, D56-12). */
 const fund = {
@@ -37,8 +40,8 @@ describe('estado "Pagado" de un sobre', () => {
         <FundProgress fund={{ ...fund, is_paid: true }} />
       </>
     );
-    expect(screen.getByText('Pagado')).toBeInTheDocument();
-    expect(screen.queryByText(/Aporta/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagado')).not.toBeNull();
+    expect(screen.queryByText(/Aporta/)).toBeNull();
   });
 
   it('tras un anticipo sigue pendiente y pide la cuota', () => {
@@ -48,7 +51,7 @@ describe('estado "Pagado" de un sobre', () => {
         <FundProgress fund={{ ...fund, is_paid: false }} />
       </>
     );
-    expect(screen.queryByText('Pagado')).not.toBeInTheDocument();
-    expect(screen.getByText(/Aporta/)).toBeInTheDocument();
+    expect(screen.queryByText('Pagado')).toBeNull();
+    expect(screen.queryByText(/Aporta/)).not.toBeNull();
   });
 });
