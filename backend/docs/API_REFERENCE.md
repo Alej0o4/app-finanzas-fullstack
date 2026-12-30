@@ -773,6 +773,7 @@ Filtros opcionales:
 - `limit` (default: 100, validado `ge=1, le=1000`; `limit=0` o negativo → `422`; `limit>1000` → `422`)
 - `account_id`
 - `category_id`
+- `exclude_category_id` (Fase 61, repetible): sin las transacciones de esas categorías.
 - `currency` (Fase 40, D13): código de 3 letras mayúsculas (`^[A-Z]{3}$`, otro formato → `422`); solo
   transacciones en esa moneda. `total` y la paginación cuentan solo lo filtrado.
 - `type` (Fase 40, D16): `income` | `expense` (otro valor → `422`); solo transacciones de ese tipo.
@@ -1459,6 +1460,8 @@ Parámetros:
   sola cuenta — mismo contrato que en `category-distribution` (ortogonal a `currency`,
   `404` si la cuenta no existe o no pertenece al usuario autenticado). Agregado para que
   Analítica pueda mostrar el flujo de una cuenta específica en vez de solo la agregada.
+- `exclude_category_id` (opcional, repetible, Fase 61): categorías que no cuentan. Quita todos sus movimientos, gastos e
+  ingresos, de los buckets y de cada total. Un id inexistente o ajeno no filtra nada.
 
 Salida (`CashflowSeries`):
 

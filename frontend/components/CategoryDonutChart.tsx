@@ -242,10 +242,7 @@ export default function CategoryDonutChart({
                   <button
                     key={String(option.value)}
                     type="button"
-                    onClick={() => {
-                      onNetModeChange(option.value);
-                      if (!option.value) onHiddenCategoriesChange(new Set());
-                    }}
+                    onClick={() => onNetModeChange(option.value)}
                     className={`rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
                       netMode === option.value
                         ? 'bg-surface text-text'

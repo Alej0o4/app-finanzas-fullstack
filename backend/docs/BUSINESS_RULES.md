@@ -312,6 +312,8 @@ Spec: `docs/specs/fase_34_spec.md`. Contratos de API en `API_REFERENCE.md`.
   recurrente se evalúan en esa zona. Los presupuestos anticipados (mes futuro) se siguen evaluando
   completos. Los totales de un mismo período coinciden entre dashboard, Analítica, `/transactions`,
   presupuestos, alertas y resumen semanal.
+- **Categorías ocultas en la dona (Fase 61):** no cuentan en ninguna cifra de Analítica, ni sus gastos ni sus ingresos. Ahí los totales
+  dejan de coincidir con las demás pantallas a propósito, y un aviso lo dice. No afecta a presupuestos ni al dashboard.
 - **Fecha de la transacción** (`POST`/`PUT /transactions`): un solo-día `YYYY-MM-DD` igual a **hoy en
   la zona del usuario** se guarda con la hora real (`now()`); de **otro día**, a las **12:00 locales**
   de ese día (robusto a un cambio de zona de ±12 h). Un datetime con zona se guarda tal cual y uno

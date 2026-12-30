@@ -1,12 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { hashKey, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import QueryErrorState from '@/components/ui/QueryErrorState';
 import type { CashflowSeries, CategoryDistributionItem } from '@/types/api';
 import { api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useAccounts } from '@/lib/hooks/useAccounts';
+import { useCategories } from '@/lib/hooks/useCategories';
 import { useTimezone } from '@/lib/hooks/useTimezone';
 import { todayInZone } from '@/lib/dates';
 import { useState, useMemo, useEffect, useRef, Suspense } from 'react';
@@ -26,6 +27,7 @@ import CategoryDonutChart, {
   type CategoryType,
   type ReferenceMode,
 } from '@/components/CategoryDonutChart';
+import HiddenCategoriesNotice from '@/components/analytics/HiddenCategoriesNotice';
 import AnalyticsDetailPanel, {
   type DetailBucket,
   type DetailCategorySlice,
@@ -134,7 +136,14 @@ function AnalyticsPageContent() {
     'expense-total',
     validateReferenceMode
   );
+  // Fase 61: lo oculto en la dona no cuenta en ninguna cifra de la página. Se olvida al recargar a
+  // propósito (D61-3): recordarlo haría leer otro día unas cifras incompletas como si fueran todas.
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
+  const excludedCategoryIds = useMemo(
+    () => [...hiddenCategories].map(Number).sort((a, b) => a - b),
+    [hiddenCategories]
+  );
+  const { data: categories } = useCategories();
   const [detalleRaw] = useQueryParamState('detalle', '', validateDetalle);
   const detalleTarget = parseDetalleParam(detalleRaw);
   const router = useRouter();
@@ -286,20 +295,30 @@ function AnalyticsPageContent() {
     setAccountParams({ currency: next === preferredCurrency ? null : next, detalle: null });
   };
 
+  const cashflowKey = queryKeys.analytics.cashflow(
+    dateRange.start_date,
+    dateRange.end_date,
+    dateRange.granularity,
+    accountFilter,
+    effectiveCurrency,
+    excludedCategoryIds
+  );
   const {
     data: trendData,
     isLoading: loadingTrends,
+    isPlaceholderData: trendIsStale,
     isLoadingError: trendError,
     refetch: refetchTrend,
   } = useQuery({
-    queryKey: queryKeys.analytics.cashflow(
-      dateRange.start_date,
-      dateRange.end_date,
-      dateRange.granularity,
-      accountFilter,
-      effectiveCurrency
-    ),
+    queryKey: cashflowKey,
     enabled: queriesEnabled,
+    // Al ocultar o mostrar una categoría siguen a la vista las cifras anteriores (D61-10). Si cambió
+    // algo más (período, cuenta, moneda) no: serían las de otra consulta (QA-058).
+    placeholderData: (previous: CashflowSeries | undefined, previousQuery) =>
+      previousQuery &&
+      hashKey(previousQuery.queryKey.slice(0, -1)) === hashKey(cashflowKey.slice(0, -1))
+        ? previous
+        : undefined,
     queryFn: async () => {
       const res = await api.get('dashboard/cashflow-series', {
         params: {
@@ -308,7 +327,10 @@ function AnalyticsPageContent() {
           period: dateRange.granularity,
           currency: effectiveCurrency,
           account_id: accountId,
+          exclude_category_id: excludedCategoryIds,
         },
+        // Sin esto axios manda `exclude_category_id[]=3`, que el backend ignora sin error.
+        paramsSerializer: { indexes: null },
       });
       return res.data as CashflowSeries;
     },
@@ -435,6 +457,14 @@ function AnalyticsPageContent() {
     // `detalleUrl` se recrea en cada render; lo que decide el efecto es `staleDetalle`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staleDetalle]);
+
+  // La dona conoce también las categorías ya borradas; `useCategories`, las que no salen en la vista.
+  const hiddenNames = excludedCategoryIds.map(
+    (id) =>
+      donutSlices.all.find((slice) => slice.category_id === id)?.category_name ??
+      categories?.find((category) => category.id === id)?.name ??
+      'una categoría'
+  );
 
   let detailSlice: DetailCategorySlice | undefined;
   let detailBucket: DetailBucket | undefined;
@@ -600,19 +630,35 @@ function AnalyticsPageContent() {
         )}
       </div>
 
-      <AnalyticsSummary
-        totalIncome={totals.totalIncome}
-        totalExpense={totals.totalExpense}
-        net={totals.net}
-        plannedExpense={totals.plannedExpense}
-        savingsRate={totals.savingsRate}
-        currency={effectiveCurrency}
-        isError={trendError}
-        onRetry={() => refetchTrend()}
+      <HiddenCategoriesNotice
+        names={hiddenNames}
+        updating={trendIsStale}
+        onShowAll={() => setHiddenCategories(new Set())}
       />
 
+      <div
+        aria-busy={trendIsStale}
+        className={`transition-opacity ${trendIsStale ? 'opacity-50' : ''}`}
+      >
+        <AnalyticsSummary
+          totalIncome={totals.totalIncome}
+          totalExpense={totals.totalExpense}
+          net={totals.net}
+          plannedExpense={totals.plannedExpense}
+          savingsRate={totals.savingsRate}
+          currency={effectiveCurrency}
+          isError={trendError}
+          onRetry={() => refetchTrend()}
+        />
+      </div>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div ref={cashflowBoxRef} tabIndex={-1} className="min-w-0 outline-none">
+        <div
+          ref={cashflowBoxRef}
+          tabIndex={-1}
+          aria-busy={trendIsStale}
+          className={`min-w-0 transition-opacity outline-none ${trendIsStale ? 'opacity-50' : ''}`}
+        >
           <CashflowChart
             data={visibleTrendData}
             isLoading={loadingTrends}
@@ -673,6 +719,7 @@ function AnalyticsPageContent() {
           rangeEnd={dateRange.end_date.slice(0, 10)}
           categoryType={categoryType}
           netMode={netMode}
+          excludedCategoryIds={excludedCategoryIds}
         />
       )}
     </div>

@@ -129,8 +129,15 @@ export const queryKeys = {
           ],
   },
   analytics: {
-    cashflow: (start: string, end: string, period: string, accountId?: string, currency?: string) =>
-      ['analytics-cashflow', start, end, period, accountId, currency] as const,
+    /** Fase 61: `excluded` (ids de las categorías ocultas en la dona) va de último. */
+    cashflow: (
+      start: string,
+      end: string,
+      period: string,
+      accountId?: string,
+      currency?: string,
+      excluded: number[] = []
+    ) => ['analytics-cashflow', start, end, period, accountId, currency, excluded] as const,
     categories: (
       start: string,
       end: string,

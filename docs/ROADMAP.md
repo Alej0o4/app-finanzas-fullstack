@@ -25,7 +25,7 @@ verdad de todo cálculo financiero.
 ## Backlog priorizado
 
 Criterio: ¿hace más fácil o más claro registrar, entender **y planear** mis finanzas? Cada fase pasa por
-`docs/WORKFLOW.md`. La próxima fase nueva es la 61: la 48 está reservada para el cierre de
+`docs/WORKFLOW.md`. La próxima fase nueva es la 62: la 48 está reservada para el cierre de
 mes, y de la 55 a la 59, para las correcciones del QA (`docs/TODO.md`), que van antes que este backlog.
 
 | Prioridad | Feature | Nota |
@@ -34,7 +34,7 @@ mes, y de la 55 a la 59, para las correcciones del QA (`docs/TODO.md`), que van 
 | Media | **Ciclo del sobre anual**: sugerirlo desde el calendario y renovarlo tras pagarlo | Al ver un cargo anual, proponer su sobre y la cuota mensual; una vez pagado (hoy queda `active` en 0 como "Pagado"), prepararlo para el año siguiente. Visión §2.4. |
 | Media | **Cierre de mes con puntaje de cumplimiento** | **Fase 48** (era 42). Necesita jobs mensuales por zona del usuario. |
 | Media | **Simulador "¿me lo puedo permitir?"**, **clasificación necesidad/deseo/ahorro**, **pronóstico de caja 30/60/90 días** | Backlog del enfoque de finanzas responsables; se evalúan tras sobres y recurrentes. |
-| Media | **Filtro por categoría** (dashboard/Analítica) | Separado de la Fase 29 el 2026-09-26 — el dueño quiere revisarlo más a fondo antes de decidir alcance (¿una o varias categorías? ¿qué gráficos filtra? interacción con "ocultar categoría" de la dona). `GET /transactions/` ya soporta `category_id`; `category-distribution`/`cashflow-series` todavía no. |
+| Media | **Filtro por categoría** (dashboard/Analítica) | Separado de la Fase 29 el 2026-09-26 — el dueño quiere revisarlo más a fondo antes de decidir alcance (¿una o varias categorías? ¿qué gráficos filtra?). La Fase 61 ya cubre el caso "sin estas categorías" en Analítica (`exclude_category_id`); falta "solo estas" y el dashboard. |
 | Media | **Reembolsos como gasto negativo en toda la app** | Sale de la Q15 del grilling de la Fase 31. Hoy un ingreso en una categoría de gasto (p. ej. los amigos devuelven su parte del restaurante) solo se netea en la dona de Analítica (`?neto=true`): la tarjeta del dashboard y los KPIs lo cuentan como ingreso, y los presupuestos y sus alertas cuentan el gasto completo. Tratarlo como gasto negativo toca 5–6 cálculos del backend y varios contratos — a definir en su propio `/grilling`. |
 | Media | **Gráfico de ahorro por mes en Analítica** | Separado de la Fase 49 por decisión del dueño (2026-12-23): una barra por mes con lo ahorrado y su porcentaje. `cashflow-series` ya trae `net` por mes; faltaría la tasa por bucket. |
 | Media | **Vistas de tendencia / comparación entre meses** | Encaja con el objetivo explícito de "que me facilite el análisis de mi dinero" — a definir alcance en una próxima sesión de spec. |

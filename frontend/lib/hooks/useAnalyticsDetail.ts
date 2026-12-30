@@ -66,6 +66,8 @@ export interface DetailTransactionsFilters {
   end_date: string;
   currency: string;
   account_id?: number;
+  /** Fase 61: categorías ocultas en la dona, para que la lista de una barra cuadre con su total. */
+  exclude_category_id?: number[];
   /** Ausente en modo neto y en la barra del flujo. */
   type?: 'income' | 'expense';
 }
@@ -80,6 +82,8 @@ export function useDetailTransactions(filters: DetailTransactionsFilters, enable
     queryFn: async ({ pageParam }) => {
       const res = await api.get('transactions/', {
         params: { ...filters, skip: pageParam, limit: DETAIL_PAGE_SIZE },
+        // Sin esto axios manda `exclude_category_id[]=3`, que el backend ignora sin error.
+        paramsSerializer: { indexes: null },
       });
       return res.data as PaginatedResponse<Transaction>;
     },
