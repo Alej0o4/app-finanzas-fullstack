@@ -5,21 +5,39 @@ de un cron de host a hora fija (no sirve si la máquina no está prendida 24/7 �
 portátil, no un servidor dedicado), el backup se dispara automáticamente **en cada
 `docker compose up`**, vía un servicio dedicado de Docker Compose. Como ya corrés ese
 comando cada vez que usás la app, nunca quedás a más de una sesión de trabajo sin backup.
+Si Docker vuelve a levantar la app solo, al reiniciar la máquina, este servicio no corre.
 
 ## Qué hace (`scripts/backup/entrypoint.sh`, servicio `backup` en `docker-compose.yml`)
 
 1. Al levantar `docker compose up`, el servicio `backup` espera a que `postgres` esté
    healthy y corre.
-2. Revisa el backup local más reciente en `./backups/`. Si tiene menos de
-   `BACKUP_MIN_INTERVAL_HOURS` (default 20h), no hace nada y termina — así reiniciar varias
-   veces el mismo día no genera dumps redundantes.
+2. Revisa el backup local válido más reciente en `./backups/`. Si tiene menos de
+   `BACKUP_MIN_INTERVAL_HOURS` (default 20h), no genera otro: así reiniciar varias veces el mismo
+   día no repite volcados. Un archivo cortado o dañado no cuenta, y lo avisa.
 3. Si hace falta, corre `pg_dump` contra `postgres` (por red interna de compose, no
-   `docker exec`), comprime con gzip, y lo guarda en `./backups/oikos_<timestamp>.sql.gz`.
-4. Borra backups locales de más de `BACKUP_RETENTION_DAYS_LOCAL` días (default 7).
-5. Si existe `./rclone.conf` con el remoto configurado, sube el backup **cifrado** a Google
-   Drive (cuenta de Oikos) y borra los remotos de más de `BACKUP_RETENTION_DAYS_REMOTE` días
-   (default 30). Si no está configurado todavía, imprime una advertencia y sigue —
-   el backup local igual se genera.
+   `docker exec`) y lo comprime en `./backups/oikos_<timestamp>.sql.gz.tmp`. Solo si el volcado
+   está entero le pone su nombre final. Si falla, no queda archivo y la próxima corrida lo reintenta.
+4. Si existe `./rclone.conf` con el remoto configurado, sube **cifrado** a Google Drive (cuenta de
+   Oikos) todo lo local que falte allá, aunque no haya volcado nuevo: así se recupera una subida que
+   falló por falta de red. Si no está configurado, imprime una advertencia y sigue.
+5. Si hubo volcado nuevo, borra los locales de más de `BACKUP_RETENTION_DAYS_LOCAL` días (default 7)
+   y los de la nube de más de `BACKUP_RETENTION_DAYS_REMOTE` días (default 30).
+
+Si el volcado o la subida fallan, el servicio termina con error (`docker compose ps -a backup`).
+
+### Rotación
+
+Si el volcado nuevo pesa menos de la mitad que el mayor que se conserva, local o en la nube, no se
+borra ningún backup viejo y queda un aviso en el log: una base vacía o a medio cargar no desplaza a
+los buenos. Si la reducción es normal, borra a mano los backups grandes y la rotación vuelve sola.
+
+### Backup a mano
+
+Antes de desplegar una migración, o cuando quieras uno sin esperar las 20 h:
+
+```sh
+./scripts/backup.sh
+```
 
 Todas las variables (`BACKUP_REMOTE`, `BACKUP_MIN_INTERVAL_HOURS`,
 `BACKUP_RETENTION_DAYS_LOCAL`, `BACKUP_RETENTION_DAYS_REMOTE`, `RCLONE_CONFIG_PATH`) están
@@ -97,13 +115,32 @@ Desde la nube (lo baja primero, cifrado → descifrado automáticamente por rclo
 ./scripts/restore.sh --remote oikos_20260913_030000.sql.gz
 ```
 
-Ambos vuelcan el `.sql.gz` directo contra el `postgres` de docker-compose — pisa los datos
-actuales, así que solo usar quirúrgicamente (por ejemplo, contra un `postgres` de prueba
-levantado aparte, no el de producción, salvo que realmente quieras revertir todo).
+**Reemplaza toda la base** del `postgres` de docker-compose. En orden:
 
-## Importante: probar la restauración de vez en cuando
+1. Comprueba que el archivo esté entero. Si no, no toca nada.
+2. Muestra qué hay ahora en la base y pide escribir `restaurar`.
+3. Detiene el backend y guarda el estado actual en `backups/antes_de_restaurar_<timestamp>.sql.gz`.
+   Ese archivo no se sube ni se rota: bórralo cuando no lo necesites. Para volver atrás, se restaura
+   igual que cualquier otro. Si la base actual está dañada y no se puede guardar, lo dice y solo sigue
+   si escribes `sin copia`.
+4. Vacía la base y carga el backup en una sola transacción. Si algo falla o cancelas
+   con Ctrl-C, queda como estaba.
+5. Arranca el backend, que aplica las migraciones que le falten a un backup viejo.
 
-Un backup nunca restaurado no es un backup confiable. Cada tanto (por ejemplo, cuando
-te acuerdes, o después de un cambio grande de schema), vale la pena bajar un backup y
-restaurarlo contra una base de datos descartable para confirmar que el archivo sirve de
-verdad. No hay nada automatizado para esto todavía — es un chequeo manual.
+Solo dice "Restauración completada" si todo salió bien. Si se perdió el disco, levanta primero la app
+con `docker compose up -d` y restaura encima. No hace falta tener rclone ni Postgres en el host: el
+script usa los de la imagen `backup`.
+
+## Probar que funciona
+
+```sh
+scripts/backup/test_backups.sh
+```
+
+Hace backups y restauraciones de verdad (base en uso, revisión anterior, volumen nuevo, archivos
+dañados, base dañada, cancelar o fallar a mitad, subida sin red y rotación) en un proyecto de compose desechable, con la base
+en memoria. No toca producción, dev ni `./backups`. Córrelo si cambias estos scripts.
+
+Eso prueba los scripts, no tus archivos. De vez en cuando conviene restaurar un backup real en una
+base descartable, sobre todo uno bajado de la nube: es lo único que confirma que la contraseña de
+rclone que guardaste sirve.
