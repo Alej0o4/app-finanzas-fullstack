@@ -21,6 +21,8 @@ Solo frontend. Spec `docs/specs/fase_55_spec.md`. Reemplaza D41-3 de la Fase 41 
 
 ## Fix: backups y restauración (2026-12-30)
 
+Corregido después, en el PR de la Fase 55: cancelar `restore.sh` justo al empezar podía restaurar igual. Ahora lo detiene y dice cómo quedó la base.
+
 Solo scripts. QA-043 y QA-050 de la [evaluación de QA](QA_2026-12-29.md). Uso en [BACKUPS.md](BACKUPS.md).
 
 - **`restore.sh` restaura de verdad.** Antes cargaba el backup encima de la base sin vaciarla: fallaba con más de 100 errores, dejaba los datos viejos y anunciaba que había terminado. Ahora valida el archivo, pide confirmación, guarda el estado actual, para el backend y restaura todo o nada.
