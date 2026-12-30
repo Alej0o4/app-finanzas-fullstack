@@ -411,9 +411,9 @@ function TransactionsPageContent() {
           categories={categories}
           isSaving={updateMutation.isPending}
           onClose={() => setEditingTransaction(null)}
-          onSave={(payload) =>
+          onSave={(payload, previous) =>
             updateMutation.mutate(
-              { payload, previous: editingTransaction },
+              { payload, previous },
               { onSuccess: () => setEditingTransaction(null) }
             )
           }

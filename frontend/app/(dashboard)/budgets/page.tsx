@@ -91,7 +91,7 @@ export default function BudgetsPage() {
   const {
     data: budgets,
     isLoading: loadingBudgets,
-    isError: budgetsError,
+    isLoadingError: budgetsError,
     refetch: refetchBudgets,
   } = useQuery<Budget[]>({
     queryKey: queryKeys.budgets.byMonth(selectedMonthParam),

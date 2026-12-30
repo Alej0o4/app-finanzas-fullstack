@@ -17,7 +17,7 @@ import type { SplitProposal } from '@/types/api';
 export default function IncomeSplitDialog() {
   const transactionId = useIncomeSplitStore((s) => s.queue[0] ?? null);
   const dismiss = useIncomeSplitStore((s) => s.dismiss);
-  const { data: proposal, isError } = useSplitProposal(transactionId);
+  const { data: proposal, isLoadingError: isError } = useSplitProposal(transactionId);
   const nothingToOffer = isError || proposal?.items.length === 0;
 
   // Sin esto el ingreso quedaría en la cola y el diálogo saldría mucho después, al volver a montar

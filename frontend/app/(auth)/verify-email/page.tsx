@@ -18,6 +18,7 @@ function VerifyEmailContent() {
     queryFn: async () => (await api.get('auth/verify-email', { params: { token } })).data,
     enabled: !!token,
     retry: false,
+    refetchOnWindowFocus: false, // el enlace es de un solo uso
   });
 
   if (!token) {

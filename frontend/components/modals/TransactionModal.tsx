@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { invalidateAfterTransactionChange } from '@/lib/invalidateAfterTransactionChange';
 import { useAccounts } from '@/lib/hooks/useAccounts';
 import { useCategories } from '@/lib/hooks/useCategories';
+import { useIdempotencyKey } from '@/lib/hooks/useIdempotencyKey';
 import { getApiError } from '@/lib/utils';
 import { todayInZone } from '@/lib/dates';
 import { useTimezone } from '@/lib/hooks/useTimezone';
@@ -100,15 +101,19 @@ export default function TransactionModal({
     };
   }, []);
 
+  const { keyFor, renew } = useIdempotencyKey();
   const createMutation = useMutation({
     mutationFn: async (newTx: CreateTransactionPayload) => {
-      const response = await api.post('transactions/', newTx);
+      const response = await api.post('transactions/', newTx, {
+        headers: { 'Idempotency-Key': keyFor(newTx) },
+      });
       return response.data as Transaction;
     },
     // Sin `await`: la confirmación no espera a que se recarguen las cifras (D50-12). Las
     // invalidaciones van primero para que salgan aunque falle algo de lo que sigue, y estos
     // callbacks son los de `useMutation`, que corren aunque el componente ya se haya desmontado.
     onSuccess: (created, variables) => {
+      renew();
       // Antes de invalidar: el nombre del sobre sale del caché de la lista de sobres.
       const fundNotice = fundSpendNotice(queryClient, created, variables.fund_id);
       void invalidateAfterTransactionChange(queryClient);

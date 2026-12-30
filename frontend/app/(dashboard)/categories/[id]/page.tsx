@@ -54,7 +54,7 @@ export default function CategoryDetailPage() {
   const {
     data: category,
     isLoading: loadingCategory,
-    isError: categoryError,
+    isLoadingError: categoryError,
     refetch: refetchCategory,
   } = useQuery<Category>({
     queryKey: queryKeys.categories.byId(id as string),
@@ -87,7 +87,7 @@ export default function CategoryDetailPage() {
     data: budgetsProgress,
     isLoading: loadingBudgetsInitial,
     isPlaceholderData: budgetsStale,
-    isError: budgetsError,
+    isLoadingError: budgetsError,
     refetch: refetchBudgets,
   } = useQuery<BudgetProgress[]>({
     queryKey: queryKeys.budgets.progress(apiMonth),
@@ -268,7 +268,7 @@ export default function CategoryDetailPage() {
   const totalBlock = (
     <div className="bg-surface border-border/70 rounded-2xl border p-4 sm:p-6">
       <p className="text-text-muted text-xs font-medium">Total del mes</p>
-      {totalQuery?.isError ? (
+      {totalQuery?.isLoadingError ? (
         <QueryErrorState
           message="No se pudo cargar el total del mes."
           onRetry={() => totalQuery.refetch()}
@@ -484,9 +484,9 @@ export default function CategoryDetailPage() {
           categories={categories}
           isSaving={updateMutation.isPending}
           onClose={() => setSelectedTransaction(null)}
-          onSave={(payload) =>
+          onSave={(payload, previous) =>
             updateMutation.mutate(
-              { payload, previous: selectedTransaction },
+              { payload, previous },
               { onSuccess: () => setSelectedTransaction(null) }
             )
           }

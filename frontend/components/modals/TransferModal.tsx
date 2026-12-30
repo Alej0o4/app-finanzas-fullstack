@@ -41,7 +41,7 @@ type Errors = {
 export default function TransferModal({ isOpen, onClose, transfer }: TransferModalProps) {
   const isEdit = transfer !== undefined;
   const { displayTimezone } = useTimezone();
-  const { data: accounts, isError: accountsError } = useAccounts({ enabled: isOpen });
+  const { data: accounts, isLoadingError: accountsError } = useAccounts({ enabled: isOpen });
   const createMutation = useCreateTransfer();
   const updateMutation = useUpdateTransfer(transfer?.id ?? 0);
   const isPending = createMutation.isPending || updateMutation.isPending;

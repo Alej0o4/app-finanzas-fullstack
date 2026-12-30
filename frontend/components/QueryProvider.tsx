@@ -25,7 +25,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
           queries: {
             staleTime: 60 * 1000, // Los datos se consideran "frescos" por 1 minuto
             retry: shouldRetry,
-            refetchOnWindowFocus: false, // Evita peticiones excesivas al cambiar de pestaña
+            refetchOnWindowFocus: true, // Al volver a la pestaña, solo lo vencido (D58-4)
           },
         },
       })

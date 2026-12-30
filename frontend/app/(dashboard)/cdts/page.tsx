@@ -34,7 +34,7 @@ function CdtsContent() {
   // En la URL para que el rendimiento de un CDT, en Movimientos, pueda enlazar aquí (Fase 54).
   const [redeemedParam, setRedeemedParam] = useQueryParamState('redimidos', '');
   const showRedeemed = redeemedParam === '1';
-  const { data, isLoading, isError, refetch } = useCdts();
+  const { data, isLoading, isLoadingError: isError, refetch } = useCdts();
 
   // Borrar un CDT o deshacer su redención quita el botón que tenía el foco, y caería en <body>. Se
   // pasa al título cuando la lista ya cambió, salvo que el usuario haya enfocado otra cosa.

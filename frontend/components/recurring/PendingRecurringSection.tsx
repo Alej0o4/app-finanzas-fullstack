@@ -147,7 +147,7 @@ export default function PendingRecurringSection({
   onLink: (item: PendingOccurrence) => void;
   query: ReturnType<typeof usePendingRecurring>;
 }) {
-  const { data: pending, isLoading, isError, refetch } = query;
+  const { data: pending, isLoading, isLoadingError: isError, refetch } = query;
 
   return (
     <section aria-labelledby="recurring-pending-title" className="space-y-3">

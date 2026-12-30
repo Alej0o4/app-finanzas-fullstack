@@ -1,5 +1,3 @@
-import hashlib
-import json
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -21,6 +19,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
+from app.core.idempotency import huella
 from app.core.periods import RANGO_DESC, dia_local, instante_de_fecha, resolver_rango
 from app.core.rate_limit import key_func_por_usuario_o_ip, limiter
 
@@ -99,6 +98,27 @@ def _resolver_cuenta(db: Session, user_id: int, account_id: int | None) -> model
             "Especificá account_id: tenés más de una cuenta." if cuentas_usuario else "No tenés ninguna cuenta activa."
         )
     return cuentas_usuario[0]
+
+
+def _bloquear_cuentas(db: Session, user_id: int, ids: set[int]) -> dict[int, models.Account]:
+    """Cuentas del usuario con `FOR UPDATE`, por id (D58-6). Se llama después de bloquear el sobre. Releer hace
+    falta: mientras se esperaba el bloqueo, otra petición pudo cambiarle la moneda. Una borrada no sale."""
+    return {
+        c.id: c
+        for c in db.query(models.Account)
+        .filter(models.Account.id.in_(ids), models.Account.user_id == user_id)
+        .order_by(models.Account.id)
+        .with_for_update()
+        .populate_existing()
+        .all()
+    }
+
+
+def _exigir_moneda_de_la_cuenta(datos: schemas.TransactionBase, cuenta: models.Account) -> None:
+    """`422` si el body trae otra moneda (D58-5). El schema pone COP cuando no llega ninguna, así que solo
+    cuenta la que se mandó."""
+    if "currency" in datos.model_fields_set and datos.currency != cuenta.currency:
+        raise ValidationError(f"La cuenta es en {cuenta.currency} y el movimiento llegó en {datos.currency}.")
 
 
 def _resolver_transaccion_idempotente(
@@ -182,9 +202,7 @@ def crear_transaccion(
     # certeza un bug del cliente (Decisión 10.4.3): se hace visible con un 409.
     request_hash = None
     if idempotency_key:
-        request_hash = hashlib.sha256(
-            json.dumps(transaccion.model_dump(mode="json"), sort_keys=True).encode()
-        ).hexdigest()
+        request_hash = huella(transaccion)
         existente = (
             db.query(models.IdempotencyKey)
             .filter(
@@ -208,16 +226,6 @@ def crear_transaccion(
         categoria = _resolver_categoria_por_nombre(db, current_user.id, transaccion.category, transaccion.type.value)
         transaccion.category_id = categoria.id
         transaccion.category = None  # nunca llega al model_dump (exclude_none)
-
-    # 🔒 3. Verificar que la cuenta de destino exista y PERTENEZCA al usuario
-    cuenta = (
-        db.query(models.Account)
-        .filter(models.Account.id == transaccion.account_id, models.Account.user_id == current_user.id)
-        .first()
-    )
-
-    if not cuenta:
-        raise AccountNotFoundError()  # 🔁 antes: raise HTTPException(404, "...")
 
     categoria = (
         db.query(models.Category)
@@ -244,6 +252,13 @@ def crear_transaccion(
         fondo = funds_service.bloquear_para_gasto(
             db, current_user, transaccion.fund_id, account_id=cuenta.id, tipo=transaccion.type.value
         )
+
+    # Fase 58 (D58-6): la cuenta se bloquea después del sobre y se valida ya bloqueada: así no se registra un
+    # gasto en una cuenta que otra petición está borrando o cambiando de moneda.
+    cuenta = _bloquear_cuentas(db, current_user.id, {transaccion.account_id}).get(transaccion.account_id)
+    if cuenta is None:
+        raise AccountNotFoundError()
+    _exigir_moneda_de_la_cuenta(transaccion, cuenta)
 
     # 2. Ensamblar la transacción
     nueva_transaccion = models.Transaction(
@@ -402,6 +417,20 @@ def obtener_transacciones(
 
 
 # --- RUTA PROTEGIDA ---
+@router.get("/{transaction_id}", response_model=schemas.TransactionResponse)
+def obtener_transaccion(
+    transaction_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
+) -> models.Transaction:
+    transaccion = (
+        db.query(models.Transaction)
+        .filter(models.Transaction.id == transaction_id, models.Transaction.user_id == current_user.id)
+        .first()
+    )
+    if not transaccion:
+        raise NotFoundError("Transacción no encontrada.")
+    return adjuntar_enlaces(db, [transaccion])[0]
+
+
 @router.delete("/{transaction_id}")
 def eliminar_transaccion(
     transaction_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)
@@ -525,17 +554,8 @@ def actualizar_transaccion(
         transaccion_actualizada.category_id = categoria_resuelta.id
         transaccion_actualizada.category = None  # nunca llega al model_dump (exclude_none)
 
-    # 2. La cuenta DESTINO (la vieja no se consulta: su id YA es `transaccion_db.account_id`
-    # por construcción, y con la query de más el `cuenta_vieja.id` de abajo era un
-    # `AttributeError` si la fila estaba borrada — QA-031).
-    cuenta_nueva = (
-        db.query(models.Account)
-        .filter(models.Account.id == transaccion_actualizada.account_id, models.Account.user_id == current_user.id)
-        .first()
-    )
-
-    if not cuenta_nueva:
-        raise NotFoundError("La nueva cuenta asignada no existe o no te pertenece.")
+    # Antes de tocar el sobre; se repite abajo, con la cuenta ya bloqueada.
+    _exigir_moneda_de_la_cuenta(transaccion_actualizada, cuenta_resuelta)
 
     categoria = (
         db.query(models.Category)
@@ -558,11 +578,19 @@ def actualizar_transaccion(
         transaccion_db,
         enviado="fund_id" in transaccion_actualizada.model_fields_set,
         fund_id=transaccion_actualizada.fund_id,
-        cuenta_id=cuenta_nueva.id,
+        cuenta_id=cuenta_resuelta.id,
         tipo=transaccion_actualizada.type.value,
         monto=transaccion_actualizada.amount,
         ahora=datetime.now(UTC),
     )
+
+    # Fase 58 (D58-6, D58-11): las dos cuentas, por id. La vieja puede estar borrada (QA-031): no se exige.
+    cuenta_nueva = _bloquear_cuentas(db, current_user.id, {transaccion_db.account_id, cuenta_resuelta.id}).get(
+        cuenta_resuelta.id
+    )
+    if cuenta_nueva is None:
+        raise NotFoundError("La nueva cuenta asignada no existe o no te pertenece.")
+    _exigir_moneda_de_la_cuenta(transaccion_actualizada, cuenta_nueva)
 
     try:
         ledger.aplicar_edicion(

@@ -1,6 +1,6 @@
 # 06 — Reintentos y ediciones simultáneas (Fase 58)
 
-Status: open
+Status: resolved
 Blocked by: 01, 02
 Flujo: completo (`docs/specs/fase_58_spec.md`), con migración (skill `alembic-migration`).
 Hallazgos: QA-051, QA-052, QA-060 y decisiones 2, 9 y 10.

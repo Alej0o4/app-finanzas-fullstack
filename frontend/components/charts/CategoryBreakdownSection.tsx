@@ -69,7 +69,12 @@ export default function CategoryBreakdownSection({
     [range.start_date, range.end_date, currency]
   );
 
-  const { data, isLoading, isError, refetch } = useQuery<CategoryDistributionItem[]>({
+  const {
+    data,
+    isLoading,
+    isLoadingError: isError,
+    refetch,
+  } = useQuery<CategoryDistributionItem[]>({
     queryKey: queryKeys.dashboard.categoryBreakdown(monthKey, currency),
     enabled,
     queryFn: async () => (await api.get('dashboard/category-distribution', { params })).data,

@@ -546,10 +546,22 @@ class Transfer(Base):
     currency_in = Column(String(3), nullable=False)
     date = Column(DateTime(timezone=True), nullable=False)
     description = Column(String(500), nullable=True)
+    # Fase 58: solo si `POST /transfers/` llegó con `Idempotency-Key`. `request_hash` es la huella del envío
+    # original, para reconocer un reintento aunque la transferencia se haya editado después.
+    idempotency_key = Column(String(255), nullable=True)
+    request_hash = Column(String(64), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), default=func.now(), onupdate=func.now())
 
     __table_args__ = (
+        Index(
+            "uq_transfers_user_key",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
         CheckConstraint("amount_out > 0", name="ck_transfers_amount_out_positive"),
         CheckConstraint("amount_in > 0", name="ck_transfers_amount_in_positive"),
         CheckConstraint(

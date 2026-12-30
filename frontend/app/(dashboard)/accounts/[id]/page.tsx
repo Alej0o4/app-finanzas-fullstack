@@ -67,7 +67,7 @@ export default function AccountDetailPage() {
   const {
     data: account,
     isLoading: loadingAccount,
-    isError: accountError,
+    isLoadingError: accountError,
     refetch: refetchAccount,
   } = useQuery<Account>({
     queryKey: queryKeys.accounts.byId(id as string),
@@ -80,7 +80,7 @@ export default function AccountDetailPage() {
   const {
     data: transactionsData,
     isLoading: loadingTx,
-    isError: isTransactionsError,
+    isLoadingError: isTransactionsError,
     refetch: refetchTransactionsData,
   } = useQuery<PaginatedResponse<Transaction>>({
     queryKey: queryKeys.transactions.byAccount(id as string),
@@ -110,7 +110,7 @@ export default function AccountDetailPage() {
   const {
     data: categoryBreakdown,
     isLoading: loadingCategoryBreakdown,
-    isError: categoryBreakdownError,
+    isLoadingError: categoryBreakdownError,
     refetch: refetchCategoryBreakdown,
   } = useQuery<CategoryDistributionItem[]>({
     queryKey: queryKeys.accounts.categoryBreakdown(id as string),
@@ -425,9 +425,9 @@ export default function AccountDetailPage() {
           categories={categories}
           isSaving={updateMutation.isPending}
           onClose={() => setSelectedTransaction(null)}
-          onSave={(payload) =>
+          onSave={(payload, previous) =>
             updateMutation.mutate(
-              { payload, previous: selectedTransaction },
+              { payload, previous },
               { onSuccess: () => setSelectedTransaction(null) }
             )
           }

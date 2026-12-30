@@ -168,7 +168,7 @@ export default function CategoriesPage() {
   // el refetch la mueva de sección.
   const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
 
-  const { data: categories, isPending, isError, refetch } = useCategories();
+  const { data: categories, isPending, isLoadingError: isError, refetch } = useCategories();
 
   const createCategoryMutation = useMutation({
     mutationFn: async (newCategory: { name: string; type: string }) => {

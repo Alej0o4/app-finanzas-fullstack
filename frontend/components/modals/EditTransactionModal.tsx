@@ -6,7 +6,9 @@ import ModalShell from '@/components/ui/ModalShell';
 import Button from '@/components/ui/Button';
 import AmountInput from '@/components/ui/AmountInput';
 import Input from '@/components/ui/Input';
+import QueryErrorState from '@/components/ui/QueryErrorState';
 import Select from '@/components/ui/Select';
+import Skeleton from '@/components/ui/Skeleton';
 import PayWithFundSelect from '@/components/funds/PayWithFundSelect';
 import { validateAmountText } from '@/lib/validateAmount';
 import { getVisibleCategories } from '@/lib/categoryVisibility';
@@ -14,28 +16,55 @@ import { dayInZone, todayInZone } from '@/lib/dates';
 import { fundUnlinkWarning } from '@/lib/fundUnlinkWarning';
 import { useFunds } from '@/lib/hooks/useFunds';
 import { useTimezone } from '@/lib/hooks/useTimezone';
+import { useTransaction } from '@/lib/hooks/useTransactions';
+import { getApiError } from '@/lib/utils';
 import { useConfirmStore } from '@/store/useConfirmStore';
 import type { Account, Category, Transaction, UpdateTransactionPayload } from '@/types/api';
 
 interface EditTransactionModalProps {
   isOpen: boolean;
+  /** Fila de la lista. Solo dice cuál abrir: el formulario arranca de la que se relee. */
   transaction: Transaction;
   accounts?: Account[];
   categories?: Category[];
   isSaving: boolean;
   onClose: () => void;
-  onSave: (payload: UpdateTransactionPayload) => void;
+  /** `previous` es la transacción releída, para el aviso del sobre. */
+  onSave: (payload: UpdateTransactionPayload, previous: Transaction) => void;
 }
 
+/** La lista puede estar vieja: guardar desde ella pisaría un cambio hecho en otro dispositivo (QA-052). */
 export default function EditTransactionModal({
   isOpen,
+  transaction,
+  ...form
+}: EditTransactionModalProps) {
+  const { data, isLoadingError, error, refetch } = useTransaction(transaction.id, isOpen);
+
+  return (
+    <ModalShell isOpen={isOpen} onClose={form.onClose} title="Editar movimiento">
+      {data ? (
+        <EditForm transaction={data} {...form} />
+      ) : isLoadingError ? (
+        <QueryErrorState
+          message={getApiError(error, 'No se pudo cargar el movimiento.')}
+          onRetry={() => refetch()}
+        />
+      ) : (
+        <Skeleton className="h-96" />
+      )}
+    </ModalShell>
+  );
+}
+
+function EditForm({
   transaction,
   accounts,
   categories,
   isSaving,
   onClose,
   onSave,
-}: EditTransactionModalProps) {
+}: Omit<EditTransactionModalProps, 'isOpen'>) {
   // Fase 54 (D54-3): el rendimiento de un CDT solo admite cambiar descripción y categoría.
   const lockedByCdt = transaction.cdt_id != null;
   const [editDescription, setEditDescription] = useState(transaction.description || '');
@@ -181,161 +210,163 @@ export default function EditTransactionModal({
     if (unlinkWarning && originalFund?.status !== 'archived') {
       useConfirmStore
         .getState()
-        .confirm(`${unlinkWarning} ¿Guardar el cambio?`, () => onSave(payload), 'Guardar');
+        .confirm(
+          `${unlinkWarning} ¿Guardar el cambio?`,
+          () => onSave(payload, transaction),
+          'Guardar'
+        );
       return;
     }
-    onSave(payload);
+    onSave(payload, transaction);
   };
 
   return (
-    <ModalShell isOpen={isOpen} onClose={onClose} title="Editar movimiento">
-      <form onSubmit={handleUpdate} className="space-y-4" noValidate>
-        {lockedByCdt && (
-          <p className="bg-primary/10 text-text rounded-xl p-3 text-sm">
-            Es el rendimiento de un CDT: solo puedes cambiar la descripción y la categoría. Para lo
-            demás, deshaz la redención en{' '}
-            <Link
-              href="/cdts?redimidos=1"
-              onClick={onClose}
-              className="text-primary font-medium underline underline-offset-2"
-            >
-              tus CDT
-            </Link>
-            .
-          </p>
-        )}
-        <div className="flex gap-4">
-          <button
-            type="button"
-            disabled={lockedByCdt}
-            onClick={() => handleTypeChange('expense')}
-            className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${editType === 'expense' ? 'bg-background border-border text-text' : 'text-text-muted hover:text-text border-transparent'}`}
+    <form onSubmit={handleUpdate} className="space-y-4" noValidate>
+      {lockedByCdt && (
+        <p className="bg-primary/10 text-text rounded-xl p-3 text-sm">
+          Es el rendimiento de un CDT: solo puedes cambiar la descripción y la categoría. Para lo
+          demás, deshaz la redención en{' '}
+          <Link
+            href="/cdts?redimidos=1"
+            onClick={onClose}
+            className="text-primary font-medium underline underline-offset-2"
           >
-            Gasto
-          </button>
-          <button
-            type="button"
-            disabled={lockedByCdt}
-            onClick={() => handleTypeChange('income')}
-            className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${editType === 'income' ? 'bg-primary/10 border-primary/20 text-primary' : 'text-text-muted hover:text-text border-transparent'}`}
-          >
-            Ingreso
-          </button>
-        </div>
-
-        <AmountInput
-          ref={editAmountRef}
-          label="Valor"
-          required
-          value={editAmount}
+            tus CDT
+          </Link>
+          .
+        </p>
+      )}
+      <div className="flex gap-4">
+        <button
+          type="button"
           disabled={lockedByCdt}
-          currency={accounts?.find((a) => String(a.id) === editAccountId)?.currency}
-          onChange={setEditAmount}
-          error={editErrors.amount}
-          className="bg-background"
-        />
+          onClick={() => handleTypeChange('expense')}
+          className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${editType === 'expense' ? 'bg-background border-border text-text' : 'text-text-muted hover:text-text border-transparent'}`}
+        >
+          Gasto
+        </button>
+        <button
+          type="button"
+          disabled={lockedByCdt}
+          onClick={() => handleTypeChange('income')}
+          className={`flex-1 cursor-pointer rounded-xl border py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${editType === 'income' ? 'bg-primary/10 border-primary/20 text-primary' : 'text-text-muted hover:text-text border-transparent'}`}
+        >
+          Ingreso
+        </button>
+      </div>
 
-        <Input
-          label="Descripción"
-          type="text"
-          value={editDescription}
-          onChange={(e) => setEditDescription(e.target.value)}
-          className="bg-background"
-          placeholder="Opcional"
-        />
+      <AmountInput
+        ref={editAmountRef}
+        label="Valor"
+        required
+        value={editAmount}
+        disabled={lockedByCdt}
+        currency={accounts?.find((a) => String(a.id) === editAccountId)?.currency}
+        onChange={setEditAmount}
+        error={editErrors.amount}
+        className="bg-background"
+      />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <Input
+        label="Descripción"
+        type="text"
+        value={editDescription}
+        onChange={(e) => setEditDescription(e.target.value)}
+        className="bg-background"
+        placeholder="Opcional"
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Select
+          ref={editAccountRef}
+          label="Cuenta"
+          required
+          value={editAccountId}
+          disabled={lockedByCdt}
+          onChange={(e) => {
+            setEditAccountId(e.target.value);
+            syncFund(editType, e.target.value);
+          }}
+          error={editErrors.accountId}
+          className="bg-background appearance-none"
+        >
+          <option value="" disabled>
+            Selecciona...
+          </option>
+          {accounts?.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </Select>
+        <div>
           <Select
-            ref={editAccountRef}
-            label="Cuenta"
+            ref={editCategoryRef}
+            label="Categoría"
             required
-            value={editAccountId}
-            disabled={lockedByCdt}
-            onChange={(e) => {
-              setEditAccountId(e.target.value);
-              syncFund(editType, e.target.value);
-            }}
-            error={editErrors.accountId}
+            value={editCategoryId}
+            onChange={(e) => setEditCategoryId(e.target.value)}
+            error={editErrors.categoryId}
             className="bg-background appearance-none"
           >
             <option value="" disabled>
               Selecciona...
             </option>
-            {accounts?.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
+            {displayedCategories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {showAllCategories ? ` (${c.type === 'income' ? 'Ingreso' : 'Gasto'})` : ''}
               </option>
             ))}
           </Select>
-          <div>
-            <Select
-              ref={editCategoryRef}
-              label="Categoría"
-              required
-              value={editCategoryId}
-              onChange={(e) => setEditCategoryId(e.target.value)}
-              error={editErrors.categoryId}
-              className="bg-background appearance-none"
-            >
-              <option value="" disabled>
-                Selecciona...
-              </option>
-              {displayedCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {showAllCategories ? ` (${c.type === 'income' ? 'Ingreso' : 'Gasto'})` : ''}
-                </option>
-              ))}
-            </Select>
-            <button
-              type="button"
-              onClick={handleToggleShowAll}
-              className="text-primary/70 hover:text-primary mt-1 text-xs transition-colors"
-            >
-              {showAllCategories ? '← Solo del tipo' : '+ Mostrar todas las categorías'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleToggleShowAll}
+            className="text-primary/70 hover:text-primary mt-1 text-xs transition-colors"
+          >
+            {showAllCategories ? '← Solo del tipo' : '+ Mostrar todas las categorías'}
+          </button>
         </div>
+      </div>
 
-        {editType === 'expense' && (
-          <PayWithFundSelect
-            accountId={editAccountId}
-            value={editFundId}
-            onChange={handleFundChange}
-            linkedFundId={originalFundId}
-          />
-        )}
-
-        {/* Región viva siempre montada: si se monta ya con texto, el lector no la anuncia. */}
-        <div role="status" className="mb-0!">
-          {unlinkWarning && (
-            <p className="border-warning/30 bg-warning/10 text-text mb-4 rounded-xl border p-3 text-sm">
-              {unlinkWarning}
-            </p>
-          )}
-        </div>
-
-        <Input
-          ref={editDateRef}
-          label="Fecha"
-          type="date"
-          required
-          value={editDate}
-          disabled={lockedByCdt}
-          onChange={(e) => setEditDate(e.target.value)}
-          error={editErrors.date}
-          className="bg-background"
+      {editType === 'expense' && (
+        <PayWithFundSelect
+          accountId={editAccountId}
+          value={editFundId}
+          onChange={handleFundChange}
+          linkedFundId={originalFundId}
         />
+      )}
 
-        <div className="mt-6 flex gap-3">
-          <Button type="button" variant="ghost" onClick={onClose} className="flex-1">
-            Cancelar
-          </Button>
-          <Button type="submit" variant="primary" loading={isSaving} className="flex-1">
-            Guardar
-          </Button>
-        </div>
-      </form>
-    </ModalShell>
+      {/* Región viva siempre montada: si se monta ya con texto, el lector no la anuncia. */}
+      <div role="status" className="mb-0!">
+        {unlinkWarning && (
+          <p className="border-warning/30 bg-warning/10 text-text mb-4 rounded-xl border p-3 text-sm">
+            {unlinkWarning}
+          </p>
+        )}
+      </div>
+
+      <Input
+        ref={editDateRef}
+        label="Fecha"
+        type="date"
+        required
+        value={editDate}
+        disabled={lockedByCdt}
+        onChange={(e) => setEditDate(e.target.value)}
+        error={editErrors.date}
+        className="bg-background"
+      />
+
+      <div className="mt-6 flex gap-3">
+        <Button type="button" variant="ghost" onClick={onClose} className="flex-1">
+          Cancelar
+        </Button>
+        <Button type="submit" variant="primary" loading={isSaving} className="flex-1">
+          Guardar
+        </Button>
+      </div>
+    </form>
   );
 }

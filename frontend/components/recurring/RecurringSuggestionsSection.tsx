@@ -21,7 +21,7 @@ export default function RecurringSuggestionsSection({
   onAccept,
   disabled,
 }: RecurringSuggestionsSectionProps) {
-  const { data: suggestions, isLoading, isError, refetch } = query;
+  const { data: suggestions, isLoading, isLoadingError: isError, refetch } = query;
 
   // Sin sugerencias la sección no aporta nada: no se muestra (ni mientras carga).
   if (isLoading || (!isError && (!suggestions || suggestions.length === 0))) return null;

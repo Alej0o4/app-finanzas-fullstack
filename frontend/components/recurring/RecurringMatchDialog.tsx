@@ -15,7 +15,7 @@ import type { PaymentMatch } from '@/types/api';
 export default function RecurringMatchDialog() {
   const transaction = useRecurringMatchStore((s) => s.queue[0] ?? null);
   const finish = useRecurringMatchStore((s) => s.finish);
-  const { data: match, isError } = useRecurringMatch(transaction?.id ?? null);
+  const { data: match, isLoadingError: isError } = useRecurringMatch(transaction?.id ?? null);
   const nothingToOffer = isError || match === null;
 
   useEffect(() => {

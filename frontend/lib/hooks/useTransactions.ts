@@ -116,6 +116,20 @@ export function useMovementPages(
   });
 }
 
+/**
+ * Una transacción recién leída (`GET /transactions/{id}`), para editarla (D58-3). Se pide al abrir y no se
+ * refresca con el formulario abierto: cambiaría los valores con los que se compara lo que se edita.
+ */
+export function useTransaction(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.transactions.byId(id),
+    enabled,
+    queryFn: async () => (await api.get(`transactions/${id}`)).data as Transaction,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+
 /** Editar una transacción. `previous` es la fila antes del cambio, para el aviso del sobre. */
 export function useUpdateTransaction() {
   const queryClient = useQueryClient();
