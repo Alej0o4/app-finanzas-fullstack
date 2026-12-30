@@ -169,6 +169,27 @@ restaurar "$PRUEBA_DIR/bueno.sql.gz"
 ok "termina bien" 0 $?
 ok "el backend queda arriba" "$HEAD backend" "$(revision) $(docker compose ps --status running --services backend)"
 
+echo "Base sin el esquema public"
+sql -c "drop schema public cascade" </dev/null >/dev/null 2>&1
+restaurar "$PRUEBA_DIR/bueno.sql.gz"
+ok "la restaura" "0 antes" "$? $(movimientos)"
+
+echo "Postgres se cae a mitad"
+# Un bloqueo ajeno retiene la restauración en su primer paso, para tumbar Postgres antes de que confirme. Es
+# compartido para que no frene el volcado previo.
+sql -c "begin; lock table transactions in access share mode; select pg_sleep(60)" </dev/null >/dev/null 2>&1 &
+./scripts/restore.sh "$PRUEBA_DIR/bueno.sql.gz" <"$PRUEBA_DIR/respuesta" >"$SALIDA" 2>&1 &
+proceso=$!
+docker compose exec -T postgres sh -c 'until psql -U oikos -d oikos -At -c "select 1 from pg_stat_activity where wait_event_type = '"'Lock'"'" | grep -q 1; do sleep 0.2; done' </dev/null
+docker compose kill postgres >/dev/null 2>&1
+wait "$proceso"
+ok "termina con error" 1 $?
+contiene "dice que no pudo comprobar la base" "no se pudo comprobar cómo quedó la base"
+# Los datos de esta base están en memoria y se perdieron con ella.
+docker compose up -d --wait postgres >/dev/null 2>&1
+restaurar "$PRUEBA_DIR/bueno.sql.gz"
+ok "al volver Postgres se puede restaurar" "0 antes" "$? $(movimientos)"
+
 echo "Base actual dañada"
 romper
 restaurar "$PRUEBA_DIR/bueno.sql.gz"
