@@ -449,8 +449,11 @@ Spec: `docs/specs/fase_36_spec.md` (decisiones D1–D17).
 - **Confirmar = transacción normal:** moneda de la cuenta, `ledger.registrar_impacto`, alertas de presupuesto
   después del `commit` (un fallo del motor no revierte). Si la regla tiene sobre, el gasto queda enlazado a él.
 - **Esquema inmutable:** `frequency`, `start_date` y `type` no se editan (`422`). Reanudar salta a la primera
-  ocurrencia `>= hoy`; pausar no toca `next_date`. Pausada: fuera de pendientes y calendario, `confirm`/`skip`
+  ocurrencia `>= hoy` y descarta las vencidas: la interfaz dice cuántas (`resume_discards`) y pide confirmación (Fase 59).
+  Pausar no toca `next_date`. Pausada: fuera de pendientes y calendario, `confirm`/`skip`
   `409`, y cuenta como "ya recurrente" para las sugerencias.
+- **Sugerencia aceptada (Fase 59):** la regla recuerda el cargo del que salió (`source_name`), así que renombrarla no hace
+  volver la sugerencia. Una regla renombrada antes de la Fase 59 sí la vuelve a mostrar.
 - **Borrado de cuenta o categoría:** `DELETE /accounts/{id}` y `DELETE /categories/{id}` dan `409` si hay reglas
   (activas o pausadas) que las usan. Como defensa, si igual desaparecen, la regla sigue listada
   (`account_missing`/`category_missing`, `is_due = false`), no propone ni proyecta, y `confirm` responde `404`.

@@ -163,6 +163,7 @@ export default function RecurringFormModal({
       frequency,
       start_date: startDate,
       fund_id: fundId ? Number(fundId) : null,
+      ...(suggestion && { source_name: suggestion.name }),
     };
     createMutation.mutate(payload, {
       onSuccess: () => {

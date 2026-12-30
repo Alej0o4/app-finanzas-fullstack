@@ -372,7 +372,7 @@ Una transferencia mueve dinero entre dos cuentas propias y **no es flujo** (ni g
 Una regla propone una transacción cuando vence una ocurrencia; el dueño la confirma o la salta. Fechas = días `YYYY-MM-DD` en la zona del usuario. El backend calcula todo (próxima fecha, pendientes, calendario, costo mensualizado, sugerencias). Detalle en `backend/docs/API_REFERENCE.md` ("Recurrentes").
 
 - `GET /api/v1/recurring/` — `RecurringRule[]` (activas y pausadas).
-- `POST /api/v1/recurring/` — body `{ name, type, amount, account_id, category_id, frequency, start_date, fund_id? }` (`fund_id`: sobre con el que se paga, Fase 46; solo gastos y de la misma cuenta). `404` cuenta/categoría ajena; `422` monto, `start_date` fuera de rango o tope de 100 reglas.
+- `POST /api/v1/recurring/` — body `{ name, type, amount, account_id, category_id, frequency, start_date, fund_id?, source_name? }` (`source_name`: nombre de la sugerencia aceptada, Fase 59; `fund_id`: sobre con el que se paga, Fase 46; solo gastos y de la misma cuenta). `404` cuenta/categoría ajena; `422` monto, `start_date` fuera de rango o tope de 100 reglas.
 - `PUT /api/v1/recurring/{id}` — parcial: `name`, `amount`, `account_id`, `category_id`, `status` (`active`/`paused`), `fund_id` (`null` lo quita; mover de cuenta exige cambiarlo o quitarlo, `422`). Enviar `frequency`, `start_date` o `type` es `422`.
 - `DELETE /api/v1/recurring/{id}` → `204`.
 - `GET /api/v1/recurring/pending` — `PendingOccurrence[]`; solo la ocurrencia con `is_next` es accionable.
@@ -382,9 +382,9 @@ Una regla propone una transacción cuando vence una ocurrencia; el dueño la con
 - `GET /api/v1/recurring/{id}/payment-candidates` — `PaymentCandidates`; `items` trae primero los `is_match`. `409` si la regla no vence este mes o está pausada.
 - `POST /api/v1/recurring/{id}/link` — body `{ occurrence_date, transaction_id }` → `RecurringRule`. No mueve dinero. `409` ocurrencia ya resuelta o movimiento ya enlazado; `422` tipo o moneda distintos.
 - `GET /api/v1/recurring/calendar` — `{ months: [{ month, items, totals }], monthly_commitment: [{ currency, amount }] }` (12 meses).
-- `GET /api/v1/recurring/suggestions` — `RecurringSuggestion[]`; no hay endpoint de "aceptar": el formulario prellena `POST /recurring/` con `frequency: 'yearly'`.
+- `GET /api/v1/recurring/suggestions` — `RecurringSuggestion[]`; no hay endpoint de "aceptar": el formulario prellena `POST /recurring/` con `frequency: 'yearly'` y manda `source_name`, para que no vuelva aunque se cambie el nombre.
 
-`RecurringRule`: `id`, `name`, `type`, `amount`, `currency` (`null` si la cuenta se borró), `account_id`, `category_id`, `frequency` (`'weekly' | 'monthly' | 'yearly'`), `start_date`, `next_date`, `status`, `monthly_equivalent`, `is_annual`, `is_due`, `can_link`, `account_missing`, `category_missing`, `created_at`. Tipos en `types/api.ts` (y generados en `types/generated/api.ts`).
+`RecurringRule`: `id`, `name`, `type`, `amount`, `currency` (`null` si la cuenta se borró), `account_id`, `category_id`, `frequency` (`'weekly' | 'monthly' | 'yearly'`), `start_date`, `next_date`, `status`, `monthly_equivalent`, `is_annual`, `is_due`, `can_link`, `resume_discards` (vencidas que se descartan al reanudar; si es mayor que 0 se pide confirmación, Fase 59), `account_missing`, `category_missing`, `created_at`. Tipos en `types/api.ts` (y generados en `types/generated/api.ts`).
 
 ### Notificaciones (Fase 13 §13.5)
 

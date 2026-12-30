@@ -35,6 +35,23 @@ export default function RecurringRuleCard({ rule, onEdit, onLink }: RecurringRul
       }
     );
 
+  // Reanudar salta a la primera ocurrencia desde hoy (Fase 59, D59-1).
+  const handleToggle = () => {
+    const discards = rule.resume_discards;
+    if (discards === 0) return toggleStatus();
+    const what =
+      discards === 1
+        ? 'Se descarta 1 ocurrencia vencida'
+        : `Se descartan ${discards} ocurrencias vencidas`;
+    useConfirmStore
+      .getState()
+      .confirm(
+        `¿Reanudar "${rule.name}"? ${what} sin confirmar. Si ya pagaste alguna, regístrala a mano.`,
+        toggleStatus,
+        'Reanudar'
+      );
+  };
+
   const askDelete = () =>
     useConfirmStore
       .getState()
@@ -101,7 +118,7 @@ export default function RecurringRuleCard({ rule, onEdit, onLink }: RecurringRul
         <Button
           size="sm"
           variant="secondary"
-          onClick={toggleStatus}
+          onClick={handleToggle}
           loading={updateMutation.isPending}
           disabled={deleteMutation.isPending}
         >

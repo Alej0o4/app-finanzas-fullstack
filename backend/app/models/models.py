@@ -455,6 +455,8 @@ class RecurringRule(Base):
     account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False, index=True)
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=False)
     name = Column(String(100), nullable=False)
+    # Fase 59 (D59-5): cargo del que salió la sugerencia, o su primer nombre. Renombrar la regla no lo cambia.
+    source_name = Column(String(100), nullable=False)
     type = Column(String(10), nullable=False)
     amount = Column(Numeric(14, 2), nullable=False)
     frequency = Column(String(10), nullable=False)
